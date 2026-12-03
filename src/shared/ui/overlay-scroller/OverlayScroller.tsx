@@ -1,19 +1,29 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type HTMLAttributes, type ReactNode, useEffect, useRef } from "react";
 import clsx from "clsx";
 import styles from "./overlay-scroller.module.css";
 
-interface OverlayScrollerProps {
+interface OverlayScrollerProps extends Pick<
+  HTMLAttributes<HTMLElement>,
+  "onClick" | "onScroll" | "onContextMenu"
+> {
   as?: "div" | "ul";
   children: ReactNode;
   className?: string;
+  frameClassName?: string;
   label: string;
+  viewportRef?: (element: HTMLElement | null) => void;
 }
 
 export function OverlayScroller({
   as: ScrollElement = "div",
   children,
   className,
+  frameClassName,
   label,
+  viewportRef,
+  onClick,
+  onScroll,
+  onContextMenu,
 }: OverlayScrollerProps) {
   const scrollerRef = useRef<HTMLElement | null>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
@@ -50,11 +60,15 @@ export function OverlayScroller({
   }, [children]);
 
   return (
-    <div className={styles.scrollFrame}>
+    <div className={clsx(styles.scrollFrame, frameClassName)}>
       <ScrollElement
         ref={(element: HTMLElement | null) => {
           scrollerRef.current = element;
+          viewportRef?.(element);
         }}
+        onClick={onClick}
+        onScroll={onScroll}
+        onContextMenu={onContextMenu}
         className={clsx(styles.viewport, className)}
         role={ScrollElement === "div" ? "region" : undefined}
         aria-label={label}

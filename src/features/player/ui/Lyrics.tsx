@@ -24,6 +24,7 @@ import {
 import { useModalStore } from "@/shared/store/modalStore";
 import { EditLyricsModal } from "./EditLyricsModal";
 import { lyricsEmptyText } from "./lyricsHelper.ts";
+import { OverlayScroller } from "@/shared/ui/overlay-scroller/OverlayScroller.tsx";
 
 /**
  * Command + args that load the lyrics of `song`: library songs by id (stored in the database), streamed songs
@@ -118,7 +119,7 @@ export const Lyrics = ({ className }: LyricsProps) => {
   }, [fillEnabled]);
   const toggleFill = useCallback(() => setFillEnabled((v) => !v), []);
 
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLElement | null>(null);
   const activeLineRef = useRef<HTMLDivElement | null>(null);
   const [userScrolled, setUserScrolled] = useState<boolean>(false);
   // Scrolled away from the very top: the toggle button grows (see .fillToggleLarge)
@@ -455,11 +456,15 @@ export const Lyrics = ({ className }: LyricsProps) => {
   };
 
   return (
-    <div
-      ref={containerRef}
+    <OverlayScroller
+      viewportRef={(element) => {
+        containerRef.current = element;
+      }}
+      frameClassName={className}
+      label="Lyrics"
       onScroll={handleScroll}
       onContextMenu={handleContextMenu}
-      className={clsx(styles.container, className, {
+      className={clsx(styles.container, {
         [styles.fillOn]: fillEnabled,
       })}
     >
@@ -620,6 +625,6 @@ export const Lyrics = ({ className }: LyricsProps) => {
           items={contextMenuItems}
         />
       )}
-    </div>
+    </OverlayScroller>
   );
 };

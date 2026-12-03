@@ -25,7 +25,7 @@
 .scrollThumb::before {
     content: "";
     position: absolute;
-    inset: 0 2px;
+    inset: 3px 2px;
     border-radius: 999px;
     background-color: color-mix(in srgb, var(--color-text) 30%, transparent);
 }

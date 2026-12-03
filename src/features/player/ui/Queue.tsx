@@ -1,6 +1,7 @@
 import { useAudioStore } from "@/shared/store/audioStore.ts";
 import { coverSrc } from "@/shared/lib/remote/cover";
 import styles from "./queue.module.css";
+import { OverlayScroller } from "@/shared/ui/overlay-scroller/OverlayScroller.tsx";
 import placeholderSongImage from "@/assets/react.svg";
 import clsx from "clsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -37,7 +38,7 @@ const Queue = ({ className }: QueueProps) => {
   const { queue, currentSong, queueCursor, isPlaying, togglePlay } =
     useAudioStore();
   const { openModal } = useModalStore();
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLElement | null>(null);
   const activeItemRef = useRef<HTMLDivElement | null>(null);
 
   // Only one row is current even if the song is queued several times.
@@ -243,9 +244,13 @@ const Queue = ({ className }: QueueProps) => {
   }
 
   return (
-    <div
-      ref={containerRef}
-      className={clsx(styles.container, className)}
+    <OverlayScroller
+      viewportRef={(element) => {
+        containerRef.current = element;
+      }}
+      frameClassName={className}
+      className={styles.container}
+      label="Queue"
       onClick={(e) => {
         // A click outside the rows clears the selection.
         if (!(e.target as HTMLElement).closest("[data-queue-row]")) {
@@ -360,7 +365,7 @@ const Queue = ({ className }: QueueProps) => {
           onClose={() => setMenu(null)}
         />
       )}
-    </div>
+    </OverlayScroller>
   );
 };
 
