@@ -415,7 +415,7 @@ export const PlayerControls = () => {
                   className={clsx(styles.songAction, styles.favoriteButton, {
                     [styles.favoriteActive]: isCurrentFavorite,
                   })}
-                  disabled={!currentSong}
+                  disabled={!currentSong || isStreaming}
                   title={
                     !currentSong
                       ? "No track playing"
