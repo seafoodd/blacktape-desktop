@@ -623,11 +623,7 @@ async fn cached_preview(
             if !complete {
                 return Err("Some audio sources could not be searched. The previous album link was kept. Please retry.".into());
             }
-            if let (true, Ok(serialized)) = (complete, serde_json::to_string(&canonical)) {
-                client
-                    .write_cache(&format!("release:{}", canonical.id), &serialized)
-                    .await;
-            }
+            crate::resolver::persist_complete_release(&client, &canonical, complete).await;
         }
         crate::download::album_preview::canonical_release_to_preview(canonical)
     } else {
