@@ -193,19 +193,14 @@ impl LibraryIndex {
     }
 
     /// True when the remote track is in the library (by url key, else by youtube item id).
-    pub fn contains_track(&self, platform: Platform, url: &str) -> bool {
+    pub fn contains_track(&self, _platform: Platform, url: &str) -> bool {
         let Some(key) = normalize_url_key(url) else {
             return false;
         };
-        if self.keys.contains(&key) {
-            return true;
-        }
-        if platform == Platform::Youtube {
-            if let Some(id) = key.strip_prefix("yt:") {
-                return self.keys.contains(&format!("youtube:{id}"));
-            }
-        }
-        false
+        self.keys.contains(&key)
+            || key
+                .strip_prefix("yt:")
+                .is_some_and(|id| self.keys.contains(&format!("youtube:{id}")))
     }
 }
 
@@ -324,6 +319,13 @@ mod tests {
         assert!(index.contains_track(Platform::Youtube, "https://www.youtube.com/watch?v=abc123"));
         assert!(index.contains_track(Platform::Youtube, "https://youtu.be/abc123"));
         assert!(!index.contains_track(Platform::Youtube, "https://youtu.be/ABC123"));
+    }
+
+    #[test]
+    fn youtube_item_id_matches_a_track_in_another_platform_row() {
+        let index = LibraryIndex::from_rows(&[row("youtube", None, Some("abc123"))]);
+        assert!(index.contains_track(Platform::Bandcamp, "https://youtu.be/abc123"));
+        assert!(!index.contains_track(Platform::Bandcamp, "https://a.bandcamp.com/track/abc123"));
     }
 
     #[test]

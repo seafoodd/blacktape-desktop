@@ -225,12 +225,8 @@ pub fn resolve_library_tracks(
         let mut matched: Option<usize> = None;
         if let Some(key) = normalize_url_key(&item.url) {
             matched = by_url_key.get(&key).copied().or_else(|| {
-                if item.platform == Platform::Youtube {
-                    key.strip_prefix("yt:")
-                        .and_then(|vid| by_id_key.get(&format!("youtube:{vid}")).copied())
-                } else {
-                    None
-                }
+                key.strip_prefix("yt:")
+                    .and_then(|vid| by_id_key.get(&format!("youtube:{vid}")).copied())
             });
         }
         if matched.is_none() {
@@ -1512,7 +1508,7 @@ mod tests {
     #[test]
     fn resolve_library_tracks_matches_by_url_and_scoped_slug() {
         use crate::Song;
-        let songs = vec![Song {
+        let mut songs = vec![Song {
             id: Some(11),
             path: "/m/11.opus".into(),
             title: "Jynweythek".into(),
@@ -1564,5 +1560,16 @@ mod tests {
                 .map(|d| d.id),
             Some(11)
         );
+
+        songs[0].source_url = None;
+        let other_platform = RemoteRef {
+            platform: Platform::Bandcamp,
+            url: "https://youtu.be/abc123".into(),
+            artist: None,
+            title: None,
+            album: None,
+        };
+        let details = resolve_library_tracks(std::slice::from_ref(&other_platform), &songs);
+        assert_eq!(details.get(&other_platform.url).map(|d| d.id), Some(11));
     }
 }
