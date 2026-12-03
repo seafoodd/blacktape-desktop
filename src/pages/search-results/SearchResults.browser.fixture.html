@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Search toolbar regression check</title>
+<div id="root" style="height:250px;overflow:hidden"></div>
+<output id="result">Running</output>
+<script type="module">
+  import React from "react";
+  import { createRoot } from "react-dom/client";
+  import { flushSync } from "react-dom";
+  import "/src/styles/variables.css";
+  import SearchResults from "/src/pages/search-results/SearchResults.tsx";
+  import { useSearchPageStore } from "/src/features/search/model/searchPageStore.ts";
+  import styles from "/src/pages/search-results/search-results.module.css";
+
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  const assert = (condition, message) => {
+    if (!condition) throw new Error(message);
+  };
+  const waitFor = async (condition, message) => {
+    for (let i = 0; i < 30; i++) {
+      if (condition()) return;
+      await frame();
+    }
+    throw new Error(message);
+  };
+
+  try {
+    useSearchPageStore.setState({ query: "Matched tracks" });
+    const root = document.getElementById("root");
+    flushSync(() => createRoot(root).render(React.createElement(SearchResults)));
+    const container = root.querySelector("." + styles.container);
+    const bar = root.querySelector("." + styles.filterBar);
+    const content = container.querySelector("." + styles.content);
+    content.style.height = "1200px";
+    container.style.scrollBehavior = "auto";
+    const color = () => getComputedStyle(bar).backgroundColor;
+    const palette = [
+      [0, "#0f1015"],
+      [0.02, "#0f1015"],
+      [0.7, "#21222c"],
+      [1, "#21222c"],
+    ];
+    const swatch = document.createElement("div");
+    document.body.append(swatch);
+    for (const [opacity, background] of palette) {
+      document.documentElement.style.setProperty("--bg-opacity", opacity);
+      document.documentElement.style.setProperty("--color-background", background);
+      swatch.style.backgroundColor = `rgb(from ${background} r g b / 0.64)`;
+      const tint = getComputedStyle(swatch).backgroundColor;
+      assert(color() === "rgba(0, 0, 0, 0)", "Background was visible before sticking at " + opacity);
+      container.scrollTop = 180;
+      await waitFor(() => {
+        const clippedHeight = parseFloat(getComputedStyle(content).clipPath.slice(6));
+        const coveredHeight = bar.getBoundingClientRect().bottom - content.getBoundingClientRect().top;
+        return color() === tint && Math.abs(clippedHeight - coveredHeight) < 0.1;
+      },
+        "Results were not clipped behind the toolbar at " + opacity);
+      assert(Math.abs(bar.getBoundingClientRect().top - container.getBoundingClientRect().top) < 1,
+        "Toolbar did not stick");
+      container.scrollTop = 0;
+      await waitFor(() => color() === "rgba(0, 0, 0, 0)" &&
+        getComputedStyle(content).clipPath === "none", "Toolbar treatment stayed visible at " + opacity);
+    }
+    document.getElementById("result").textContent = "PASS at 0%, 2%, 70%, and 100%";
+  } catch (error) {
+    document.getElementById("result").textContent = error.stack;
+  }
+</script>

@@ -88,8 +88,11 @@ pub fn sanitize(name: &str) -> String {
 }
 
 pub fn sanitize_fs(name: &str) -> String {
-    let unescaped = html_escape::decode_html_entities(name);
-    let replaced = unescaped.replace(
+    sanitize_decoded_fs(&html_escape::decode_html_entities(name))
+}
+
+pub(crate) fn sanitize_decoded_fs(name: &str) -> String {
+    let replaced = name.replace(
         ['/', '\\', '?', '%', '*', ':', '|', '"', '<', '>', '.'],
         " ",
     );

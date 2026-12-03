@@ -225,12 +225,8 @@ pub fn resolve_library_tracks(
         let mut matched: Option<usize> = None;
         if let Some(key) = normalize_url_key(&item.url) {
             matched = by_url_key.get(&key).copied().or_else(|| {
-                if item.platform == Platform::Youtube {
-                    key.strip_prefix("yt:")
-                        .and_then(|vid| by_id_key.get(&format!("youtube:{vid}")).copied())
-                } else {
-                    None
-                }
+                key.strip_prefix("yt:")
+                    .and_then(|vid| by_id_key.get(&format!("youtube:{vid}")).copied())
             });
         }
         if matched.is_none() {
@@ -315,21 +311,48 @@ pub struct LibraryAlbumRef {
 /// it. Lets the album preview open the album's page ("Go to album").
 #[command]
 pub async fn get_library_album(
+    app: tauri::AppHandle,
     db: State<'_, tokio::sync::Mutex<Database>>,
     url: String,
 ) -> Result<Option<LibraryAlbumRef>, String> {
+    use tauri::Manager;
     let Some(key) = normalize_url_key(&url) else {
         return Ok(None);
     };
-    let guard = db.lock().await;
-    let row = guard
-        .get_album_source_by_key(&key)
-        .await
-        .map_err(db_error)?;
-    Ok(row.map(|r| LibraryAlbumRef {
-        album_artist: r.album_artist,
-        album: r.album,
-    }))
+    let row = {
+        let guard = db.lock().await;
+        guard
+            .get_album_source_by_key(&key)
+            .await
+            .map_err(db_error)?
+    };
+    if let Some(r) = row {
+        return Ok(Some(LibraryAlbumRef {
+            album_artist: r.album_artist,
+            album: r.album,
+        }));
+    }
+    // A download may have pinned this rg link to a specific edition; resolve it from the cache.
+    if let Some(rg_id) = url.strip_prefix("canonical:rg:") {
+        let client = crate::metadata::MusicBrainzClient::new(app.path().app_cache_dir().ok());
+        if let Some(rel_id) = client.read_cache(&format!("rg_release_v7:{rg_id}")).await {
+            let rel_id = rel_id.trim().to_string();
+            if !rel_id.is_empty() {
+                if let Some(pinned_key) = normalize_url_key(&format!("canonical:{rel_id}")) {
+                    let guard = db.lock().await;
+                    let row = guard
+                        .get_album_source_by_key(&pinned_key)
+                        .await
+                        .map_err(db_error)?;
+                    return Ok(row.map(|r| LibraryAlbumRef {
+                        album_artist: r.album_artist,
+                        album: r.album,
+                    }));
+                }
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// The stored source (of one artist's albums) whose library album has this title once text in brackets,
@@ -596,11 +619,7 @@ async fn cached_preview(
             if !complete {
                 return Err("Some audio sources could not be searched. The previous album link was kept. Please retry.".into());
             }
-            if let (true, Ok(serialized)) = (complete, serde_json::to_string(&canonical)) {
-                client
-                    .write_cache(&format!("release:{}", canonical.id), &serialized)
-                    .await;
-            }
+            crate::resolver::persist_complete_release(&client, &canonical, complete).await;
         }
         crate::download::album_preview::canonical_release_to_preview(canonical)
     } else {
@@ -1489,7 +1508,7 @@ mod tests {
     #[test]
     fn resolve_library_tracks_matches_by_url_and_scoped_slug() {
         use crate::Song;
-        let songs = vec![Song {
+        let mut songs = vec![Song {
             id: Some(11),
             path: "/m/11.opus".into(),
             title: "Jynweythek".into(),
@@ -1541,5 +1560,16 @@ mod tests {
                 .map(|d| d.id),
             Some(11)
         );
+
+        songs[0].source_url = None;
+        let other_platform = RemoteRef {
+            platform: Platform::Bandcamp,
+            url: "https://youtu.be/abc123".into(),
+            artist: None,
+            title: None,
+            album: None,
+        };
+        let details = resolve_library_tracks(std::slice::from_ref(&other_platform), &songs);
+        assert_eq!(details.get(&other_platform.url).map(|d| d.id), Some(11));
     }
 }

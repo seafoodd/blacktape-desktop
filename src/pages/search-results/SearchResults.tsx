@@ -1,5 +1,5 @@
 import { useDownloadStore } from "@/shared/store/downloadStore.ts";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import styles from "./search-results.module.css";
 import {
   ItemType,
@@ -8,6 +8,7 @@ import {
 import type { SearchKind } from "@/shared/lib/search/searchFull.ts";
 import { useSearchPageStore } from "@/features/search/model/searchPageStore.ts";
 import { SearchFilterBar, type FilterTab } from "./SearchFilterBar.tsx";
+import { OverlayScroller } from "@/shared/ui/overlay-scroller/OverlayScroller.tsx";
 import { ArtistProfileCard } from "./ArtistProfileCard.tsx";
 import { ResultSection } from "./ResultSection.tsx";
 import {
@@ -78,7 +79,44 @@ const SearchResults = () => {
   );
 
   const trimmed = query.trim();
-  if (trimmed === "") {
+  const hasQuery = trimmed !== "";
+  const headerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    const scroller = header?.parentElement;
+    const toolbar = header?.nextElementSibling;
+    const content = toolbar?.nextElementSibling;
+    if (!header || !scroller || !toolbar || !(content instanceof HTMLElement)) {
+      return;
+    }
+
+    const updateToolbar = () => {
+      const headerBottom = header.getBoundingClientRect().bottom;
+      const stuck = headerBottom < scroller.getBoundingClientRect().top;
+      header.toggleAttribute("data-filter-bar-stuck", stuck);
+      if (!stuck) return;
+
+      const coveredHeight =
+        toolbar.getBoundingClientRect().bottom -
+        content.getBoundingClientRect().top;
+      content.style.setProperty(
+        "--search-covered-height",
+        `${Math.max(0, coveredHeight)}px`,
+      );
+    };
+    const resizeObserver = new ResizeObserver(updateToolbar);
+    resizeObserver.observe(header);
+    resizeObserver.observe(toolbar);
+    scroller.addEventListener("scroll", updateToolbar, { passive: true });
+    updateToolbar();
+    return () => {
+      scroller.removeEventListener("scroll", updateToolbar);
+      resizeObserver.disconnect();
+    };
+  }, [hasQuery]);
+
+  if (!hasQuery) {
     return (
       <div className={styles.container}>
         <div className={styles.hint}>
@@ -160,8 +198,8 @@ const SearchResults = () => {
     renderSection(ItemType.Track, "Tracks", "No tracks found");
 
   return (
-    <div className={styles.container}>
-      <header className={styles.header}>
+    <OverlayScroller className={styles.container} label="Search results">
+      <header ref={headerRef} className={styles.header}>
         <h2>
           Results for <span>"{trimmed}"</span>
         </h2>
@@ -241,7 +279,7 @@ const SearchResults = () => {
         {isKindShown(tab, ItemType.Artist) &&
           renderSection(ItemType.Artist, "Artists", "No artists found")}
       </div>
-    </div>
+    </OverlayScroller>
   );
 };
 

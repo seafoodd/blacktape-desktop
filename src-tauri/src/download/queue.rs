@@ -110,9 +110,17 @@ impl TaskRegistry {
         }
         #[cfg(not(target_os = "windows"))]
         {
-            let _ = std::process::Command::new("kill")
-                .args(["-9", &pid.to_string()])
-                .output();
+            // prepare_command() sets process_group(0), so pid == pgid: kill the group,
+            // or ffmpeg/deno grandchildren outlive the cancelled download.
+            let group_killed = std::process::Command::new("kill")
+                .args(["-KILL", "--", &format!("-{pid}")])
+                .output()
+                .is_ok_and(|output| output.status.success());
+            if !group_killed {
+                let _ = std::process::Command::new("kill")
+                    .args(["-9", &pid.to_string()])
+                    .output();
+            }
         }
     }
 
@@ -731,7 +739,7 @@ impl TaskRegistry {
             .filter(|idx| !info.saved_tracks.contains(idx))
             .count();
         let failed = total.saturating_sub(saved + cancelled);
-        let all_cancelled = total > 0 && cancelled >= total;
+        let all_cancelled = (total > 0 && cancelled >= total) || info.is_cancelled;
         let success = error.is_none() && failed == 0 && !all_cancelled;
         info.state.status = if all_cancelled {
             "cancelled"
@@ -1165,6 +1173,37 @@ mod tests {
             CancelTrackOutcome::Cancelled
         );
         assert!(registry.begin_track_save("album-2", 1).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn cancelling_task_after_a_save_reports_cancelled() {
+        let registry = TaskRegistry::default();
+        registry.register_task(make_state("partial-cancel")).await;
+        registry
+            .update_metadata(
+                "partial-cancel",
+                "Album",
+                "Artist",
+                None,
+                None,
+                vec![
+                    ("First".into(), Some(1), None),
+                    ("Second".into(), Some(2), None),
+                ],
+            )
+            .await;
+        registry
+            .record_saved_track("partial-cancel", 0, "Saved")
+            .await;
+        registry.mark_cancelled("partial-cancel").await;
+
+        let state = registry
+            .finish_download("partial-cancel", Some("Task cancelled"))
+            .await
+            .unwrap();
+        assert_eq!(state.status, "cancelled");
+        assert_eq!(state.tracks[0].status, "completed");
+        assert_eq!(state.current, 1);
     }
 
     #[tokio::test]

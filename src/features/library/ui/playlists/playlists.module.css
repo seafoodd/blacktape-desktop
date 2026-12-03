@@ -68,11 +68,12 @@
 .playlistContainer {
     display: flex;
     flex-direction: column;
-    margin-top: 8px;
+    padding-top: 8px;
 }
 
 .newPlaylistButton {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     background-color: var(--bg-surface);

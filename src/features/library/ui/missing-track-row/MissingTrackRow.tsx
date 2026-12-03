@@ -9,7 +9,7 @@ import { formatTrackDuration } from "@/shared/lib/library/trackDuration.ts";
 import { remoteTrackToStreamItem } from "@/shared/lib/remote/remoteTrack.ts";
 import { useModalStore } from "@/shared/store/modalStore.ts";
 import { explainFailure } from "@/features/library/model/downloadFailure.ts";
-import FindMissingModal from "@/features/library/ui/FindMissingModal.tsx";
+import ChooseVersionModal from "@/features/library/ui/ChooseVersionModal.tsx";
 import { platformLabel } from "@/shared/lib/remote/platforms.ts";
 import { restoreTrash } from "@/shared/lib/library/trash.ts";
 import { decodeHtmlEntities } from "@/shared/lib/ui/html.ts";
@@ -204,7 +204,7 @@ const MissingTrackRow = ({
             onClick={(e) => {
               e.stopPropagation();
               openModal(
-                <FindMissingModal
+                <ChooseVersionModal
                   albumArtist={missing.album_artist}
                   album={album}
                   excludeUrl={missing.source_url}

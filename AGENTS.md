@@ -56,6 +56,8 @@ For larger changes, have a separate reviewer (a subagent or `superpowers:request
 
 - A transfer reaching 100% is complete only after its library save succeeds. Derive task success from confirmed saves
   and preserve individual failures in the frontend.
+- Use the same decoded metadata for download tags, filenames, canonical slugs, and embedded cover keys. Rebuild old
+  slugs from stored metadata while preserving existing song paths and album link keys.
 - Subscribe to download events before loading the active-task snapshot. Buffer events during recovery and replay them
   after the snapshot so final outcomes cannot be missed.
 

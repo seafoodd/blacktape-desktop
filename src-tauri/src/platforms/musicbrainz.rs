@@ -26,7 +26,7 @@ fn shared_http_client() -> &'static Client {
             .user_agent(MUSICBRAINZ_USER_AGENT)
             .timeout(Duration::from_secs(5))
             .build()
-            .unwrap_or_default()
+            .expect("MusicBrainz HTTP client")
     })
 }
 

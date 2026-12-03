@@ -38,6 +38,10 @@ queue and playback state. Its `player-state` event updates the frontend audio st
 settings in `blacktape.db`. The library folder contains the audio files. To change stored data, inspect the schema
 migrations and the database queries that read older rows.
 
+On startup, [database initialization](../src-tauri/src/db/db.rs) backfills older song slugs from the stored metadata.
+The pass reads songs in batches and commits the derived slugs and its completion flag together. A failed pass retries
+on the next startup. Existing file paths and album links keep their identity.
+
 Artist navigation sets the selected tab and calls `refreshAlbums` in the library store. That action calls the
 `get_artist_albums` command and guards the response against later navigation or refreshes. The page can show an empty
 album list after the active request succeeds. Follow [
@@ -53,9 +57,12 @@ artist sections with independent cursors. Its [bridge helper](../src/shared/lib/
 `searchPageStore.paginationRetry.test.ts`](../src/features/search/model/searchPageStore.paginationRetry.test.ts) when
 changing those paths.
 
-Canonical release metadata, platform previews, and local album identity serve different parts of the flow. Keep the
-exact destination artist and title when filling gaps in the library. Map preview rows to the pinned edition's track
-indices when constructing a selection. Read
+Canonical release metadata, platform previews, and local album identity serve different parts of the flow. The
+[Choose version modal](../src/features/library/ui/ChooseVersionModal.tsx) browses source candidates and previews editions by
+disc before saving the selected link. Keep the exact destination artist and title when filling gaps in the library.
+For a MusicBrainz release-group download, save the
+resolved edition UUID in the album link when one is available. Map preview rows to the pinned edition's track indices
+when constructing a selection. Read
 the [album preview tests](../src/features/album-preview/model/albumPreviewStore.test.ts) and
 the [download start tests](../src/shared/store/downloadStore.startDownload.test.ts) for examples of the frontend
 contracts.
@@ -66,6 +73,9 @@ The frontend submits `download` from the download store. Rust queues it and reco
 `TaskRegistry`. The worker dispatches transfer and post-processing. The save path moves the media into place and writes
 the library row before emitting `download-track-saved`. Final task events include track outcomes. A transfer can reach
 100% while the library save is still pending or fails.
+
+The [download post-processor](../src-tauri/src/download/post_processor.rs) decodes metadata once and uses it for tags,
+filenames, canonical slugs, and embedded cover lookup.
 
 On startup the frontend subscribes to download events, loads the active-task snapshot, and replays events buffered
 during the snapshot. Changes to event names, payloads, or ordering affect normal operation and recovery. Follow
