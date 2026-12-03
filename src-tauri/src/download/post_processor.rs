@@ -1,6 +1,6 @@
 use crate::download::types::TrackDownload;
 use crate::types::Platform;
-use crate::utils::{determine_quality, make_canonical_slug, sanitize_fs};
+use crate::utils::{determine_quality, make_canonical_slug, sanitize_decoded_fs};
 use crate::Song;
 use html_escape::decode_html_entities;
 use lofty::config::WriteOptions;
@@ -50,7 +50,7 @@ pub fn process_and_move_track(
     ) {
         tracing::warn!(error = %err, "Issue writing metadata tags");
     }
-    let clean_title = sanitize_fs(&track.title);
+    let clean_title = sanitize_decoded_fs(&title);
     let final_name = match (track.disc_number, track.track_number) {
         (Some(disc), Some(num)) if disc > 1 => {
             format!("{}-{:02} - {}.{}", disc, num, clean_title, ext)
@@ -70,7 +70,9 @@ pub fn process_and_move_track(
         .read()
         .map_err(|e| e.to_string())?;
     let duration_ms = tagged_file.properties().duration().as_millis() as u64;
-    let final_cover = resolve_cover_path(cover_path, &tagged_file, track, covers_dir);
+    let final_cover = resolve_cover_path(cover_path, &tagged_file, &artists, &album, covers_dir);
+    let canonical_track_slug = make_canonical_slug(&album_artist, &title);
+    let canonical_album_slug = make_canonical_slug(&album_artist, &album);
     let source_item_id = track.source_item_id.clone().or_else(|| {
         crate::source_tag::read_source(&destination_path)
             .ok()
@@ -96,8 +98,8 @@ pub fn process_and_move_track(
         source: platform,
         source_url: Some(track.url.clone()),
         source_item_id,
-        canonical_track_slug: make_canonical_slug(&track.album_artist, &track.title),
-        canonical_album_slug: make_canonical_slug(&track.album_artist, &track.album),
+        canonical_track_slug,
+        canonical_album_slug,
         quality_tier: determine_quality(ext, &tagged_file),
     })
 }
@@ -167,7 +169,8 @@ fn apply_metadata_tags(
 fn resolve_cover_path(
     explicit_cover: Option<&Path>,
     tagged_file: &lofty::file::TaggedFile,
-    track: &TrackDownload,
+    artists: &[String],
+    album: &str,
     covers_dir: &Path,
 ) -> Option<String> {
     if let Some(path) = explicit_cover {
@@ -177,7 +180,7 @@ fn resolve_cover_path(
         .primary_tag()
         .or_else(|| tagged_file.first_tag())?;
     let pic = tag.pictures().first()?;
-    let hash_input = format!("{}{}", track.artists.join(", "), track.album);
+    let hash_input = format!("{}{album}", artists.join(", "));
     let mut hasher = DefaultHasher::new();
     hash_input.hash(&mut hasher);
     let hash = format!("{:016x}", hasher.finish());
@@ -211,6 +214,101 @@ fn move_file_with_fallback(src: &Path, dst: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tags::tests::silent_wav_bytes;
+
+    #[test]
+    fn downloaded_track_uses_the_same_decoded_metadata_for_tags_filenames_and_slugs() {
+        let root = tempfile::tempdir().unwrap();
+        let target_dir = root.path().join("library");
+        for (raw_title, title) in [
+            ("Rock &amp; Roll", "Rock & Roll"),
+            ("Rock &amp;amp; Roll", "Rock &amp; Roll"),
+        ] {
+            let source = root.path().join("download.wav");
+            fs::write(&source, silent_wav_bytes(8000, 1)).unwrap();
+            let song = process_and_move_track(
+                &source,
+                &TrackDownload {
+                    title: raw_title.into(),
+                    album_artist: "Art&#105;st".into(),
+                    album: "Loud &amp; Clear".into(),
+                    track_number: Some(1),
+                    ..Default::default()
+                },
+                &target_dir,
+                None,
+                root.path(),
+                Platform::Bandcamp,
+            )
+            .unwrap();
+
+            assert_eq!(song.title, title);
+            assert_eq!(
+                song.path,
+                target_dir
+                    .join(format!("01 - {title}.wav"))
+                    .to_string_lossy()
+            );
+            assert_eq!(
+                song.canonical_track_slug,
+                make_canonical_slug("Artist", title)
+            );
+            assert_eq!(
+                song.canonical_album_slug,
+                make_canonical_slug("Artist", "Loud & Clear")
+            );
+        }
+    }
+
+    #[test]
+    fn equivalent_html_metadata_shares_one_embedded_cover_path() {
+        use lofty::picture::MimeType;
+        use lofty::tag::TagType;
+
+        let root = tempfile::tempdir().unwrap();
+        let covers = root.path().join("covers");
+        fs::create_dir(&covers).unwrap();
+        let mut cover_paths = Vec::new();
+        for (number, artist, album) in [
+            (1, "A &amp; B", "Loud &amp; Clear"),
+            (2, "A & B", "Loud & Clear"),
+        ] {
+            let source = root.path().join("download.wav");
+            fs::write(&source, silent_wav_bytes(8000, 1)).unwrap();
+            let mut png = std::io::Cursor::new(Vec::new());
+            image::DynamicImage::new_rgb8(1, 1)
+                .write_to(&mut png, image::ImageFormat::Png)
+                .unwrap();
+            let mut tag = Tag::new(TagType::Id3v2);
+            tag.push_picture(
+                Picture::unchecked(png.into_inner())
+                    .mime_type(MimeType::Png)
+                    .build(),
+            );
+            tag.save_to_path(&source, WriteOptions::default()).unwrap();
+
+            let song = process_and_move_track(
+                &source,
+                &TrackDownload {
+                    title: "Track".into(),
+                    artists: vec![artist.into()],
+                    album: album.into(),
+                    track_number: Some(number),
+                    ..Default::default()
+                },
+                &root.path().join("library"),
+                None,
+                &covers,
+                Platform::Bandcamp,
+            )
+            .unwrap();
+            cover_paths.push(song.cover_url.expect("embedded cover should be extracted"));
+        }
+
+        assert_eq!(cover_paths[0], cover_paths[1]);
+        assert!(Path::new(&cover_paths[0]).is_file());
+        assert_eq!(fs::read_dir(covers).unwrap().count(), 1);
+    }
 
     #[test]
     fn move_file_with_fallback_moves_bytes_and_removes_source() {

@@ -6,6 +6,7 @@ use sqlx::Error;
 
 /// `app_settings` key holding the active library directory (written by `scan_music`).
 pub const LIBRARY_DIR_KEY: &str = "library_dir";
+const DECODED_SONG_SLUGS_KEY: &str = "decoded_song_slugs_v1";
 
 pub struct Database {
     pub pool: SqlitePool,
@@ -52,7 +53,69 @@ impl Database {
         db.ensure_favorites_schema()
             .await
             .map_err(|e| format!("Failed to create favorites table: {e}"))?;
+        if let Err(error) = db.backfill_decoded_song_slugs().await {
+            tracing::warn!(%error, "Could not backfill decoded song slugs; will retry on startup");
+        }
         Ok(db)
+    }
+
+    /// Older downloads built slugs before decoding their tags. Repair only the derived columns.
+    async fn backfill_decoded_song_slugs(&self) -> Result<(), sqlx::Error> {
+        use crate::utils::make_canonical_slug;
+
+        #[derive(sqlx::FromRow)]
+        struct SlugRow {
+            id: i64,
+            title: String,
+            album_artist: String,
+            album: Option<String>,
+            canonical_track_slug: String,
+            canonical_album_slug: String,
+        }
+
+        // Keep the repair and its completion flag atomic, with a bounded number of rows in memory.
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let completed: bool =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM app_settings WHERE key = ?)")
+                .bind(DECODED_SONG_SLUGS_KEY)
+                .fetch_one(&mut *tx)
+                .await?;
+        if completed {
+            return tx.commit().await;
+        }
+
+        let mut next_id: Option<i64> = sqlx::query_scalar("SELECT MIN(id) FROM songs")
+            .fetch_one(&mut *tx)
+            .await?;
+        while let Some(start) = next_id {
+            let batch: Vec<SlugRow> = sqlx::query_as(
+                "SELECT id, title, album_artist, album, canonical_track_slug, canonical_album_slug
+                 FROM songs WHERE id >= ? ORDER BY id LIMIT 256",
+            )
+            .bind(start)
+            .fetch_all(&mut *tx)
+            .await?;
+            next_id = batch.last().and_then(|row| row.id.checked_add(1));
+            for row in batch {
+                let track_slug = make_canonical_slug(&row.album_artist, &row.title);
+                let album_slug =
+                    make_canonical_slug(&row.album_artist, row.album.as_deref().unwrap_or(""));
+                if track_slug != row.canonical_track_slug || album_slug != row.canonical_album_slug
+                {
+                    sqlx::query("UPDATE songs SET canonical_track_slug = ?, canonical_album_slug = ? WHERE id = ?")
+                        .bind(track_slug)
+                        .bind(album_slug)
+                        .bind(row.id)
+                        .execute(&mut *tx)
+                        .await?;
+                }
+            }
+        }
+        sqlx::query("INSERT INTO app_settings (key, value) VALUES (?, '1')")
+            .bind(DECODED_SONG_SLUGS_KEY)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await
     }
 
     /// Renames a broken database file (and its `-wal`/`-shm` sidecars) to `*.bak.<timestamp>`
@@ -1339,6 +1402,105 @@ pub(crate) mod tests {
             .await
             .expect("Failed to create favorites table");
         db
+    }
+
+    #[tokio::test]
+    async fn startup_retries_an_atomic_slug_backfill_and_preserves_paths_and_album_links() {
+        const ROWS: &str =
+            "SELECT id, path, canonical_track_slug, canonical_album_slug FROM songs ORDER BY id";
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("library.db");
+        let path = path.to_str().unwrap();
+        let db = Database::try_new(path).await.unwrap();
+        // Recreate a library last opened before the backfill existed.
+        sqlx::query("DELETE FROM app_settings WHERE key = ?")
+            .bind(DECODED_SONG_SLUGS_KEY)
+            .execute(&db.pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "WITH RECURSIVE fixture(id) AS (SELECT 1 UNION ALL SELECT id + 1 FROM fixture WHERE id < 257)
+             INSERT INTO songs (id, path, title, album_artist, album, duration_ms, canonical_track_slug, canonical_album_slug)
+             SELECT id, '/music/Rock &amp; Roll ' || id || '.wav',
+                    CASE WHEN id = 257 THEN 'Rock &amp; Roll' ELSE 'Rock & Roll' END,
+                    'Artist', CASE WHEN id = 257 THEN NULL ELSE 'Loud & Clear' END,
+                    1000, 'legacy-track', 'legacy-album'
+             FROM fixture;
+             INSERT INTO album_sources (platform, album_url, album_key, album_artist, album, fetched_at)
+             VALUES ('bandcamp', 'https://a.bandcamp.com/album/x', 'fixture-key', 'Artist', 'Loud & Clear', 0);
+             CREATE TRIGGER stop_slug_backfill BEFORE UPDATE OF canonical_track_slug ON songs
+             WHEN OLD.id = 257 BEGIN SELECT RAISE(ABORT, 'fixture backfill failure'); END;",
+        )
+        .execute(&db.pool)
+        .await
+        .unwrap();
+        let before: Vec<(i64, String, String, String)> =
+            sqlx::query_as(ROWS).fetch_all(&db.pool).await.unwrap();
+        db.pool.close().await;
+
+        let db = Database::try_new(path).await.unwrap();
+        assert_eq!(
+            db.get_app_setting(DECODED_SONG_SLUGS_KEY).await.unwrap(),
+            None
+        );
+        assert_eq!(
+            sqlx::query_as::<_, (i64, String, String, String)>(ROWS)
+                .fetch_all(&db.pool)
+                .await
+                .unwrap(),
+            before
+        );
+        sqlx::query("DROP TRIGGER stop_slug_backfill")
+            .execute(&db.pool)
+            .await
+            .unwrap();
+        db.pool.close().await;
+
+        let db = Database::try_new(path).await.unwrap();
+        let backfilled: Vec<(i64, String, String, String)> =
+            sqlx::query_as(ROWS).fetch_all(&db.pool).await.unwrap();
+        let expected: Vec<_> = before
+            .into_iter()
+            .map(|(id, path, _, _)| {
+                let (title, album) = if id == 257 {
+                    ("Rock &amp; Roll", "")
+                } else {
+                    ("Rock & Roll", "Loud & Clear")
+                };
+                (
+                    id,
+                    path,
+                    crate::utils::make_canonical_slug("Artist", title),
+                    crate::utils::make_canonical_slug("Artist", album),
+                )
+            })
+            .collect();
+        assert_eq!(backfilled.len(), 257);
+        for (saved, expected) in backfilled.iter().zip(&expected) {
+            assert_eq!(saved, expected);
+        }
+        assert_eq!(
+            db.get_app_setting(DECODED_SONG_SLUGS_KEY)
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("1")
+        );
+        db.pool.close().await;
+
+        let db = Database::try_new(path).await.unwrap();
+        assert_eq!(
+            sqlx::query_as::<_, (i64, String, String, String)>(ROWS)
+                .fetch_all(&db.pool)
+                .await
+                .unwrap(),
+            backfilled
+        );
+        let album_key: String = sqlx::query_scalar("SELECT album_key FROM album_sources")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+        assert_eq!(album_key, "fixture-key");
     }
 
     #[tokio::test]
