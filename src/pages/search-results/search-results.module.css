@@ -19,7 +19,8 @@
 }
 
 .header {
-    margin-bottom: 16px;
+    /* The observed heading ends where the toolbar begins. */
+    padding-bottom: 16px;
 }
 
 .header h2 {
@@ -71,6 +72,7 @@
 }
 
 .content {
+    --search-covered-height: 0px;
     display: flex;
     flex-direction: column;
     gap: 40px;
@@ -94,8 +96,16 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    background-color: var(--bg-background);
     border-bottom: 1px solid var(--color-border);
+}
+
+.header[data-filter-bar-stuck] + .filterBar {
+    background-color: transparent;
+}
+
+/* Clip covered results so the native window backdrop can show through. */
+.header[data-filter-bar-stuck] + .filterBar + .content {
+    clip-path: inset(var(--search-covered-height, 0px) -32px -32px);
 }
 
 .filterRow {

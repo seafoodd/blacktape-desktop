@@ -1,33 +1,26 @@
-import { useDownloadStore } from "@/shared/store/downloadStore.ts";
-import { CancelDownloadButton } from "@/shared/ui/cancel-download-button/CancelDownloadButton.tsx";
-import { DownloadingTrackRow } from "@/pages/artist-albums/DownloadingTrackRow.tsx";
-import { torrentStatusMessage } from "@/features/library/model/downloadStatusMessage.ts";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
+import clsx from "clsx";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import styles from "./artist-albums.module.css";
+
+import { useDownloadStore } from "@/shared/store/downloadStore.ts";
 import {
   ItemType,
   useLibraryStore,
   type DownloadProgress,
 } from "@/shared/store/libraryStore.ts";
-import { openQualityMenu } from "@/features/download-quality/ui/QualityModal.tsx";
 import { useAudioStore } from "@/shared/store/audioStore.ts";
-import { coverSrc } from "@/shared/lib/remote/cover";
-import placeholderAlbumImage from "@/assets/images/album_cover_placeholder_dark.jpg";
-import clsx from "clsx";
-import { Album, Song } from "@/shared/types.ts";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { useModalStore } from "@/shared/store/modalStore.ts";
+import type { Album, Song } from "@/shared/types.ts";
+import { getArtistAlbums } from "@/shared/lib/audio.ts";
+import { decodeHtmlEntities } from "@/shared/lib/ui/html.ts";
 import {
   ContextMenu,
-  ContextMenuPosition,
-  MenuItemOption,
+  type ContextMenuPosition,
+  type MenuItemOption,
 } from "@/shared/ui/context-menu";
-import { useModalStore } from "@/shared/store/modalStore.ts";
-import {
-  AddNextToQueue,
-  AddToQueue,
-  getArtistAlbums,
-} from "@/shared/lib/audio.ts";
-import { invoke } from "@tauri-apps/api/core";
 import {
   EMPTY_SELECTION,
   nextSelection,
@@ -37,100 +30,133 @@ import {
   type SelectionState,
 } from "@/shared/lib/ui/selection.ts";
 import { useSongContextMenu } from "@/shared/hooks/useSongContextMenu.tsx";
-import { albumMetaLine } from "@/pages/artist-albums/albumMeta.ts";
 import { SONG_DRAG_MIME, encodeSongDrag } from "@/shared/lib/ui/dragSongs.ts";
-import { setDragGhost } from "@/pages/artist-albums/dragGhost.ts";
-import { AddToPlaylistModal } from "@/features/library/ui/playlists/AddToPlaylistModal.tsx";
-import { MdWarningAmber } from "react-icons/md";
+import { setDragGhost } from "./dragGhost.ts";
+import { openQualityMenu } from "@/features/download-quality/ui/QualityModal.tsx";
 import {
   listTrash,
   TRASH_CHANGED_EVENT,
   type TrashItem,
 } from "@/shared/lib/library/trash.ts";
 import { getMissingTracks } from "@/shared/lib/library/libraryIndex.ts";
-import { listen } from "@tauri-apps/api/event";
-import { EmptyLibraryHub } from "@/features/library/ui/EmptyLibraryHub.tsx";
-import { shouldShowEmptyHub } from "@/features/library/ui/emptyLibraryHubHelper.ts";
-import CancelDownloadModal from "@/features/library/ui/CancelDownloadModal.tsx";
-import DeleteSongModal from "@/features/library/ui/DeleteSongModal.tsx";
-import FindMissingModal from "@/features/library/ui/FindMissingModal.tsx";
-import EditAlbumModal from "@/features/library/ui/EditAlbumModal.tsx";
-import { decodeHtmlEntities } from "@/shared/lib/ui/html.ts";
-import type { AlbumTrackInfo } from "@/shared/lib/remote/albumPreview.ts";
-import type { MissingTracks } from "@/shared/lib/library/libraryIndex.ts";
-import { remoteTrackToStreamItem } from "@/shared/lib/remote/remoteTrack.ts";
 import {
-  toStreamRequest,
-  useStreamStore,
-} from "@/features/preview/model/streamStore.ts";
-import {
-  startMixedPlayback,
-  type MixedEntry,
-} from "@/shared/lib/remote/stream.ts";
-import SongListItem from "@/features/library/ui/song-list-item/SongListItem.tsx";
-import {
-  playableMissingTracks,
   missingDownloadParams,
+  playableMissingTracks,
   sourceOfAlbum,
   useMissingTracksStore,
   withoutUnavailable,
 } from "@/features/library/model/missingTracksStore.ts";
-import MissingTrackRow from "@/features/library/ui/missing-track-row/MissingTrackRow.tsx";
+import { missingAlbumMenuItems } from "@/features/library/ui/missing-track-row/missingTrackRow.ts";
+import { EmptyLibraryHub } from "@/features/library/ui/EmptyLibraryHub.tsx";
+import { shouldShowEmptyHub } from "@/features/library/ui/emptyLibraryHubHelper.ts";
+import { AddToPlaylistModal } from "@/features/library/ui/playlists/AddToPlaylistModal.tsx";
+import CancelDownloadModal from "@/features/library/ui/CancelDownloadModal.tsx";
+import DeleteSongModal from "@/features/library/ui/DeleteSongModal.tsx";
+import FindMissingModal from "@/features/library/ui/FindMissingModal.tsx";
+import EditAlbumModal from "@/features/library/ui/EditAlbumModal.tsx";
 import {
-  type Ghost,
-  ghostTrack,
-  GHOST_TTL_MS,
-  mergeAlbumRows,
-  nextGhosts,
-  withoutDownloaded,
-  missingAlbumMenuItems,
-  missingRemoteTrack,
-  missingTrackPercent,
-  missingTrackDownloading,
-  missingTrackIndex,
-  findTrashItem,
-  albumHasTrackGaps,
-} from "@/features/library/ui/missing-track-row/missingTrackRow.ts";
-import {
-  albumHasMultipleDiscs,
-  playableRowsFrom,
-  rowDiscNumber,
-} from "./artistAlbumsDisc.ts";
-import {
-  downloadingAlbumMetaLine,
-  extraDownloadingTracksForAlbum,
-  findMissingTrackDownload,
-  normalizeAlbumTitle,
   groupMissingSelection,
-  isActiveLibraryDownload,
   libraryAlbumRenderKey,
-  matchDownloadToLibraryAlbum,
+  normalizeAlbumTitle,
   prepareAlbumDeletion,
   unifiedAlbumKey,
 } from "./artistAlbumsDownloads.ts";
+import {
+  albumPicks,
+  picksOf,
+  playFromRow,
+  playPicks,
+  queuePicks,
+  songPicks,
+  useAlbumRows,
+} from "./useAlbumRows.ts";
+import { useArtistDownloads } from "./useArtistDownloads.ts";
+import { AlbumBlock } from "./AlbumBlock.tsx";
+import { DownloadingAlbumBlock } from "./DownloadingAlbumBlock.tsx";
 
-const ArtistAlbums = () => {
-  const { activeDownloads, cancelDownload, dismissDownload } =
-    useDownloadStore();
-  const {
-    selectedTab,
-    tabs,
-    albums,
-    artistAlbumsStatus,
-    refreshAlbums,
-    scrollToAlbum,
-    setScrollToAlbum,
-  } = useLibraryStore();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { startPlayback } = useAudioStore();
-  const { openModal } = useModalStore();
-  const [menu, setMenu] = useState<{
-    position: ContextMenuPosition;
-    items: MenuItemOption[];
-  } | null>(null);
+const NO_DOWNLOADS: DownloadProgress[] = [];
 
-  const missingArtist = useMissingTracksStore((s) => s.artist);
-  const missingSources = useMissingTracksStore((s) => s.sources);
+/** Shared "Re-download / Upgrade" flow for a set of library songs (was duplicated 3×). */
+function openSongsUpgrade(
+  songs: Song[],
+  artist: string | null,
+  batchLabel: string,
+) {
+  if (songs.length === 0) return;
+  const ids = songs.map((s) => s.id);
+  const single = songs.length === 1 ? songs[0] : null;
+  const url = single
+    ? `resolve:song:${single.id}`
+    : `resolve:batch:${ids.join(",")}`;
+  const trackUrls = songs.map((s) => `resolve:song:${s.id}`);
+
+  openQualityMenu(
+    {
+      platform: "youtube",
+      downloadType: ItemType.Album,
+      url,
+      artistName: artist ?? "",
+      title: batchLabel,
+      trackUrls,
+    },
+    {
+      start: (format, overrides) => {
+        void useDownloadStore.getState().startDownload({
+          platform: "youtube",
+          downloadType: single ? ItemType.Track : ItemType.Album,
+          url,
+          artistName: artist || songs[0]?.album_artist || "",
+          title: single ? single.title : batchLabel,
+          coverUrl: songs[0]?.cover_url ?? undefined,
+          trackUrls: single ? undefined : trackUrls,
+          replaceSongId: single?.id,
+          placement: single
+            ? {
+                album: single.album,
+                album_artist: single.album_artist,
+                title: single.title,
+                track_number: single.track_number ?? null,
+              }
+            : undefined,
+          format,
+          overrides,
+        });
+      },
+    },
+  );
+}
+
+function openAlbumUpgrade(album: Album, artist: string) {
+  const url = `resolve:album:${encodeURIComponent(artist)}::${encodeURIComponent(album.title)}`;
+  const trackUrls = album.songs.map((s) => `resolve:song:${s.id}`);
+  openQualityMenu(
+    {
+      platform: "youtube",
+      downloadType: ItemType.Album,
+      url,
+      artistName: artist,
+      title: album.title,
+      trackUrls,
+    },
+    {
+      start: (format, overrides) => {
+        void useDownloadStore.getState().startDownload({
+          platform: "youtube",
+          downloadType: ItemType.Album,
+          url,
+          artistName: artist,
+          title: album.title,
+          coverUrl: album.songs[0]?.cover_url ?? undefined,
+          trackUrls,
+          format,
+          overrides,
+        });
+      },
+    },
+  );
+}
+
+function useTrashItems(): TrashItem[] {
   const [trashed, setTrashed] = useState<TrashItem[]>([]);
   useEffect(() => {
     let alive = true;
@@ -145,18 +171,41 @@ const ArtistAlbums = () => {
       void unlisten.then((fn) => fn());
     };
   }, []);
+  return trashed;
+}
+
+const ArtistAlbums = () => {
+  // Granular selectors: the page no longer re-renders on audio position ticks,
+  // modal state, or unrelated library/download fields.
+  const cancelDownload = useDownloadStore((s) => s.cancelDownload);
+  const dismissDownload = useDownloadStore((s) => s.dismissDownload);
+  const selectedTab = useLibraryStore((s) => s.selectedTab);
+  const tabCount = useLibraryStore((s) => s.tabs.length);
+  const albums = useLibraryStore((s) => s.albums);
+  const artistAlbumsStatus = useLibraryStore((s) => s.artistAlbumsStatus);
+  const refreshAlbums = useLibraryStore((s) => s.refreshAlbums);
+  const scrollToAlbum = useLibraryStore((s) => s.scrollToAlbum);
+  const setScrollToAlbum = useLibraryStore((s) => s.setScrollToAlbum);
+  const startPlayback = useAudioStore((s) => s.startPlayback);
+  const openModal = useModalStore((s) => s.openModal);
+
+  const missingArtist = useMissingTracksStore((s) => s.artist);
+  const missingSources = useMissingTracksStore((s) => s.sources);
   const missingShown = useMissingTracksStore((s) => s.shown);
   const missingTracks = useMissingTracksStore((s) => s.tracks);
   const pendingUrls = useMissingTracksStore((s) => s.pendingUrls);
+  const unavailable = useMissingTracksStore((s) => s.unavailable);
   const downloadMissingMany = useMissingTracksStore((s) => s.downloadMany);
   const loadMissingSources = useMissingTracksStore((s) => s.loadSources);
   const toggleMissing = useMissingTracksStore((s) => s.toggle);
   const unlinkMissing = useMissingTracksStore((s) => s.unlink);
   const downloadMissing = useMissingTracksStore((s) => s.downloadMissing);
-  // The store describes one artist at a time: until it has switched to the selected one, show none of its data.
+
+  // The store describes one artist at a time: until it switched to the selected one, show none of its data.
   const missingReady = missingArtist === selectedTab;
-  const unavailable = useMissingTracksStore((s) => s.unavailable);
-  const missingFailures = useMissingTracksStore((s) => s.failures);
+  const trashed = useTrashItems();
+  const containerRef = useRef<HTMLDivElement>(null);
+
   const sourceOf = (title: string) => {
     const source = missingReady
       ? sourceOfAlbum(missingSources, title)
@@ -173,88 +222,39 @@ const ArtistAlbums = () => {
     if (selectedTab) void loadMissingSources(selectedTab);
   }, [selectedTab, albums, loadMissingSources]);
 
-  // Songs of all albums in display order.
-  const allSongs = useMemo(() => albums.flatMap((a) => a.songs), [albums]);
-  const songById = useMemo(
-    () => new Map(allSongs.map((song) => [song.id, song])),
-    [allSongs],
-  );
+  const model = useAlbumRows({
+    albums,
+    missingReady,
+    missingShown,
+    missingTracks,
+  });
+  const downloads = useArtistDownloads({
+    selectedTab,
+    albums,
+    missingSources,
+    missingReady,
+  });
 
-  // Every row of every album in display order: the songs and the shown missing songs. Missing songs have no
-  // library id, so they get negative ones (-1, -2, ...) to be selectable together with the songs.
-  // Songs just removed from the library stay in place as dimmed placeholders until the missing songs list has
-  // caught up, so deleting (or finishing a download) never makes the rows jump.
-  const prevSongsRef = useRef(new Map<string, Song[]>());
-  const ghostsRef = useRef(new Map<string, Map<number, Ghost>>());
-  const [ghostTick, setGhostTick] = useState(0);
-
-  const { albumViews, orderedIds, missingById } = useMemo(() => {
-    const byId = new Map<
-      number,
-      { album: string; track: AlbumTrackInfo; missing: MissingTracks }
-    >();
-    const ids: number[] = [];
-    let next = -1;
-    const now = Date.now();
-    const views = albums.map((album) => {
-      const key = `${album.album_artist}::${album.title}`;
-      const missing =
-        missingReady && missingShown.has(album.title)
-          ? (missingTracks[album.title] ?? null)
-          : null;
-      let tracks: AlbumTrackInfo[] = [];
-      if (missing) {
-        tracks = withoutDownloaded(playableMissingTracks(missing), album.songs);
-        const ghosts = nextGhosts(
-          prevSongsRef.current.get(key),
-          album.songs,
-          tracks,
-          ghostsRef.current.get(key) ?? new Map(),
-          now,
-        );
-        ghostsRef.current.set(key, ghosts);
-        tracks = [
-          ...tracks,
-          ...[...ghosts.values()].map((g, i) => ghostTrack(g.song, 10_000 + i)),
-        ];
-      } else {
-        ghostsRef.current.delete(key);
-      }
-      prevSongsRef.current.set(key, album.songs);
-      const rows = mergeAlbumRows(album.songs, tracks).map((row) => {
-        if (row.kind === "song") {
-          ids.push(row.song.id);
-          return { row, id: row.song.id };
-        }
-        const id = next--;
-        ids.push(id);
-        if (missing && row.track.url !== "")
-          byId.set(id, { album: album.title, track: row.track, missing });
-        return { row, id };
-      });
-      return { missing, rows };
-    });
-    return { albumViews: views, orderedIds: ids, missingById: byId };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [albums, missingReady, missingShown, missingTracks, ghostTick]);
-
-  // Placeholders expire: render again once the oldest one is due.
-  useEffect(() => {
-    const any = [...ghostsRef.current.values()].some((g) => g.size > 0);
-    if (!any) return;
-    const timer = setTimeout(
-      () => setGhostTick((t) => t + 1),
-      GHOST_TTL_MS + 100,
-    );
-    return () => clearTimeout(timer);
-  }, [albumViews]);
+  /* ---------- selection ---------- */
 
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
+  const [menu, setMenu] = useState<{
+    position: ContextMenuPosition;
+    items: MenuItemOption[];
+  } | null>(null);
+  const [expandedErrorAlbums, setExpandedErrorAlbums] = useState<
+    Record<string, boolean>
+  >({});
 
-  // Keep only songs that still exist (after delete, refresh or switching artist).
+  // Keep only rows that still exist (after delete, refresh or switching artist).
   useEffect(() => {
-    setSelection((prev) => pruneSelection(prev, orderedIds));
-  }, [orderedIds]);
+    setSelection((prev) => pruneSelection(prev, model.orderedIds));
+  }, [model.orderedIds]);
+
+  // Switching artist clears the selection immediately (was: one stale frame).
+  useEffect(() => {
+    setSelection(EMPTY_SELECTION);
+  }, [selectedTab]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -265,35 +265,56 @@ const ArtistAlbums = () => {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const { getContextMenuItems } = useSongContextMenu({
-    onPlay: (song) => handlePlaySongRow(song.id),
-    playbackContext: "library",
-    allowDelete: true,
-  });
-
-  const handleSelectSong = (song: Song, e: React.MouseEvent) => {
+  const handleSelectRow = (id: number, e: MouseEvent) => {
     setSelection((prev) =>
-      nextSelection(prev, orderedIds, song.id, {
+      nextSelection(prev, model.orderedIds, id, {
         ctrl: e.ctrlKey || e.metaKey,
         shift: e.shiftKey,
       }),
     );
   };
 
-  /** Click on an album's cover or title selects all its tracks (Ctrl/Cmd adds). */
-  const handleSelectAlbum = (album: Album, e: React.MouseEvent) => {
+  /** Click on an album's cover or title selects all its rows (Ctrl/Cmd adds). */
+  const handleSelectAlbum = (album: Album, e: MouseEvent) => {
     e.stopPropagation(); // the page background would clear the selection
-    setSelection((prev) =>
-      selectGroup(
-        prev,
-        albumViews[albums.indexOf(album)]?.rows.map((r) => r.id) ??
-          album.songs.map((s) => s.id),
-        e.ctrlKey || e.metaKey,
-      ),
+    const ids =
+      model.viewByAlbum.get(album)?.rows.map((r) => r.id) ??
+      album.songs.map((s) => s.id);
+    setSelection((prev) => selectGroup(prev, ids, e.ctrlKey || e.metaKey));
+  };
+
+  /* ---------- playback ---------- */
+
+  const handlePlaySong = (songId: number) => {
+    const index = model.allSongs.findIndex((s) => s.id === songId);
+    if (index === -1) return;
+    startPlayback(
+      model.allSongs.map((s) => s.id),
+      index,
+      "library",
+    ).catch((e) => console.error("startPlayback error: ", e));
+  };
+
+  /** With missing songs shown the queue goes through them, otherwise it is the songs. */
+  const handlePlayRow = (id: number) => {
+    if (model.missingById.size > 0) void playFromRow(model, id);
+    else handlePlaySong(id);
+  };
+
+  /** Double click on an album's cover or title plays the album. */
+  const handlePlayAlbum = (album: Album) => {
+    if (model.viewByAlbum.get(album)?.missing) {
+      void playPicks(albumPicks(model, album));
+      return;
+    }
+    const ids = album.songs.map((s) => s.id);
+    if (ids.length === 0) return;
+    startPlayback(ids, 0, "library").catch((e) =>
+      console.error("Play Album error: ", e),
     );
   };
 
-  /** Dragging an album's cover or title (e.g. onto a playlist) carries all its tracks. */
+  /** Dragging an album's cover or title carries its downloaded tracks. */
   const handleAlbumDragStart = (album: Album, e: React.DragEvent) => {
     const ids = album.songs.map((s) => s.id);
     e.dataTransfer.setData(SONG_DRAG_MIME, encodeSongDrag(ids));
@@ -305,21 +326,21 @@ const ArtistAlbums = () => {
     );
   };
 
-  /** Double click on an album's cover or title plays the album. */
-  const handlePlayAlbum = (album: Album) => {
-    const ids = album.songs.map((s) => s.id);
-    if (ids.length === 0 && !albumViews[albums.indexOf(album)]?.missing) return;
-    // Shown missing songs are part of the album: they are streamed after / between the songs.
-    if (albumViews[albums.indexOf(album)]?.missing) {
-      void playPicks(albumPicks(album));
-      return;
-    }
-    startPlayback(ids, 0, "library").catch((e) =>
-      console.error("Play Album error: ", e),
-    );
+  /* ---------- context menus ---------- */
+
+  const { getContextMenuItems } = useSongContextMenu({
+    onPlay: (song) => handlePlayRow(song.id),
+    playbackContext: "library",
+    allowDelete: true,
+  });
+
+  const openMenu = (e: MouseEvent, items: MenuItemOption[]) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMenu({ position: { x: e.clientX, y: e.clientY }, items });
   };
 
-  /** Menu for several selected songs. */
+  /** Menu for several selected (downloaded) songs. */
   const multiSongMenuItems = (songs: Song[]): MenuItemOption[] => {
     const ids = songs.map((s) => s.id);
     const label = `${songs.length} tracks`;
@@ -334,25 +355,11 @@ const ArtistAlbums = () => {
       },
       {
         label: "Play Next",
-        action: async () => {
-          try {
-            // Each one is inserted right after the current track, so go backwards
-            // to keep the selection order.
-            for (const id of [...ids].reverse()) await AddNextToQueue(id);
-          } catch (e) {
-            console.error("Play Next error: ", e);
-          }
-        },
+        action: () => void queuePicks(songPicks(songs), true),
       },
       {
         label: "Add to Queue",
-        action: async () => {
-          try {
-            for (const id of ids) await AddToQueue(id);
-          } catch (e) {
-            console.error("Add to Queue error: ", e);
-          }
-        },
+        action: () => void queuePicks(songPicks(songs), false),
       },
       { separator: true, label: "" },
       {
@@ -361,54 +368,7 @@ const ArtistAlbums = () => {
       },
       {
         label: `Re-download / Upgrade ${label}…`,
-        action: () => {
-          const upgradeUrl =
-            songs.length === 1
-              ? `resolve:song:${songs[0].id}`
-              : `resolve:batch:${ids.join(",")}`;
-          openQualityMenu(
-            {
-              platform: "youtube",
-              downloadType: ItemType.Album,
-              url: upgradeUrl,
-              artistName: selectedTab ?? "",
-              title: `${songs.length} selected tracks`,
-              trackUrls: songs.map((s) => `resolve:song:${s.id}`),
-            },
-            {
-              start: (format, overrides) => {
-                void useDownloadStore.getState().startDownload({
-                  platform: "youtube",
-                  downloadType:
-                    songs.length === 1 ? ItemType.Track : ItemType.Album,
-                  url: upgradeUrl,
-                  artistName: selectedTab || songs[0]?.album_artist || "",
-                  title:
-                    songs.length === 1
-                      ? songs[0].title
-                      : `${songs.length} selected tracks`,
-                  coverUrl: songs[0]?.cover_url ?? undefined,
-                  trackUrls:
-                    songs.length === 1
-                      ? undefined
-                      : songs.map((s) => `resolve:song:${s.id}`),
-                  replaceSongId: songs.length === 1 ? songs[0].id : undefined,
-                  placement:
-                    songs.length === 1
-                      ? {
-                          album: songs[0].album,
-                          album_artist: songs[0].album_artist,
-                          title: songs[0].title,
-                          track_number: songs[0].track_number ?? null,
-                        }
-                      : undefined,
-                  format,
-                  overrides,
-                });
-              },
-            },
-          );
-        },
+        action: () => openSongsUpgrade(songs, selectedTab, label),
       },
       { separator: true, label: "" },
       {
@@ -419,113 +379,13 @@ const ArtistAlbums = () => {
     ];
   };
 
-  const handleOpenSongMenu = (song: Song, position: ContextMenuPosition) => {
-    const next = selectionForContextMenu(selection, song.id);
-    setSelection(next);
-    const selectedSongs = allSongs.filter((s) => next.selected.has(s.id));
-    const selectedMissing = selectedMissingOf(next);
-    setMenu({
-      position,
-      items:
-        selectedMissing.length > 0
-          ? mixedMenuItems(next)
-          : selectedSongs.length > 1
-            ? multiSongMenuItems(selectedSongs)
-            : getContextMenuItems(song),
-    });
-  };
-
-  const selectedMissingOf = (state: SelectionState) =>
-    [...state.selected]
-      .filter((id) => id < 0)
-      .map((id) => missingById.get(id))
-      .filter((m): m is NonNullable<typeof m> => !!m);
-
-  type Pick =
-    | { kind: "song"; song: Song }
-    | {
-        kind: "missing";
-        album: string;
-        track: AlbumTrackInfo;
-        missing: MissingTracks;
-      };
-
-  const pickForRow = (id: number): Pick | undefined => {
-    const song = songById.get(id);
-    const missing = missingById.get(id);
-    if (song) return { kind: "song", song };
-    if (missing) return { kind: "missing", ...missing };
-  };
-
-  /** The rows with these ids (songs and missing songs) in list order. */
-  const picksOf = (include: (id: number) => boolean): Pick[] => {
-    const picks: Pick[] = [];
-    for (const id of orderedIds) {
-      if (!include(id)) continue;
-      const pick = pickForRow(id);
-      if (pick) picks.push(pick);
-    }
-    return picks;
-  };
-
-  const streamOf = (p: Extract<Pick, { kind: "missing" }>) =>
-    remoteTrackToStreamItem(missingRemoteTrack(p.missing, p.track));
-
-  /** Queues a downloaded song from the library or streams a missing one. */
-  const queuePick = (p: Pick, playNext: boolean) =>
-    p.kind === "song"
-      ? playNext
-        ? AddNextToQueue(p.song.id)
-        : AddToQueue(p.song.id)
-      : useStreamStore.getState().enqueue([streamOf(p)], { playNext });
-
-  /** The visible rows of an album: its songs and, while shown, its missing songs, in track order. */
-  const albumPicks = (album: Album): Pick[] => {
-    const ids = new Set(
-      albumViews[albums.indexOf(album)]?.rows.map((r) => r.id) ?? [],
-    );
-    return picksOf((id) => ids.has(id));
-  };
-
-  /** The picks as a mixed queue: library songs by id, missing songs as streams. */
-  const mixedEntries = (picks: Pick[]): MixedEntry[] =>
-    picks.map((p) =>
-      p.kind === "song"
-        ? { kind: "song", id: p.song.id }
-        : { kind: "stream", ...toStreamRequest(streamOf(p)) },
-    );
-
-  /** Plays the first of `picks`; all of them are the queue (downloaded from the library, missing streamed). */
-  const playPicks = async (picks: Pick[]) => {
-    try {
-      if (picks.length === 0) return;
-      await startMixedPlayback(mixedEntries(picks), 0);
-    } catch (e) {
-      console.error("Play Album error: ", e);
-    }
-  };
-
   /**
-   * Plays the row `id` with every row of the page as the queue, in list order: downloaded songs from the
-   * library, shown missing songs streamed. The rows before it stay in the queue (reachable with "previous").
-   */
-  const playFromRow = async (id: number) => {
-    try {
-      const { entries, index } = playableRowsFrom(orderedIds, id, pickForRow);
-      if (index < 0) return;
-      await startMixedPlayback(mixedEntries(entries), index);
-    } catch (e) {
-      console.error("Play error: ", e);
-    }
-  };
-
-  /**
-   * Menu for a selection that contains missing songs. Play, Play Next and Add to Queue take the selected songs in
-   * list order, downloaded ones from the library and missing ones as streams. Download touches only the missing
-   * songs; Add to Playlist and Delete only the downloaded ones (their labels say so).
+   * Menu for a selection that contains missing songs. Play / Play Next / Add to Queue
+   * take the selected rows in list order (downloaded from the library, missing streamed).
+   * Download touches only missing rows; playlist / upgrade / delete only downloaded ones.
    */
   const mixedMenuItems = (state: SelectionState): MenuItemOption[] => {
-    const picks = picksOf((id) => state.selected.has(id));
+    const picks = picksOf(model, (id) => state.selected.has(id));
     const songs = picks.flatMap((p) => (p.kind === "song" ? [p.song] : []));
     const missing = picks.flatMap((p) => (p.kind === "missing" ? [p] : []));
     const groups = [
@@ -538,13 +398,9 @@ const ArtistAlbums = () => {
       (count, [, tracks]) => count + tracks.length,
       0,
     );
-    const addPick = queuePick;
 
     const items: MenuItemOption[] = [
-      {
-        label: "Play",
-        action: () => void playPicks(picks),
-      },
+      { label: "Play", action: () => void playPicks(picks) },
     ];
     if (downloadableCount > 0) {
       const label = `Download ${downloadableCount} missing song${downloadableCount === 1 ? "" : "s"}`;
@@ -587,27 +443,8 @@ const ArtistAlbums = () => {
       );
     }
     items.push(
-      {
-        label: "Play Next",
-        action: async () => {
-          try {
-            // Each one is inserted right after the current track, so go backwards to keep the order.
-            for (const p of [...picks].reverse()) await addPick(p, true);
-          } catch (e) {
-            console.error("Play Next error: ", e);
-          }
-        },
-      },
-      {
-        label: "Add to Queue",
-        action: async () => {
-          try {
-            for (const p of picks) await addPick(p, false);
-          } catch (e) {
-            console.error("Add to Queue error: ", e);
-          }
-        },
-      },
+      { label: "Play Next", action: () => void queuePicks(picks, true) },
+      { label: "Add to Queue", action: () => void queuePicks(picks, false) },
     );
     if (songs.length > 0) {
       const ids = songs.map((s) => s.id);
@@ -620,51 +457,7 @@ const ArtistAlbums = () => {
         },
         {
           label: `Re-download / Upgrade ${noun}…`,
-          action: () => {
-            const upgradeUrl =
-              songs.length === 1
-                ? `resolve:song:${songs[0].id}`
-                : `resolve:batch:${ids.join(",")}`;
-            openQualityMenu(
-              {
-                platform: "youtube",
-                downloadType: ItemType.Album,
-                url: upgradeUrl,
-                artistName: selectedTab ?? "",
-                title: noun,
-                trackUrls: songs.map((s) => `resolve:song:${s.id}`),
-              },
-              {
-                start: (format, overrides) => {
-                  void useDownloadStore.getState().startDownload({
-                    platform: "youtube",
-                    downloadType:
-                      songs.length === 1 ? ItemType.Track : ItemType.Album,
-                    url: upgradeUrl,
-                    artistName: selectedTab || songs[0]?.album_artist || "",
-                    title: songs.length === 1 ? songs[0].title : noun,
-                    coverUrl: songs[0]?.cover_url ?? undefined,
-                    trackUrls:
-                      songs.length === 1
-                        ? undefined
-                        : songs.map((s) => `resolve:song:${s.id}`),
-                    replaceSongId: songs.length === 1 ? songs[0].id : undefined,
-                    placement:
-                      songs.length === 1
-                        ? {
-                            album: songs[0].album,
-                            album_artist: songs[0].album_artist,
-                            title: songs[0].title,
-                            track_number: songs[0].track_number ?? null,
-                          }
-                        : undefined,
-                    format,
-                    overrides,
-                  });
-                },
-              },
-            );
-          },
+          action: () => openSongsUpgrade(songs, selectedTab, noun),
         },
         { separator: true, label: "" },
         {
@@ -677,17 +470,26 @@ const ArtistAlbums = () => {
     return items;
   };
 
-  const handleSelectMissing = (id: number, e: React.MouseEvent) => {
-    setSelection((prev) =>
-      nextSelection(prev, orderedIds, id, {
-        ctrl: e.ctrlKey || e.metaKey,
-        shift: e.shiftKey,
-      }),
+  const handleOpenSongMenu = (song: Song, position: ContextMenuPosition) => {
+    const next = selectionForContextMenu(selection, song.id);
+    setSelection(next);
+    const selectedSongs = model.allSongs.filter((s) => next.selected.has(s.id));
+    const hasMissing = [...next.selected].some((id) =>
+      model.missingById.has(id),
     );
+    setMenu({
+      position,
+      items: hasMissing
+        ? mixedMenuItems(next)
+        : selectedSongs.length > 1
+          ? multiSongMenuItems(selectedSongs)
+          : getContextMenuItems(song),
+    });
   };
 
-  /** Right click on a missing song: a multi-selection gets the combined menu, one song its own remote menu. */
-  const handleMissingMenu = (id: number, e: React.MouseEvent): boolean => {
+  /** Right click on a missing row: multi-selection gets the combined menu,
+   *  a single row keeps its own remote menu (return false). */
+  const handleMissingMenu = (id: number, e: MouseEvent): boolean => {
     const next = selectionForContextMenu(selection, id);
     setSelection(next);
     if (next.selected.size < 2) return false;
@@ -700,32 +502,18 @@ const ArtistAlbums = () => {
     return true;
   };
 
-  const openMenu = (e: React.MouseEvent, items: MenuItemOption[]) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setMenu({ position: { x: e.clientX, y: e.clientY }, items });
-  };
-
   const albumMenuItems = (album: Album): MenuItemOption[] => {
     const ids = album.songs.map((s) => s.id);
+    const view = model.viewByAlbum.get(album);
     return [
-      {
-        label: "Play Album",
-        action: () => handlePlayAlbum(album),
-      },
+      { label: "Play Album", action: () => handlePlayAlbum(album) },
       {
         label: "Add Album to Queue",
-        action: async () => {
-          try {
-            if (albumViews[albums.indexOf(album)]?.missing) {
-              for (const p of albumPicks(album)) await queuePick(p, false);
-            } else {
-              for (const id of ids) await AddToQueue(id);
-            }
-          } catch (e) {
-            console.error("Add Album to Queue error: ", e);
-          }
-        },
+        action: () =>
+          void queuePicks(
+            view?.missing ? albumPicks(model, album) : songPicks(album.songs),
+            false,
+          ),
       },
       {
         label: "Add Album to Playlist...",
@@ -735,36 +523,8 @@ const ArtistAlbums = () => {
         ? [
             {
               label: "Re-download / Upgrade album…",
-              action: () => {
-                const albumUrl = `resolve:album:${encodeURIComponent(selectedTab ?? album.album_artist)}::${encodeURIComponent(album.title)}`;
-                openQualityMenu(
-                  {
-                    platform: "youtube",
-                    downloadType: ItemType.Album,
-                    url: albumUrl,
-                    artistName: selectedTab ?? album.album_artist,
-                    title: album.title,
-                    trackUrls: album.songs.map((s) => `resolve:song:${s.id}`),
-                  },
-                  {
-                    start: (format, overrides) => {
-                      void useDownloadStore.getState().startDownload({
-                        platform: "youtube",
-                        downloadType: ItemType.Album,
-                        url: albumUrl,
-                        artistName: selectedTab ?? album.album_artist,
-                        title: album.title,
-                        coverUrl: album.songs[0]?.cover_url ?? undefined,
-                        trackUrls: album.songs.map(
-                          (s) => `resolve:song:${s.id}`,
-                        ),
-                        format,
-                        overrides,
-                      });
-                    },
-                  },
-                );
-              },
+              action: () =>
+                openAlbumUpgrade(album, selectedTab ?? album.album_artist),
             },
           ]
         : []),
@@ -851,188 +611,7 @@ const ArtistAlbums = () => {
     ];
   };
 
-  /** Albums whose running download only fetches missing songs: they show up inside the album, not as a new one. */
-  const missingDownloadUrls = useMemo(
-    () => new Set(pendingUrls.values()),
-    [pendingUrls],
-  );
-
-  /** Library albums linked to a remote album or matching an existing album title: downloads integrate into them. */
-  const linkedAlbumOf = (d: DownloadProgress): string | undefined =>
-    matchDownloadToLibraryAlbum(d, albums, missingSources, missingReady);
-
-  const anyRunningDownloads = useMemo(
-    () => Object.values(activeDownloads).some(isActiveLibraryDownload),
-    [activeDownloads],
-  );
-
-  const downloadsByExistingAlbum = useMemo(() => {
-    const map = new Map<string, (typeof activeDownloads)[string][]>();
-    if (!selectedTab) return map;
-    const normArtist = selectedTab.trim().toLowerCase();
-    for (const d of Object.values(activeDownloads)) {
-      if (!isActiveLibraryDownload(d)) continue;
-      if (d.artistName.trim().toLowerCase() !== normArtist) continue;
-      const targetAlbum = matchDownloadToLibraryAlbum(
-        d,
-        albums,
-        missingSources,
-        missingReady,
-      );
-      if (targetAlbum === undefined) continue;
-      const list = map.get(targetAlbum) ?? [];
-      list.push(d);
-      map.set(targetAlbum, list);
-    }
-    return map;
-  }, [activeDownloads, selectedTab, albums, missingSources, missingReady]);
-
-  const activeArtistDownloads = useMemo(() => {
-    if (!selectedTab) return [];
-    return Object.values(activeDownloads).filter(
-      (d) =>
-        isActiveLibraryDownload(d) &&
-        !missingDownloadUrls.has(d.url) &&
-        // a single track shows up once its album is known (otherwise it would flash as "Singles" first)
-        !(d.itemType === "Track" && d.albumTitle.trim() === "") &&
-        matchDownloadToLibraryAlbum(d, albums, missingSources, missingReady) ===
-          undefined &&
-        d.artistName.trim().toLowerCase() === selectedTab.trim().toLowerCase(),
-    );
-  }, [
-    activeDownloads,
-    selectedTab,
-    missingDownloadUrls,
-    missingSources,
-    missingReady,
-    albums,
-  ]);
-
-  /** Per-song upgrade state from running `resolve:` tasks, shown right inside the existing album rows. */
-  const upgradingBySongId = useMemo(() => {
-    const map = new Map<
-      number,
-      { percent: number; done: boolean; taskId: string; trackIndex: number }
-    >();
-    for (const d of Object.values(activeDownloads)) {
-      const running =
-        d.status === "downloading" ||
-        d.status === "idle" ||
-        d.status === "processing";
-      if (!running || !d.url.startsWith("resolve:")) continue;
-
-      if (d.replaceSongId !== undefined) {
-        const tr = d.tracks[0];
-        if (tr?.status !== "cancelled") {
-          map.set(d.replaceSongId, {
-            taskId: d.id,
-            trackIndex: 0,
-            percent: tr?.percent ?? d.overallPercent ?? 0,
-            done: tr?.status === "completed" || d.overallPercent >= 100,
-          });
-        }
-      }
-      if (d.trackUrls && d.trackUrls.length > 0) {
-        d.trackUrls.forEach((tu, idx) => {
-          const match = /^resolve:song:(\d+)$/.exec(tu);
-          if (!match) return;
-          const songId = Number(match[1]);
-          const tr = d.tracks[idx];
-          if (tr?.status === "cancelled") return;
-          map.set(songId, {
-            taskId: d.id,
-            trackIndex: idx,
-            percent: tr?.percent ?? 0,
-            done: tr?.status === "completed",
-          });
-        });
-      }
-    }
-    return map;
-  }, [activeDownloads]);
-
-  const [expandedErrorAlbums, setExpandedErrorAlbums] = useState<
-    Record<string, boolean>
-  >({});
-
-  const failedArtistDownloads = useMemo(() => {
-    if (!selectedTab) return [];
-    const normArtist = selectedTab.trim().toLowerCase();
-    return Object.values(activeDownloads).filter(
-      (d) =>
-        d.artistName.trim().toLowerCase() === normArtist &&
-        d.status === "failed",
-    );
-  }, [activeDownloads, selectedTab]);
-
-  const { failedByAlbum, unmatchedFailedDownloads } = useMemo(() => {
-    const albumKeys = new Set(albums.map((a) => normalizeAlbumTitle(a.title)));
-    const byAlbum = new Map<string, typeof failedArtistDownloads>();
-    const unmatched: typeof failedArtistDownloads = [];
-    for (const failed of failedArtistDownloads) {
-      const key = normalizeAlbumTitle(failed.albumTitle);
-      if (key && albumKeys.has(key)) {
-        const list = byAlbum.get(key) ?? [];
-        list.push(failed);
-        byAlbum.set(key, list);
-      } else {
-        unmatched.push(failed);
-      }
-    }
-    return { failedByAlbum: byAlbum, unmatchedFailedDownloads: unmatched };
-  }, [albums, failedArtistDownloads]);
-
-  // A running download of a linked album shows its songs inside the library album: open that album's rows.
-  useEffect(() => {
-    if (!selectedTab || !missingReady) return;
-    for (const d of Object.values(activeDownloads)) {
-      if (
-        d.status !== "downloading" &&
-        d.status !== "idle" &&
-        d.status !== "processing"
-      )
-        continue;
-      const album = linkedAlbumOf(d);
-      if (album !== undefined && !missingShown.has(album)) toggleMissing(album);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeDownloads, missingSources, missingReady, albums]);
-
-  // Nothing is missing any more (everything was downloaded): the album closes its list of missing songs.
-  useEffect(() => {
-    if (!missingReady) return;
-    for (const title of missingShown) {
-      const source = sourceOfAlbum(missingSources, title);
-      if (!source || source.missing > 0) continue;
-      const busy = Object.values(activeDownloads).some(
-        (d) =>
-          linkedAlbumOf(d) === title &&
-          ["downloading", "idle", "processing"].includes(d.status),
-      );
-      if (!busy) toggleMissing(title);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeDownloads, missingSources, missingShown, missingReady]);
-
-  /** Play from a song row: with missing songs shown the queue goes through them, otherwise it is the songs. */
-  function handlePlaySongRow(songId: number) {
-    if (missingById.size > 0) void playFromRow(songId);
-    else handlePlaySong(songId);
-  }
-
-  function handlePlaySong(clickedSongId: number) {
-    const currentIndex = allSongs.findIndex(
-      (song) => song.id === clickedSongId,
-    );
-    if (currentIndex === -1) return;
-
-    // const historyIds = allSongs.slice(0, currentIndex).map((s) => s.id);
-    const queueIds = allSongs.map((s) => s.id);
-
-    startPlayback(queueIds, currentIndex, "library").catch((e) =>
-      console.log("startPlayback error: ", e),
-    );
-  }
+  /* ---------- scroll-to-album ---------- */
 
   // Scroll smoothly to a requested album (e.g. clicking album name in PlayerControls).
   useEffect(() => {
@@ -1053,12 +632,14 @@ const ArtistAlbums = () => {
     }
   }, [scrollToAlbum, albums, selectedTab, setScrollToAlbum]);
 
+  /* ---------- render ---------- */
+
   if (
     shouldShowEmptyHub(
-      tabs.length,
+      tabCount,
       albums.length,
       selectedTab,
-      anyRunningDownloads,
+      downloads.anyRunningDownloads,
     )
   ) {
     return <EmptyLibraryHub />;
@@ -1077,8 +658,21 @@ const ArtistAlbums = () => {
 
   const hasArtistContent =
     albums.length > 0 ||
-    activeArtistDownloads.length > 0 ||
-    failedArtistDownloads.length > 0;
+    downloads.activeArtistDownloads.length > 0 ||
+    downloads.failedArtistDownloads.length > 0;
+
+  // Stable keys shared with library blocks so track 1 saving does not remount the card.
+  const seenAlbumKeys = new Set(
+    albums.map((a) => unifiedAlbumKey(selectedTab, a.title)),
+  );
+  const downloadingBlocks = downloads.activeArtistDownloads.map((download) => {
+    const baseKey = unifiedAlbumKey(selectedTab, download.albumTitle);
+    const key = seenAlbumKeys.has(baseKey)
+      ? `${baseKey}::${download.id}`
+      : baseKey;
+    seenAlbumKeys.add(baseKey);
+    return { download, key };
+  });
 
   return (
     <div
@@ -1086,12 +680,16 @@ const ArtistAlbums = () => {
       className={styles.container}
       onClick={(e) => {
         // A click outside the song rows clears the selection.
-        if (!(e.target as HTMLElement).closest("[data-song-row]")) {
+        if (
+          !(e.target instanceof Element) ||
+          !e.target.closest("[data-song-row]")
+        ) {
           setSelection(EMPTY_SELECTION);
         }
       }}
     >
       <h1 className={clsx(styles.artistName, "truncate")}>{selectedTab}</h1>
+
       {artistAlbumsStatus === "loading" && !hasArtistContent && (
         <div key={selectedTab} role="status">
           <span className="sr-only">Loading albums…</span>
@@ -1114,6 +712,7 @@ const ArtistAlbums = () => {
           </div>
         </div>
       )}
+
       {artistAlbumsStatus === "error" && (
         <div className={styles.downloadErrorBanner}>
           <span role="alert">Couldn’t load albums.</span>
@@ -1126,6 +725,7 @@ const ArtistAlbums = () => {
           </button>
         </div>
       )}
+
       {artistAlbumsStatus === "ready" && !hasArtistContent && (
         <div className={styles.selectArtistPrompt}>
           <h2>No albums found</h2>
@@ -1135,7 +735,8 @@ const ArtistAlbums = () => {
           </p>
         </div>
       )}
-      {unmatchedFailedDownloads.map((failed) => (
+
+      {downloads.unmatchedFailedDownloads.map((failed) => (
         <div
           key={failed.id}
           className={styles.downloadErrorBanner}
@@ -1157,584 +758,84 @@ const ArtistAlbums = () => {
           </button>
         </div>
       ))}
+
       <div className={styles.albums}>
-        {/* Downloading Albums (rendered through the same albumBlock layout so transitioning at track 1 is seamless) */}
-        {(() => {
-          const seenAlbumKeys = new Set(
-            albums.map((a) => unifiedAlbumKey(selectedTab, a.title)),
-          );
-          return activeArtistDownloads.map((download) => {
-            const metaLine = downloadingAlbumMetaLine(download);
-            const tracks = download.tracks ?? [];
-            const hasMultiDiscs =
-              new Set(tracks.map((t) => t.discNumber ?? 1)).size >= 2;
-            let lastDisc = 0;
-            const baseKey = unifiedAlbumKey(selectedTab, download.albumTitle);
-            const blockKey = seenAlbumKeys.has(baseKey)
-              ? `${baseKey}::${download.id}`
-              : baseKey;
-            seenAlbumKeys.add(baseKey);
-
-            return (
-              <section
-                className={styles.albumBlock}
-                data-album-title={download.albumTitle}
-                key={blockKey}
-                onContextMenu={(e) =>
-                  openMenu(e, [
-                    {
-                      label: "Cancel Download",
-                      danger: true,
-                      action: () =>
-                        openModal(
-                          <CancelDownloadModal
-                            title={decodeHtmlEntities(download.albumTitle)}
-                            artist={download.artistName}
-                            onConfirm={() => cancelDownload(download.id)}
-                          />,
-                        ),
-                    },
-                  ])
-                }
-              >
-                <div className={styles.albumBlockLeft}>
-                  <img
-                    loading="lazy"
-                    decoding="async"
-                    draggable={false}
-                    src={
-                      download.coverUrl
-                        ? coverSrc(download.coverUrl, 200)
-                        : placeholderAlbumImage
-                    }
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      if (e.currentTarget.src !== placeholderAlbumImage) {
-                        e.currentTarget.src = placeholderAlbumImage;
-                      }
-                    }}
-                    className={styles.playlistImage}
-                    alt={download.albumTitle}
-                  />
-                </div>
-                <div className={styles.albumBlockRight}>
-                  <div className={styles.albumTitleRow}>
-                    <h2 className={clsx(styles.albumTitle, "truncate")}>
-                      {decodeHtmlEntities(download.albumTitle)}
-                    </h2>
-                    {metaLine && (
-                      <span className={clsx(styles.albumMeta, "truncate")}>
-                        {metaLine}
-                      </span>
-                    )}
-                    <span className={styles.albumTransfer}>
-                      <span
-                        className={styles.albumUpgradingBadge}
-                        title="Downloading album"
-                      >
-                        <span
-                          className={styles.albumUpgradingSpinner}
-                          aria-hidden="true"
-                        />
-                        <span role="status">
-                          {torrentStatusMessage(download.message) ??
-                            `Downloading ${download.overallPercent}%`}
-                        </span>
-                      </span>
-                      <CancelDownloadButton taskId={download.id} />
-                    </span>
-                  </div>
-                  <ul className={styles.songs}>
-                    {tracks.length > 0 ? (
-                      tracks.map((track, trackIdx) => {
-                        const disc = track.discNumber ?? 1;
-                        const showDiscHeader =
-                          hasMultiDiscs && disc !== lastDisc;
-                        if (showDiscHeader) lastDisc = disc;
-                        const trackUrl =
-                          track.url ?? download.trackUrls?.[trackIdx];
-                        return (
-                          <React.Fragment
-                            key={`dl-track-${trackIdx}-${track.title}`}
-                          >
-                            {showDiscHeader && (
-                              <li
-                                className={styles.discHeader}
-                                role="presentation"
-                              >
-                                <span className={styles.discHeaderTitle}>
-                                  DISC {disc}
-                                </span>
-                              </li>
-                            )}
-                            <DownloadingTrackRow
-                              taskId={download.id}
-                              trackIndex={trackIdx}
-                              title={track.title}
-                              trackNumber={track.trackNumber || trackIdx + 1}
-                              percent={track.percent}
-                              status={track.status}
-                              platform={download.platform}
-                              albumUrl={download.url}
-                              artistName={download.artistName}
-                              albumTitle={download.albumTitle}
-                              coverUrl={download.coverUrl}
-                              playUrl={trackUrl}
-                            />
-                          </React.Fragment>
-                        );
-                      })
-                    ) : (
-                      <li className={clsx(styles.song, styles.downloadingSong)}>
-                        <div className={styles.songLeft}>
-                          <div className={styles.songTrackNumber}>01</div>
-                          <div className={clsx(styles.songTitle, "truncate")}>
-                            {download.message || "Preparing download..."}
-                          </div>
-                        </div>
-                        <div className={styles.songRight}>
-                          <div className={styles.trackPercentage}>
-                            <span className={styles.percentPending}>
-                              {download.overallPercent}%
-                            </span>
-                          </div>
-                        </div>
-                      </li>
-                    )}
-                  </ul>
-                </div>
-              </section>
-            );
-          });
-        })()}
-
-        {/* Existing Downloaded Albums */}
-        {albums.map((album, index) => (
-          <section
-            className={styles.albumBlock}
-            data-album-title={album.title}
-            // Stable unified key matches downloading album blocks so track 1 saving does not remount the card.
-            key={libraryAlbumRenderKey(album)}
-            onContextMenu={(e) => openMenu(e, albumMenuItems(album))}
-          >
-            <div
-              className={clsx(styles.albumBlockLeft, styles.albumHeader)}
-              onClick={(e) => handleSelectAlbum(album, e)}
-              onDoubleClick={() => handlePlayAlbum(album)}
-              draggable
-              onDragStart={(e) => handleAlbumDragStart(album, e)}
-            >
-              <img
-                loading="lazy"
-                decoding="async"
-                draggable={false}
-                src={
-                  album.cover_url
-                    ? coverSrc(album.cover_url, 200)
-                    : placeholderAlbumImage
-                }
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  if (e.currentTarget.src !== placeholderAlbumImage) {
-                    e.currentTarget.src = placeholderAlbumImage;
-                  }
-                }}
-                className={styles.playlistImage}
-                alt={album.title}
-              />
-            </div>
-            <div className={styles.albumBlockRight}>
-              <div className={styles.albumTitleRow}>
-                <h2
-                  className={clsx(
-                    styles.albumTitle,
-                    styles.albumHeader,
-                    "truncate",
-                  )}
-                  onClick={(e) => handleSelectAlbum(album, e)}
-                  onDoubleClick={() => handlePlayAlbum(album)}
-                  draggable
-                  onDragStart={(e) => handleAlbumDragStart(album, e)}
-                >
-                  {album.title}
-                </h2>
-                {albumMetaLine(album.songs) && (
-                  <span className={clsx(styles.albumMeta, "truncate")}>
-                    {albumMetaLine(album.songs)}
-                  </span>
-                )}
-                <span className={styles.albumTransfer}>
-                  {(() => {
-                    const albumDownloads =
-                      downloadsByExistingAlbum.get(album.title) ?? [];
-                    const torrentMessage = albumDownloads
-                      .map((d) => torrentStatusMessage(d.message))
-                      .find(Boolean);
-                    if (torrentMessage) {
-                      return (
-                        <span
-                          className={styles.albumUpgradingBadge}
-                          role="status"
-                        >
-                          <span
-                            className={styles.albumUpgradingSpinner}
-                            aria-hidden="true"
-                          />
-                          <span>{torrentMessage}</span>
-                        </span>
-                      );
-                    }
-                    const activeSongs = album.songs
-                      .map((s) => upgradingBySongId.get(s.id))
-                      .filter((v) => v !== undefined);
-                    if (activeSongs.length > 0) {
-                      const pct = Math.round(
-                        activeSongs.reduce((acc, s) => acc + s.percent, 0) /
-                          activeSongs.length,
-                      );
-                      return (
-                        <span
-                          className={styles.albumUpgradingBadge}
-                          title={`Upgrading ${activeSongs.length} track(s)`}
-                        >
-                          <span
-                            className={styles.albumUpgradingSpinner}
-                            aria-hidden="true"
-                          />
-                          <span>Upgrading{pct > 0 ? ` ${pct}%` : "…"}</span>
-                        </span>
-                      );
-                    }
-                    if (albumDownloads.length > 0) {
-                      const pct = Math.round(
-                        albumDownloads.reduce(
-                          (acc, d) => acc + (d.overallPercent ?? 0),
-                          0,
-                        ) / albumDownloads.length,
-                      );
-                      return (
-                        <span
-                          className={styles.albumUpgradingBadge}
-                          title="Downloading tracks into this album"
-                        >
-                          <span
-                            className={styles.albumUpgradingSpinner}
-                            aria-hidden="true"
-                          />
-                          <span role="status">
-                            {albumDownloads
-                              .map((d) => torrentStatusMessage(d.message))
-                              .find(Boolean) ?? `Downloading ${pct}%`}
-                          </span>
-                        </span>
-                      );
-                    }
-                    return null;
-                  })()}
-                  <CancelDownloadButton
-                    taskIds={[
-                      ...(downloadsByExistingAlbum.get(album.title) ?? []).map(
-                        (task) => task.id,
-                      ),
-                      ...album.songs.flatMap((song) => {
-                        const upgrade = upgradingBySongId.get(song.id);
-                        return upgrade ? [upgrade.taskId] : [];
-                      }),
-                    ]}
-                  />
-                </span>
-                {(() => {
-                  const albumErrors =
-                    failedByAlbum.get(normalizeAlbumTitle(album.title)) ?? [];
-                  if (albumErrors.length === 0) return null;
-                  const errKey = normalizeAlbumTitle(album.title);
-                  const expanded = Boolean(expandedErrorAlbums[errKey]);
-                  return (
-                    <button
-                      type="button"
-                      className={styles.albumErrorPill}
-                      aria-expanded={expanded}
-                      onClick={() =>
-                        setExpandedErrorAlbums((prev) => ({
-                          ...prev,
-                          [errKey]: !prev[errKey],
-                        }))
-                      }
-                    >
-                      ! {albumErrors.length}{" "}
-                      {albumErrors.length === 1 ? "error" : "errors"} ·{" "}
-                      {expanded ? "Hide ▴" : "Details ▾"}
-                    </button>
-                  );
-                })()}
-                {(() => {
-                  const source = sourceOf(album.title);
-                  if (source) {
-                    // songs with no stream are not counted, but they are still listed: the button stays for them
-                    const raw =
-                      sourceOfAlbum(missingSources, album.title)?.missing ?? 0;
-                    const shown = isMissingShown(album.title);
-                    if (raw === 0 && !shown) return null;
-                    const noun = (n: number) =>
-                      `${n} ${n === 1 ? "song" : "songs"}`;
-                    const label =
-                      source.missing > 0
-                        ? `${shown ? "Hide" : "Show"} ${source.missing} missing ${source.missing === 1 ? "song" : "songs"}`
-                        : shown
-                          ? "Hide missing songs"
-                          : `Show ${noun(raw)} with no stream`;
-                    return (
-                      <button
-                        type="button"
-                        className={clsx(
-                          styles.missingButton,
-                          styles.missingToggle,
-                          shown && styles.missingButtonOn,
-                          source.owned * 2 < source.total &&
-                            styles.missingMostly,
-                        )}
-                        title={label}
-                        aria-pressed={shown}
-                        onClick={() => toggleMissing(album.title)}
-                      >
-                        <span>{label}</span>
-                      </button>
-                    );
-                  }
-                  if (!missingReady || !albumHasTrackGaps(album.songs))
-                    return null;
-                  return (
-                    <button
-                      type="button"
-                      className={styles.missingButton}
-                      title="Some songs may be missing. Find them on the platforms"
-                      onClick={() =>
-                        openModal(
-                          <FindMissingModal
-                            albumArtist={selectedTab}
-                            album={album.title}
-                          />,
-                        )
-                      }
-                    >
-                      <MdWarningAmber size={16} />
-                    </button>
-                  );
-                })()}
-              </div>
-              {(() => {
-                const errKey = normalizeAlbumTitle(album.title);
-                const albumErrors = failedByAlbum.get(errKey) ?? [];
-                if (albumErrors.length === 0 || !expandedErrorAlbums[errKey])
-                  return null;
-                return (
-                  <div className={styles.albumErrorList} role="alert">
-                    {albumErrors.map((failed) => (
-                      <div key={failed.id} className={styles.albumErrorItem}>
-                        <span className="truncate">
-                          {failed.message || "Download failed."}
-                        </span>
-                        <button
-                          type="button"
-                          className={styles.downloadErrorDismiss}
-                          onClick={() => dismissDownload(failed.id)}
-                          aria-label="Dismiss error"
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })()}
-              <ul className={styles.songs}>
-                {(() => {
-                  const { missing, rows } = albumViews[index];
-                  const hasMultiDiscs = albumHasMultipleDiscs(
-                    album.songs,
-                    missing ? missing.tracks : undefined,
-                  );
-                  let lastDisc = 0;
-                  const selectedAt = (i: number) => {
-                    const r = rows[i];
-                    return !!r && selection.selected.has(r.id);
-                  };
-                  return (
-                    <>
-                      {rows.map(({ row, id }, i) => {
-                        const download =
-                          row.kind === "missing"
-                            ? (
-                                downloadsByExistingAlbum.get(album.title) ?? []
-                              ).find((task) =>
-                                missingTrackDownloading(task, row.track),
-                              )
-                            : undefined;
-                        const cancelTarget =
-                          row.kind === "missing"
-                            ? findMissingTrackDownload(
-                                downloadsByExistingAlbum.get(album.title) ?? [],
-                                row.track,
-                              )
-                            : undefined;
-                        const disc = rowDiscNumber(row);
-                        const showDiscHeader =
-                          hasMultiDiscs && disc !== lastDisc;
-                        if (showDiscHeader) {
-                          lastDisc = disc;
-                        }
-                        const prevRow = rows[i - 1]?.row;
-                        const nextRow = rows[i + 1]?.row;
-                        const sameDiscAbove =
-                          !hasMultiDiscs ||
-                          (prevRow && rowDiscNumber(prevRow) === disc);
-                        const sameDiscBelow =
-                          !hasMultiDiscs ||
-                          (nextRow && rowDiscNumber(nextRow) === disc);
-
-                        return (
-                          <React.Fragment
-                            key={
-                              row.kind === "song"
-                                ? row.song.id
-                                : `missing-${row.track.index}-${row.track.url}`
-                            }
-                          >
-                            {showDiscHeader && (
-                              <li
-                                key={`disc-header-${album.title}-${disc}`}
-                                className={styles.discHeader}
-                                role="presentation"
-                              >
-                                <span className={styles.discHeaderTitle}>
-                                  DISC {disc}
-                                </span>
-                              </li>
-                            )}
-                            {row.kind === "song" ? (
-                              <SongListItem
-                                selectedAbove={
-                                  sameDiscAbove && selectedAt(i - 1)
-                                }
-                                selectedBelow={
-                                  sameDiscBelow && selectedAt(i + 1)
-                                }
-                                dragIds={
-                                  selection.selected.has(row.song.id)
-                                    ? orderedIds.filter(
-                                        (x) =>
-                                          x > 0 && selection.selected.has(x),
-                                      )
-                                    : [row.song.id]
-                                }
-                                song={row.song}
-                                onPlay={handlePlaySongRow}
-                                onSelect={handleSelectSong}
-                                onOpenMenu={handleOpenSongMenu}
-                                selected={selection.selected.has(row.song.id)}
-                                upgradeProgress={upgradingBySongId.get(
-                                  row.song.id,
-                                )}
-                              />
-                            ) : (
-                              missing && (
-                                <MissingTrackRow
-                                  album={album.title}
-                                  missing={missing}
-                                  track={row.track}
-                                  percent={missingTrackPercent(
-                                    download,
-                                    row.track,
-                                  )}
-                                  downloading={missingTrackDownloading(
-                                    download,
-                                    row.track,
-                                  )}
-                                  downloadTaskId={cancelTarget?.id}
-                                  downloadTrackIndex={missingTrackIndex(
-                                    cancelTarget,
-                                    row.track,
-                                  )}
-                                  ghost={row.track.url === ""}
-                                  unavailable={unavailable.has(row.track.url)}
-                                  failure={missingFailures[row.track.url]}
-                                  trashId={
-                                    findTrashItem(
-                                      trashed,
-                                      album.title,
-                                      row.track,
-                                    )?.id
-                                  }
-                                  selected={selection.selected.has(id)}
-                                  selectedAbove={
-                                    sameDiscAbove && selectedAt(i - 1)
-                                  }
-                                  selectedBelow={
-                                    sameDiscBelow && selectedAt(i + 1)
-                                  }
-                                  onPlay={() => void playFromRow(id)}
-                                  onSelect={(e) => handleSelectMissing(id, e)}
-                                  onMenu={(e) => handleMissingMenu(id, e)}
-                                />
-                              )
-                            )}
-                          </React.Fragment>
-                        );
-                      })}
-                      {(() => {
-                        const extraTracks = extraDownloadingTracksForAlbum(
-                          album.songs,
-                          missing ? missing.tracks.map((t) => t.title) : [],
-                          downloadsByExistingAlbum.get(album.title) ?? [],
-                        );
-                        const hasExtraMultiDiscs =
-                          hasMultiDiscs ||
-                          new Set(extraTracks.map((t) => t.discNumber)).size >=
-                            2;
-                        return extraTracks.map((tr, trIdx) => {
-                          const showExtraDisc =
-                            hasExtraMultiDiscs && tr.discNumber !== lastDisc;
-                          if (showExtraDisc) lastDisc = tr.discNumber;
-                          return (
-                            <React.Fragment
-                              key={`integrated-dl-${album.title}-${trIdx}-${tr.title}`}
-                            >
-                              {showExtraDisc && (
-                                <li
-                                  className={styles.discHeader}
-                                  role="presentation"
-                                >
-                                  <span className={styles.discHeaderTitle}>
-                                    DISC {tr.discNumber}
-                                  </span>
-                                </li>
-                              )}
-                              <DownloadingTrackRow
-                                taskId={tr.taskId}
-                                trackIndex={tr.trackIndex}
-                                title={tr.title}
-                                trackNumber={tr.trackNumber}
-                                percent={tr.percent}
-                                status={tr.status}
-                                platform={tr.platform}
-                                albumUrl={tr.albumUrl}
-                                artistName={tr.artistName}
-                                albumTitle={tr.albumTitle}
-                                coverUrl={tr.coverUrl}
-                                playUrl={tr.url}
-                              />
-                            </React.Fragment>
-                          );
-                        });
-                      })()}
-                    </>
-                  );
-                })()}
-              </ul>
-            </div>
-          </section>
+        {downloadingBlocks.map(({ download, key }) => (
+          <DownloadingAlbumBlock
+            key={key}
+            download={download}
+            onContextMenu={(e) =>
+              openMenu(e, [
+                {
+                  label: "Cancel Download",
+                  danger: true,
+                  action: () =>
+                    openModal(
+                      <CancelDownloadModal
+                        title={decodeHtmlEntities(download.albumTitle)}
+                        artist={download.artistName}
+                        onConfirm={() => cancelDownload(download.id)}
+                      />,
+                    ),
+                },
+              ])
+            }
+          />
         ))}
+
+        {albums.map((album, index) => {
+          const errKey = normalizeAlbumTitle(album.title);
+          return (
+            <AlbumBlock
+              // Stable unified key matches downloading blocks (seamless track-1 transition).
+              key={libraryAlbumRenderKey(album)}
+              album={album}
+              view={model.views[index]}
+              orderedIds={model.orderedIds}
+              selectedIds={selection.selected}
+              albumDownloads={
+                downloads.downloadsByExistingAlbum.get(album.title) ??
+                NO_DOWNLOADS
+              }
+              upgradingBySongId={downloads.upgradingBySongId}
+              albumErrors={downloads.failedByAlbum.get(errKey) ?? NO_DOWNLOADS}
+              errorsExpanded={Boolean(expandedErrorAlbums[errKey])}
+              onToggleErrors={() =>
+                setExpandedErrorAlbums((prev) => ({
+                  ...prev,
+                  [errKey]: !prev[errKey],
+                }))
+              }
+              onDismissError={dismissDownload}
+              missingReady={missingReady}
+              missingSource={sourceOf(album.title)}
+              rawMissingCount={
+                sourceOfAlbum(missingSources, album.title)?.missing ?? 0
+              }
+              missingShown={isMissingShown(album.title)}
+              onToggleMissing={() => toggleMissing(album.title)}
+              onFindMissing={() =>
+                openModal(
+                  <FindMissingModal
+                    albumArtist={selectedTab}
+                    album={album.title}
+                  />,
+                )
+              }
+              trashed={trashed}
+              onAlbumContextMenu={(e) => openMenu(e, albumMenuItems(album))}
+              onSelectAlbum={(e) => handleSelectAlbum(album, e)}
+              onPlayAlbum={() => handlePlayAlbum(album)}
+              onAlbumDragStart={(e) => handleAlbumDragStart(album, e)}
+              onSelectRow={handleSelectRow}
+              onPlayRow={handlePlayRow}
+              onSongMenu={handleOpenSongMenu}
+              onMissingMenu={handleMissingMenu}
+            />
+          );
+        })}
       </div>
+
       {menu && (
         <ContextMenu
           position={menu.position}

@@ -13,6 +13,7 @@ import {
 } from "@/shared/store/libraryStore.ts";
 import { usePlaylistStore } from "@/shared/store/playlistStore.ts";
 import { useModalStore } from "@/shared/store/modalStore.ts";
+import { OverlayScroller } from "@/shared/ui/overlay-scroller/OverlayScroller.tsx";
 import CancelDownloadModal from "./CancelDownloadModal.tsx";
 
 interface LibraryProps {
@@ -169,7 +170,7 @@ export const Library = ({ className }: LibraryProps) => {
         )}
       </div>
 
-      <ul className={styles.artistList}>
+      <OverlayScroller as="ul" className={styles.artistList} label="Artists">
         {/* Active Downloading Artists at the very top */}
         {downloadingArtists.map((artist) => (
           <button
@@ -292,7 +293,7 @@ export const Library = ({ className }: LibraryProps) => {
               <span>No matching artists</span>
             </div>
           )}
-      </ul>
+      </OverlayScroller>
     </div>
   );
 };

@@ -315,21 +315,48 @@ pub struct LibraryAlbumRef {
 /// it. Lets the album preview open the album's page ("Go to album").
 #[command]
 pub async fn get_library_album(
+    app: tauri::AppHandle,
     db: State<'_, tokio::sync::Mutex<Database>>,
     url: String,
 ) -> Result<Option<LibraryAlbumRef>, String> {
+    use tauri::Manager;
     let Some(key) = normalize_url_key(&url) else {
         return Ok(None);
     };
-    let guard = db.lock().await;
-    let row = guard
-        .get_album_source_by_key(&key)
-        .await
-        .map_err(db_error)?;
-    Ok(row.map(|r| LibraryAlbumRef {
-        album_artist: r.album_artist,
-        album: r.album,
-    }))
+    let row = {
+        let guard = db.lock().await;
+        guard
+            .get_album_source_by_key(&key)
+            .await
+            .map_err(db_error)?
+    };
+    if let Some(r) = row {
+        return Ok(Some(LibraryAlbumRef {
+            album_artist: r.album_artist,
+            album: r.album,
+        }));
+    }
+    // A download may have pinned this rg link to a specific edition; resolve it from the cache.
+    if let Some(rg_id) = url.strip_prefix("canonical:rg:") {
+        let client = crate::metadata::MusicBrainzClient::new(app.path().app_cache_dir().ok());
+        if let Some(rel_id) = client.read_cache(&format!("rg_release_v7:{rg_id}")).await {
+            let rel_id = rel_id.trim().to_string();
+            if !rel_id.is_empty() {
+                if let Some(pinned_key) = normalize_url_key(&format!("canonical:{rel_id}")) {
+                    let guard = db.lock().await;
+                    let row = guard
+                        .get_album_source_by_key(&pinned_key)
+                        .await
+                        .map_err(db_error)?;
+                    return Ok(row.map(|r| LibraryAlbumRef {
+                        album_artist: r.album_artist,
+                        album: r.album,
+                    }));
+                }
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// The stored source (of one artist's albums) whose library album has this title once text in brackets,

@@ -12,6 +12,7 @@ import { usePlaylistStore } from "@/shared/store/playlistStore.ts";
 import { ActiveView, useLibraryStore } from "@/shared/store/libraryStore.ts";
 import { PlaylistCover } from "@/features/library/ui/playlists/PlaylistCover.tsx";
 import { useFavoritesStore } from "@/features/favorites/model/favoritesStore.ts";
+import { OverlayScroller } from "@/shared/ui/overlay-scroller/OverlayScroller.tsx";
 
 interface PlaylistsProps {
   className?: string;
@@ -163,7 +164,7 @@ export const Playlists = ({ className }: PlaylistsProps) => {
           <AiOutlineSearch size={18} className={styles.searchIcon} />
         )}
       </div>
-      <div className={styles.playlistContainer}>
+      <OverlayScroller className={styles.playlistContainer} label="Playlists">
         <button
           className={styles.newPlaylistButton}
           onClick={handleNewPlaylist}
@@ -234,7 +235,7 @@ export const Playlists = ({ className }: PlaylistsProps) => {
             </button>
           ))}
         </div>
-      </div>
+      </OverlayScroller>
     </div>
   );
 };
