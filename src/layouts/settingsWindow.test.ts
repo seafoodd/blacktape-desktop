@@ -69,6 +69,8 @@ describe("focusOrOpenSettingsWindow", () => {
       title: "Settings",
       width: 800,
       height: 600,
+      minWidth: 800,
+      minHeight: 320,
       x: 300, // 100 + (1200 - 800) / 2
       y: 200, // 100 + (800 - 600) / 2
       decorations: false,

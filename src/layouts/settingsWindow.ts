@@ -33,6 +33,8 @@ export async function focusOrOpenSettingsWindow(tab?: string): Promise<void> {
     title: "Settings",
     width,
     height,
+    minWidth: 800,
+    minHeight: 320,
     x,
     y,
     decorations: false,
