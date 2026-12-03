@@ -388,6 +388,15 @@ async fn get_lyrics(
     Ok(lyrics_source)
 }
 
+fn stream_lyrics_key(artist: &str, title: &str, provider: Option<&str>) -> String {
+    format!(
+        "{}|{}|{}",
+        artist.to_lowercase(),
+        title.to_lowercase(),
+        provider.unwrap_or("")
+    )
+}
+
 /// Lyrics of a streamed song (not in the library, so nothing is stored in the database). Results are kept in
 /// memory for the session so switching back to a song does not ask the providers again.
 #[command]
@@ -403,14 +412,11 @@ async fn get_stream_lyrics(
     static CACHE: OnceLock<std::sync::Mutex<HashMap<String, LyricsSource>>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let provider = provider.filter(|p| !p.trim().is_empty() && p != "auto");
-    let key = format!(
-        "{}|{}|{}",
-        artist.to_lowercase(),
-        title.to_lowercase(),
-        provider.as_deref().unwrap_or("")
-    );
-    if provider.is_none() {
-        if let Some(hit) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+    let key = provider
+        .is_none()
+        .then(|| stream_lyrics_key(&artist, &title, provider.as_deref()));
+    if let Some(ref key) = key {
+        if let Some(hit) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(key) {
             return Ok(hit.clone());
         }
     }
@@ -421,10 +427,12 @@ async fn get_stream_lyrics(
         }
         None => fetch_lyrics(&artist, &title, album.as_deref(), duration_ms).await,
     }?;
-    cache.lock().unwrap_or_else(|e| e.into_inner()).insert(
-        format!("{}|{}|", artist.to_lowercase(), title.to_lowercase()),
-        result.clone(),
-    );
+    if let Some(key) = key {
+        cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, result.clone());
+    }
     Ok(result)
 }
 
@@ -1517,8 +1525,15 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::quits_app;
+    use super::{quits_app, stream_lyrics_key};
     use tauri::WindowEvent;
+
+    #[test]
+    fn stream_lyrics_key_normalizes_metadata_and_keeps_providers_distinct() {
+        let auto = stream_lyrics_key("Artist", "Track", None);
+        assert_eq!(auto, stream_lyrics_key("artist", "track", None));
+        assert_ne!(auto, stream_lyrics_key("Artist", "Track", Some("genius")));
+    }
 
     #[test]
     fn closing_the_main_window_quits_the_app() {
