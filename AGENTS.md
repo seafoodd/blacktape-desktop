@@ -81,6 +81,15 @@ No new `cargo check` warnings, no unused exports (`npx knip`), no commented-out 
 - Work on a branch; `master` takes changes only through a PR with passing CI.
 - Commit messages follow the existing history: `feat(scope): …`, `fix(scope): …`, `chore: …`.
 
+## Releases
+
+- Follow [docs/RELEASING.md](docs/RELEASING.md). Read `scripts/bump.js` and `.github/workflows/release.yml` before acting.
+- Start from freshly fetched `origin/master`, run `npm run bump -- <version>`, and open a version-only PR. Keep unrelated CI changes separate.
+- Require passing CI, merge the PR, then create and push `v<version>` on the merged master commit. Verify the remote tag and workflow commit match.
+- Let the workflow create the draft and upload artifacts. Do not manually create an empty release to bypass a failure. Publishing requires an explicit user request.
+- Distinguish source ancestry, tags, workflow runs and release assets. Moving a tag does not rebuild binaries; deleting a release does not cancel workflows or delete the tag.
+- Inspect the exact failed run and step. Reproduce recurring failures and fix their cause instead of retrying until a check passes. Inspect active workflows before replacing a release or tag.
+
 ## Process and Release Build Safety
 
 The user regularly runs an installed release version of Blacktape to listen to music while working.
