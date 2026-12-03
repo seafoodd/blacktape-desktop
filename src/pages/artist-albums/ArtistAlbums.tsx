@@ -921,9 +921,23 @@ const ArtistAlbums = () => {
       }}
     >
       <h1 className={clsx(styles.artistName, "truncate")}>{selectedTab}</h1>
-      {artistAlbumsStatus === "loading" && albums.length === 0 && (
-        <div className={styles.selectArtistPrompt} role="status">
-          <p>Loading albums…</p>
+      {artistAlbumsStatus === "loading" && !hasArtistContent && (
+        <div key={selectedTab} role="status">
+          <span className="sr-only">Loading albums…</span>
+          <div className={clsx(styles.albumBlock, styles.albumSkeleton)} aria-hidden="true">
+            <div className={styles.albumBlockLeft}>
+              <div className={styles.albumCover} />
+            </div>
+            <div className={styles.albumBlockRight}>
+              <span className={styles.skeletonTitle} />
+              <div className={styles.skeletonTracks}>
+                <span />
+                <span />
+                <span />
+                <span />
+              </div>
+            </div>
+          </div>
         </div>
       )}
       {artistAlbumsStatus === "error" && (

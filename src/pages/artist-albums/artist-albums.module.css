@@ -76,6 +76,42 @@
     min-width: 120px;
 }
 
+.albumSkeleton {
+    animation: revealAlbumSkeleton 150ms step-end both;
+}
+
+@keyframes revealAlbumSkeleton {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.skeletonTitle,
+.skeletonTracks span {
+    display: block;
+    background-color: var(--bg-surface);
+    border-radius: var(--radius-sm, 4px);
+}
+
+.skeletonTitle {
+    width: min(220px, 70%);
+    height: 20px;
+}
+
+.skeletonTracks {
+    display: grid;
+    gap: 16px;
+    max-width: 320px;
+}
+
+.skeletonTracks span {
+    height: 12px;
+    width: 80%;
+}
+
+.skeletonTracks span:nth-child(even) {
+    width: 60%;
+}
+
 .albumTitle {
     font-size: var(--font-xl);
 }
