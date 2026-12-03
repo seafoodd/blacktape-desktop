@@ -11,7 +11,7 @@ import { ExpectedQualityBadge } from "@/features/download-quality/ui/ExpectedQua
 import { searchFull } from "@/shared/lib/search/searchFull.ts";
 import { platformLabel } from "@/shared/lib/remote/platforms.ts";
 import { formatTrackDuration } from "@/shared/lib/library/trackDuration.ts";
-import styles from "./find-missing-modal.module.css";
+import styles from "./album-source-modal.module.css";
 
 interface FindAlternativeModalProps {
   artist: string;

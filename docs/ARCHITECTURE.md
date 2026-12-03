@@ -57,8 +57,10 @@ artist sections with independent cursors. Its [bridge helper](../src/shared/lib/
 `searchPageStore.paginationRetry.test.ts`](../src/features/search/model/searchPageStore.paginationRetry.test.ts) when
 changing those paths.
 
-Canonical release metadata, platform previews, and local album identity serve different parts of the flow. Keep the
-exact destination artist and title when filling gaps in the library. For a MusicBrainz release-group download, save the
+Canonical release metadata, platform previews, and local album identity serve different parts of the flow. The
+[Choose version modal](../src/features/library/ui/ChooseVersionModal.tsx) browses source candidates and previews editions by
+disc before saving the selected link. Keep the exact destination artist and title when filling gaps in the library.
+For a MusicBrainz release-group download, save the
 resolved edition UUID in the album link when one is available. Map preview rows to the pinned edition's track indices
 when constructing a selection. Read
 the [album preview tests](../src/features/album-preview/model/albumPreviewStore.test.ts) and

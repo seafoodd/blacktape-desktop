@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import styles from "./artist-albums.module.css";
+import { OverlayScroller } from "@/shared/ui/overlay-scroller/OverlayScroller.tsx";
 
 import { useDownloadStore } from "@/shared/store/downloadStore.ts";
 import {
@@ -52,7 +53,7 @@ import { shouldShowEmptyHub } from "@/features/library/ui/emptyLibraryHubHelper.
 import { AddToPlaylistModal } from "@/features/library/ui/playlists/AddToPlaylistModal.tsx";
 import CancelDownloadModal from "@/features/library/ui/CancelDownloadModal.tsx";
 import DeleteSongModal from "@/features/library/ui/DeleteSongModal.tsx";
-import FindMissingModal from "@/features/library/ui/FindMissingModal.tsx";
+import ChooseVersionModal from "@/features/library/ui/ChooseVersionModal.tsx";
 import EditAlbumModal from "@/features/library/ui/EditAlbumModal.tsx";
 import {
   groupMissingSelection,
@@ -204,7 +205,7 @@ const ArtistAlbums = () => {
   // The store describes one artist at a time: until it switched to the selected one, show none of its data.
   const missingReady = missingArtist === selectedTab;
   const trashed = useTrashItems();
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLElement | null>(null);
 
   const sourceOf = (title: string) => {
     const source = missingReady
@@ -563,7 +564,7 @@ const ArtistAlbums = () => {
           },
           find: () =>
             openModal(
-              <FindMissingModal
+              <ChooseVersionModal
                 albumArtist={selectedTab}
                 album={album.title}
               />,
@@ -675,9 +676,12 @@ const ArtistAlbums = () => {
   });
 
   return (
-    <div
-      ref={containerRef}
+    <OverlayScroller
+      viewportRef={(element) => {
+        containerRef.current = element;
+      }}
       className={styles.container}
+      label="Artist albums"
       onClick={(e) => {
         // A click outside the song rows clears the selection.
         if (
@@ -816,7 +820,7 @@ const ArtistAlbums = () => {
               onToggleMissing={() => toggleMissing(album.title)}
               onFindMissing={() =>
                 openModal(
-                  <FindMissingModal
+                  <ChooseVersionModal
                     albumArtist={selectedTab}
                     album={album.title}
                   />,
@@ -843,7 +847,7 @@ const ArtistAlbums = () => {
           onClose={() => setMenu(null)}
         />
       )}
-    </div>
+    </OverlayScroller>
   );
 };
 

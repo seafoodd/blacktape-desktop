@@ -35,7 +35,12 @@ const release = (id: string) => ({
   title: "Album",
   total_tracks: 1,
   total_discs: 1,
-  discs: [{ tracks: [{ title: "Song", disc_number: 1, track_number: 1 }] }],
+  discs: [
+    {
+      disc_number: 1,
+      tracks: [{ title: "Song", disc_number: 1, track_number: 1 }],
+    },
+  ],
 });
 beforeEach(() => {
   vi.resetAllMocks();
@@ -67,9 +72,55 @@ it("keeps a valid preview when optional edition enumeration fails", async () => 
   editions.mockRejectedValue("503");
   const store = createAlbumLinkingStore("Artist", "Album");
   await store.getState().inspect(candidate);
-  expect(store.getState().preview?.tracks).toHaveLength(1);
-  expect(store.getState().warnings.join()).toContain("503");
+  expect(store.getState().preview?.discs[0]?.tracks).toHaveLength(1);
+  expect(store.getState().editionWarning).toContain("503");
   expect(await store.getState().confirm()).toBe(true);
+});
+it("keeps MusicBrainz discs separate and ignores a late edition after returning to candidates", async () => {
+  search.mockResolvedValue({ candidates: [candidate], warnings: [] });
+  let finishEdition!: (value: ReturnType<typeof release>) => void;
+  canonical
+    .mockResolvedValueOnce({
+      ...release("first"),
+      total_discs: 2,
+      total_tracks: 2,
+      discs: [
+        ...release("first").discs,
+        { disc_number: 2, tracks: [{ title: "Encore", track_number: 1 }] },
+      ],
+    })
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishEdition = resolve;
+      }),
+    );
+  const store = createAlbumLinkingStore("Artist", "Album");
+  await store.getState().open();
+  await store.getState().inspect(candidate);
+  expect(
+    store
+      .getState()
+      .preview?.discs.map(({ number, tracks }) => [
+        number,
+        tracks[0].track_number,
+      ]),
+  ).toEqual([
+    [1, 1],
+    [2, 1],
+  ]);
+  const pending = store
+    .getState()
+    .inspect({ ...candidate, url: "canonical:other" }, false);
+  store.getState().back();
+  finishEdition(release("other"));
+  await pending;
+  expect(store.getState()).toMatchObject({
+    candidates: [candidate],
+    selected: null,
+    preview: null,
+    busy: false,
+  });
+  expect(link).not.toHaveBeenCalled();
 });
 it("ignores late previews and never closes a replacement modal after an old link completes", async () => {
   let resolveOld!: (value: ReturnType<typeof release>) => void;

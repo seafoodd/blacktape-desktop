@@ -11,13 +11,15 @@ import {
 import type { ReleaseEditionOption } from "@/shared/types/canonical.ts";
 import { useMissingTracksStore } from "@/features/library/model/missingTracksStore.ts";
 
+interface LinkTrack {
+  title: string;
+  track_number?: number | null;
+}
+
 interface LinkPreview {
   title: string;
-  tracks: {
-    title: string;
-    disc_number?: number | null;
-    track_number?: number | null;
-  }[];
+  coverUrl?: string;
+  discs: { number: number; title?: string; tracks: LinkTrack[] }[];
 }
 interface AlbumLinkingState {
   candidates: AlbumCandidate[] | null;
@@ -28,7 +30,9 @@ interface AlbumLinkingState {
   busy: boolean;
   linking: boolean;
   error: string | null;
+  editionWarning: string | null;
   open: () => Promise<void>;
+  back: () => void;
   inspect: (candidate: AlbumCandidate, loadEditions?: boolean) => Promise<void>;
   confirm: () => Promise<boolean>;
   invalidate: () => void;
@@ -46,8 +50,21 @@ export function createAlbumLinkingStore(artist: string, album: string) {
     busy: false,
     linking: false,
     error: null,
+    editionWarning: null,
     invalidate: () => {
       ++generation;
+    },
+    back: () => {
+      if (get().linking) return;
+      ++generation;
+      set({
+        selected: null,
+        preview: null,
+        editions: [],
+        busy: false,
+        error: null,
+        editionWarning: null,
+      });
     },
     open: async () => {
       const token = ++generation;
@@ -55,6 +72,7 @@ export function createAlbumLinkingStore(artist: string, album: string) {
         candidates: null,
         warnings: [],
         error: null,
+        editionWarning: null,
         selected: null,
         preview: null,
         editions: [],
@@ -75,7 +93,7 @@ export function createAlbumLinkingStore(artist: string, album: string) {
         preview: null,
         busy: true,
         error: null,
-        ...(loadEditions ? { editions: [] } : {}),
+        ...(loadEditions ? { editions: [], editionWarning: null } : {}),
       });
       try {
         if (candidate.url.startsWith("canonical:")) {
@@ -100,7 +118,12 @@ export function createAlbumLinkingStore(artist: string, album: string) {
             selected: { ...candidate, url: current.url! },
             preview: {
               title: release.title,
-              tracks: release.discs.flatMap((d) => d.tracks),
+              coverUrl: release.cover_url,
+              discs: release.discs.map((disc) => ({
+                number: disc.disc_number,
+                title: disc.title,
+                tracks: disc.tracks,
+              })),
             },
             editions: loadEditions ? [current] : get().editions,
           });
@@ -117,18 +140,32 @@ export function createAlbumLinkingStore(artist: string, album: string) {
               });
             } catch (e) {
               if (token === generation)
-                set((s) => ({
-                  warnings: [
-                    ...s.warnings,
-                    `Other editions could not be loaded: ${String(e)}`,
-                  ],
-                }));
+                set({
+                  editionWarning: `Other editions could not be loaded: ${String(e)}`,
+                });
             }
           }
         } else {
           const data = await getAlbumPreview(candidate.platform, candidate.url);
-          if (token === generation)
-            set({ preview: { title: data.title, tracks: data.tracks } });
+          if (token !== generation) return;
+          const grouped = new Map<number, LinkTrack[]>();
+          for (const track of data.tracks) {
+            const disc = track.disc_number ?? 1;
+            const tracks = grouped.get(disc) ?? [];
+            tracks.push(track);
+            grouped.set(disc, tracks);
+          }
+          const discs = Array.from(grouped, ([number, tracks]) => ({
+            number,
+            tracks,
+          })).sort((a, b) => a.number - b.number);
+          set({
+            preview: {
+              title: data.title,
+              coverUrl: data.cover_url ?? undefined,
+              discs,
+            },
+          });
         }
       } catch (e) {
         if (token === generation) set({ error: String(e), preview: null });
