@@ -31,8 +31,6 @@ src-tauri/gen/
 /rustypipe_cache.json
 
 .cache
-# local signing keys
-/~/
 .dev-fresh.pid
 
 # Local Cargo overrides (contains local SENTRY_DSN)
