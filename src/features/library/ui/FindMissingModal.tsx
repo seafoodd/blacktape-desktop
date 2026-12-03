@@ -1,8 +1,7 @@
 import { coverSrc } from "@/shared/lib/remote/cover";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useModalStore } from "@/shared/store/modalStore.ts";
 import {
-  findAlbumCandidates,
   type AlbumCandidate,
 } from "@/shared/lib/library/libraryIndex.ts";
 import { explainFailure } from "@/features/library/model/downloadFailure.ts";
@@ -12,6 +11,8 @@ import { sourceOfAlbum, useMissingTracksStore } from "@/features/library/model/m
 import { ExpectedQualityBadge } from "@/features/download-quality/ui/ExpectedQualityBadge.tsx";
 import { PlatformBadge } from "@/shared/ui/platform-badge/PlatformBadge.tsx";
 import { candidateMeta } from "@/features/library/ui/missing-track-row/missingTrackRow.ts";
+import { useAlbumLinking } from "@/features/library/model/useAlbumLinking.ts";
+import { formatEditionSubtext, partitionEditions } from "@/shared/lib/remote/albumPreview.ts";
 import styles from "./find-missing-modal.module.css";
 
 interface FindMissingModalProps {
@@ -36,10 +37,12 @@ interface FindMissingModalProps {
 const FindMissingModal = ({ albumArtist, album, excludeUrl, failedSong }: FindMissingModalProps) => {
   const closeModal = useModalStore((state) => state.closeModal);
   const openModal = useModalStore((state) => state.openModal);
-  const [candidates, setCandidates] = useState<AlbumCandidate[] | null>(null);
-  const [linking, setLinking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const flow = useAlbumLinking(albumArtist, album);
+  const { linking, error } = flow;
+  const candidates = flow.candidates?.filter((c) => !excludeUrl || !sameUrl(c.url, excludeUrl)) ?? null;
+  const [showAllEditions, setShowAllEditions] = useState(false);
+  const selectedId = flow.selected?.url.replace(/^canonical:/, "");
+  const { visibleMb, hiddenMbCount } = partitionEditions(flow.editions, selectedId, showAllEditions);
   // the platform album the library album is linked to now (Change linked album)
   const linked = useMissingTracksStore((s) => sourceOfAlbum(s.sources, album));
 
@@ -47,34 +50,8 @@ const FindMissingModal = ({ albumArtist, album, excludeUrl, failedSong }: FindMi
     ? explainFailure(failedSong.message ?? "no output file", failedSong.platform)
     : null;
 
-  useEffect(() => {
-    let cancelled = false;
-    setError(null);
-    setCandidates(null);
-    findAlbumCandidates(albumArtist, album)
-      .then((found) => {
-        if (!cancelled) setCandidates(excludeUrl ? found.filter((c) => !sameUrl(c.url, excludeUrl)) : found);
-      })
-      .catch((e) => {
-        if (cancelled) return;
-        setError(String(e));
-        setCandidates([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [albumArtist, album, excludeUrl, attempt]);
-
   const handlePick = async (candidate: AlbumCandidate) => {
-    setLinking(true);
-    setError(null);
-    try {
-      await useMissingTracksStore.getState().link(albumArtist, album, candidate.platform, candidate.url);
-      closeModal();
-    } catch (e) {
-      setError(String(e));
-      setLinking(false);
-    }
+    await flow.inspect(candidate);
   };
 
   return (
@@ -144,12 +121,42 @@ const FindMissingModal = ({ albumArtist, album, excludeUrl, failedSong }: FindMi
         </div>
       )}
       {error && <span className={styles.error}>{error}</span>}
+      {flow.warnings.map((warning) => <span key={warning} className={styles.error}>{warning}</span>)}
+      {flow.selected && (
+        <div className={styles.selection}>
+          <strong>{flow.selected.title}</strong>
+          {visibleMb.length > 0 && <label>Edition
+            <select disabled={linking || flow.busy} value={selectedId} onChange={(e) => {
+              const edition = flow.editions.find((item) => item.id === e.target.value);
+              if (edition && flow.selected) void flow.inspect({ ...flow.selected, url: `canonical:${edition.id}` }, false);
+            }}>
+              {visibleMb.map((edition) => <option key={edition.id} value={edition.id}>
+                {edition.edition_label} · {formatEditionSubtext(edition)} · {edition.disc_count} disc(s)
+              </option>)}
+            </select>
+          </label>}
+          {(hiddenMbCount > 0 || showAllEditions) && <button onClick={() => setShowAllEditions(!showAllEditions)}>
+            {showAllEditions ? "Show fewer releases" : `Show all releases (+${hiddenMbCount})`}
+          </button>}
+          {flow.busy && <span>Loading edition…</span>}
+          {flow.preview && <div className={styles.tracklist}>
+            {flow.preview.tracks.map((track, index) => <div key={index}>
+              {track.disc_number ?? 1}.{track.track_number ?? index + 1} · {track.title}
+            </div>)}
+          </div>}
+          <span>Link to “{album}”. Existing songs stay unchanged; linking does not download audio.</span>
+        </div>
+      )}
       <div className={styles.buttons}>
-        {error && (
+        {flow.selected && <button className={styles.retryButton} disabled={linking || flow.busy || !flow.preview}
+          onClick={async () => { if (await flow.confirm()) closeModal(); }}>
+          {linking ? "Linking…" : "Link this edition"}
+        </button>}
+        {(error || flow.warnings.length > 0) && (
           <button
             className={styles.cancelButton}
             disabled={linking}
-            onClick={() => setAttempt((a) => a + 1)}
+            onClick={flow.retry}
           >
             Retry
           </button>

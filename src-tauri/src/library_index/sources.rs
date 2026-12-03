@@ -165,7 +165,9 @@ fn owns_track(
     siblings: &[AlbumTrackInfo],
     index: &LibraryIndex,
 ) -> bool {
-    if index.contains_track(platform, &track.url) {
+    // A torrent URL identifies the swarm, not a file. Shared URLs cannot prove track ownership.
+    let unique_url = siblings.iter().filter(|other| other.url == track.url).count() == 1;
+    if unique_url && index.contains_track(platform, &track.url) {
         return true;
     }
     let title = decode_html_entities(&track.title);
@@ -260,10 +262,14 @@ pub fn match_source<'a>(
 ) -> Option<&'a AlbumSourceRow> {
     if let Some(row) = rows
         .iter()
-        .find(|r| same_text(&r.album_artist, album_artist) && same_text(&r.album, album))
+        .find(|r| same_text(&r.album_artist, album_artist) && r.album.trim() == album.trim())
     {
         return Some(row);
     }
+
+    let mut folded = rows.iter().filter(|r| same_text(&r.album_artist, album_artist) && same_text(&r.album, album));
+    let first = folded.next();
+    if first.is_some() && folded.next().is_none() { return first; }
 
     let index = LibraryIndex::from_rows(song_refs);
     if index.keys.is_empty() {
@@ -525,6 +531,17 @@ mod tests {
         let missing = compute_missing(Platform::Bandcamp, "A", &tracks, &index_of(&[]));
         assert_eq!(missing.len(), 2);
         assert_eq!(count_owned(Platform::Bandcamp, "A", &tracks, &index_of(&[])), (0, 2));
+    }
+
+    #[test]
+    fn a_saved_track_does_not_own_siblings_with_the_same_audio_url() {
+        let url = "https://www.youtube.com/watch?v=shared-album-audio";
+        let tracks = vec![info(0, url, true), info(1, url, true)];
+        let index = index_of(&[song("youtube", Some(url), None)])
+            .with_numbered_titles([(1, "t0".into())]);
+        let missing = compute_missing(Platform::Youtube, "Artist", &tracks, &index);
+        assert_eq!(missing.iter().map(|t| t.index).collect::<Vec<_>>(), [1]);
+        assert_eq!(count_owned(Platform::Youtube, "Artist", &tracks, &index), (1, 2));
     }
 
     #[test]

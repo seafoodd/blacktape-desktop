@@ -67,6 +67,7 @@ interface LibraryState {
   selectedTab: string;
   tabs: ArtistSummary[];
   albums: Album[];
+  artistAlbumsStatus: "idle" | "loading" | "ready" | "error";
 
   activeView: ActiveView;
   setActiveView: (view: ActiveView) => void;
@@ -95,6 +96,7 @@ interface LibraryState {
 
   fetchTabs: (query?: string) => Promise<void>;
   setSelectedTab: (identifier: string) => void;
+  refreshAlbums: () => Promise<void>;
   cancelTabLoad: () => void;
 }
 
@@ -111,6 +113,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   selectedTab: savedInitialNav?.artistName || "",
   tabs: [],
   albums: [],
+  artistAlbumsStatus: "idle",
 
   activeView: savedInitialNav?.view || "ARTIST_ALBUMS",
   setActiveView: (view) => set({ activeView: view }),
@@ -250,22 +253,35 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   },
 
   setSelectedTab: async (identifier) => {
+    set({
+      selectedTab: identifier,
+      activeView: "ARTIST_ALBUMS",
+      artistAlbumsStatus: identifier ? "loading" : "idle",
+      ...(get().selectedTab !== identifier ? { albums: [] } : {}),
+    });
+    await get().refreshAlbums();
+  },
+
+  refreshAlbums: async () => {
+    const identifier = get().selectedTab;
     const token = tabGuard.begin();
-    set({ selectedTab: identifier, activeView: "ARTIST_ALBUMS" });
+    if (!identifier) return;
+    set({ artistAlbumsStatus: "loading" });
     try {
       const albums = await getArtistAlbums(identifier);
-      if (!tabGuard.isLatest(token)) return;
-      set({ albums });
+      if (!tabGuard.isLatest(token) || get().selectedTab !== identifier) return;
+      set({ albums, artistAlbumsStatus: "ready" });
     } catch (error) {
-      if (!tabGuard.isLatest(token)) return;
+      if (!tabGuard.isLatest(token) || get().selectedTab !== identifier) return;
       console.error("Failed to fetch artist albums:", error);
       captureFrontendError(error, "libraryStore.getArtistAlbums");
-      set({ albums: [] });
+      set({ artistAlbumsStatus: "error" });
     }
   },
 
   cancelTabLoad: () => {
     tabGuard.begin();
+    set({ artistAlbumsStatus: "idle" });
   },
 
   fetchTabs: async (query?: string): Promise<void> => {

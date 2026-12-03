@@ -205,6 +205,7 @@ describe("missingDownloadParams", () => {
       title: "A",
       coverUrl: "https://example.test/cover.jpg",
       trackUrls: ["https://example.test/track/1"],
+      overrides: { library_album: { album: "A", album_artist: "Artist", track_indices: [1] } },
     });
   });
 
@@ -376,6 +377,8 @@ describe("downloadMissing", () => {
       title: "A",
       coverUrl: "https://example.test/cover.jpg",
       trackUrls: ["https://example.test/track/1", "https://example.test/track/2"],
+      format: undefined,
+      overrides: { library_album: { album: "A", album_artist: "Artist", track_indices: [1, 2] } },
     });
   });
 
@@ -411,6 +414,17 @@ describe("downloadMissing", () => {
 });
 
 describe("downloadOne", () => {
+  it("selects one pinned track index when two torrent tracks share a magnet", async () => {
+    const first = track(1, { url: "magnet:?xt=urn:btih:shared" });
+    const second = track(2, { url: first.url });
+    getMissingTracksMock.mockResolvedValue(missing({ tracks: [first, second] }));
+    useMissingTracksStore.setState({ artist: "Artist" });
+    await useMissingTracksStore.getState().downloadOne("A", second);
+    expect(startDownloadMock.mock.calls[0][0].overrides.library_album.track_indices).toEqual([second.index]);
+    useMissingTracksStore.setState({ pendingUrls: new Map() });
+    await useMissingTracksStore.getState().downloadMissing("A", undefined, undefined, [first.url], [first.index]);
+    expect(startDownloadMock.mock.calls[1][0].overrides.library_album.track_indices).toEqual([first.index]);
+  });
   it("starts an album download of only the chosen song", async () => {
     getMissingTracksMock.mockResolvedValue(missing());
     useMissingTracksStore.setState({ artist: "Artist" });
@@ -426,6 +440,20 @@ describe("downloadOne", () => {
     useMissingTracksStore.setState({ artist: "Artist" });
     await useMissingTracksStore.getState().downloadOne("A", track(2));
     expect(startDownloadMock).not.toHaveBeenCalled();
+  });
+
+  it("ignores saved tracks that share a torrent URL with a still-missing track", async () => {
+    const saved = track(1, { url: "magnet:?xt=urn:btih:shared" });
+    const absent = track(2, { url: saved.url });
+    getMissingTracksMock.mockResolvedValue(missing({ tracks: [absent] }));
+    useMissingTracksStore.setState({ artist: "Artist" });
+    const store = useMissingTracksStore.getState();
+
+    await store.downloadOne("A", saved);
+    expect(startDownloadMock).not.toHaveBeenCalled();
+    await store.downloadMany("A", [saved, absent]);
+    expect(startDownloadMock).toHaveBeenCalledTimes(1);
+    expect(startDownloadMock.mock.calls[0][0].overrides.library_album.track_indices).toEqual([absent.index]);
   });
 
   it("does not start a second download of a song that is already downloading", async () => {
@@ -654,6 +682,16 @@ describe("recoveredSongs", () => {
 });
 
 describe("link / unlink", () => {
+  it("does not restore another artist after a pending link completes", async () => {
+    let finish!: () => void;
+    linkAlbumSourceMock.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    useMissingTracksStore.setState({ artist: "Artist" });
+    const pending = useMissingTracksStore.getState().link("Artist", "A", "bandcamp", "https://example.test/album");
+    useMissingTracksStore.setState({ artist: "Other", sources: {}, shown: new Set() });
+    finish(); await pending;
+    expect(useMissingTracksStore.getState().artist).toBe("Other");
+    expect(getArtistAlbumSourcesMock).not.toHaveBeenCalled();
+  });
   const albumUrl = "https://example.test/album/A";
 
   it("link calls linkAlbumSource, invalidates once, reloads the artist sources and shows the album", async () => {

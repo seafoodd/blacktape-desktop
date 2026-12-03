@@ -115,7 +115,7 @@ pub async fn fetch_canonical_album_suggestions_result(
 ) -> Result<Vec<SearchSuggestion>, String> {
     let answer = tokio::time::timeout(timeout, client.search_release_groups(query))
         .await
-        .unwrap_or_else(|_| Err("MusicBrainz request timed out after 6s. Please try again.".to_string()));
+        .unwrap_or_else(|_| Err(format!("MusicBrainz request timed out after {}s. Please try again.", timeout.as_secs())));
     let mut groups = match answer {
         Ok(groups) => groups,
         Err(error) => client.saved_release_groups(query).await.ok_or(error)?,

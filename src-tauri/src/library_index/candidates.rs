@@ -28,6 +28,12 @@ pub struct AlbumCandidate {
     pub score: f32,
 }
 
+#[derive(Debug, Serialize)]
+pub struct AlbumCandidateSearch {
+    pub candidates: Vec<AlbumCandidate>,
+    pub warnings: Vec<String>,
+}
+
 /// Lowercase words only: text in (), [] removed ("(Deluxe Edition)"), punctuation turned into spaces.
 pub fn normalize_text(text: &str) -> String {
     let mut out = String::new();
@@ -109,7 +115,7 @@ pub async fn find_album_candidates(
     app: AppHandle,
     album_artist: String,
     album: String,
-) -> Result<Vec<AlbumCandidate>, String> {
+) -> Result<AlbumCandidateSearch, String> {
     let query = format!("{album_artist} {album}");
     let cache_dir = app.path().app_cache_dir().ok();
     let mut tasks: JoinSet<Result<Vec<SearchSuggestion>, String>> = JoinSet::new();
@@ -123,9 +129,9 @@ pub async fn find_album_candidates(
                 &q,
                 Platform::Youtube,
                 5,
-                Duration::from_secs(3),
+                Duration::from_secs(20),
             )
-            .await
+            .await.map_err(|error| format!("MusicBrainz: {error}"))
         });
     }
 
@@ -141,11 +147,11 @@ pub async fn find_album_candidates(
             result.map_err(|error| format!("{source:?}: {error}"))
         });
     }
-    let items = collect_candidate_results(tasks).await?;
-    Ok(rank_candidates(&album_artist, &album, items))
+    let (items, warnings) = collect_candidate_results(tasks).await?;
+    Ok(AlbumCandidateSearch { candidates: rank_candidates(&album_artist, &album, items), warnings })
 }
 
-async fn collect_candidate_results(mut tasks: JoinSet<Result<Vec<SearchSuggestion>, String>>) -> Result<Vec<SearchSuggestion>, String> {
+async fn collect_candidate_results(mut tasks: JoinSet<Result<Vec<SearchSuggestion>, String>>) -> Result<(Vec<SearchSuggestion>, Vec<String>), String> {
     let mut items = Vec::new();
     let mut succeeded = false;
     let mut failures = Vec::new();
@@ -157,7 +163,7 @@ async fn collect_candidate_results(mut tasks: JoinSet<Result<Vec<SearchSuggestio
         }
     }
     if !succeeded && !failures.is_empty() { return Err(format!("Couldn't search for album sources. {}", failures.join("; "))); }
-    Ok(items)
+    Ok((items, failures))
 }
 
 #[cfg(test)]

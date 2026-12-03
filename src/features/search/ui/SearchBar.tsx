@@ -4,7 +4,7 @@ import { isRunning } from "@/shared/lib/library/downloadMatch.ts";
 import { coverSrc } from "@/shared/lib/remote/cover";
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./search-bar.module.css";
-import { AiOutlineArrowRight, AiOutlineSearch } from "react-icons/ai";
+import { AiOutlineArrowRight, AiOutlineClose, AiOutlineSearch } from "react-icons/ai";
 import { BiFilterAlt, BiInfoCircle } from "react-icons/bi";
 import clsx from "clsx";
 import { formatCompactNumber } from "@/shared/lib/search/number.ts";
@@ -89,6 +89,7 @@ interface SearchBarProps extends DismissOnPressProps {
 
 export const SearchBar = ({ className, ...rootProps }: SearchBarProps) => {
   const [query, setQuery] = useState<string>("");
+  const inputRef = useRef<HTMLInputElement>(null);
   const [debouncedQuery, setDebouncedQuery] = useState<string>(query);
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState<boolean>(false);
@@ -196,9 +197,26 @@ export const SearchBar = ({ className, ...rootProps }: SearchBarProps) => {
   return (
     <div className={clsx(styles.container, className)} {...rootProps}>
       <div className={clsx(styles.searchFieldWrapper, suggestionsVisible && styles.searchFieldWithSuggestions)}>
-        <AiOutlineSearch size={18} className={styles.searchIcon} />
+        {query.length > 0 ? (
+          <button
+            type="button"
+            className={clsx(styles.searchIcon, styles.clearSearchButton)}
+            aria-label="Clear music search"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setQuery("");
+              setShowDropdown(false);
+              inputRef.current?.focus();
+            }}
+          >
+            <AiOutlineClose size={18} />
+          </button>
+        ) : (
+          <AiOutlineSearch size={18} className={styles.searchIcon} />
+        )}
 
         <input
+          ref={inputRef}
           className={clsx(styles.input, pulseRun && styles.inputWithPulse)}
           type="text"
           placeholder="Search music..."

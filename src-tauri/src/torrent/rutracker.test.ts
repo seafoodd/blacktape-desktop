@@ -33,7 +33,49 @@ describe("RuTracker access errors", () => {
     [401, "sign_in"],
     [403, "blocked"],
     [429, "rate_limited"],
+    [500, "server_unavailable"],
+    [503, "server_unavailable"],
+    [521, "server_unavailable"],
+    [522, "server_unavailable"],
+    [524, "server_unavailable"],
   ])("reports a plain HTTP %s as %s", async (status, error) => {
     await expect(searchWithResponse(new Response(null, { status }))).resolves.toEqual({ error });
+  });
+});
+
+const pageScript = readFileSync(new URL("./rutracker-page.js", import.meta.url), "utf8");
+
+function pageState({ status = 200, code = "", title = "RuTracker", loading = false, navigating = false, protocol = "https:", challenge = false } = {}) {
+  return runInNewContext(pageScript, {
+    location: { protocol, origin: "https://rutracker.net" },
+    window: { __blacktapeNavigating: navigating },
+    performance: { getEntriesByType: () => [{ responseStatus: status }] },
+    document: {
+      readyState: loading ? "loading" : "complete",
+      title,
+      querySelector: (selector: string) => selector.includes("error-code") ? { textContent: code }
+        : selector.includes("challenge-running") && challenge ? {} : null,
+    },
+  });
+}
+
+describe("RuTracker navigation health", () => {
+  it("reports actual Cloudflare outage pages without calling them login form changes", () => {
+    expect(pageState({ status: 521 })).toBe("server_unavailable");
+    expect(pageState({ status: 0, code: "Error code 521" })).toBe("server_unavailable");
+  });
+
+  it("does not infer an outage from loading, absent HTTP status or slow navigation", () => {
+    expect(pageState({ loading: true })).toBe("loading");
+    expect(pageState({ status: 0 })).toBe("ready");
+    expect(pageState({ navigating: true, status: 521 })).toBe("loading");
+  });
+
+  it("distinguishes a browser challenge from an access denial or rate limit", () => {
+    expect(pageState({ status: 403, challenge: true })).toBe("challenge");
+    expect(pageState({ status: 403, title: "Just a moment…" })).toBe("challenge");
+    expect(pageState({ status: 403 })).toBe("blocked");
+    expect(pageState({ status: 429 })).toBe("rate_limited");
+    expect(pageState({ protocol: "chrome-error:" })).toBe("unavailable");
   });
 });

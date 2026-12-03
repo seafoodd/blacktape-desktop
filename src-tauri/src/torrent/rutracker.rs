@@ -14,6 +14,7 @@ const KEYRING_SERVICE: &str = "blacktape-desktop";
 const KEYRING_USER: &str = "rutracker";
 #[cfg(not(test))]
 const ORIGIN: &str = "https://rutracker.net";
+#[cfg(not(test))]
 const OFFICIAL_ORIGINS: [&str; 2] = ["https://rutracker.net", "https://rutracker.org"];
 #[cfg(not(test))]
 const WINDOW: &str = "rutracker-session";
@@ -29,6 +30,46 @@ const QUEUE_TIMEOUT: Duration = Duration::from_secs(60);
 const CHALLENGE_WAIT: Duration = Duration::from_secs(6);
 #[cfg(not(test))]
 const LOGIN_SUBMIT_WAIT: Duration = Duration::from_secs(12);
+#[cfg(not(test))]
+static CANCELLATION: std::sync::LazyLock<tokio::sync::watch::Sender<()>> =
+    std::sync::LazyLock::new(|| tokio::sync::watch::channel(()).0);
+#[cfg(not(test))]
+static ACTIVE_ORIGIN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static MANUAL_SESSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+struct ManualSession(u64);
+
+impl ManualSession {
+    fn begin() -> Self {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        MANUAL_SESSION.store(id, std::sync::atomic::Ordering::SeqCst);
+        Self(id)
+    }
+}
+
+impl Drop for ManualSession {
+    fn drop(&mut self) {
+        // An old cancelled watcher must not release a newer browser session.
+        let _ = MANUAL_SESSION.compare_exchange(self.0, 0,
+            std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+#[derive(Default)]
+struct NavigationWait {
+    started: Option<std::time::Instant>,
+}
+
+impl NavigationWait {
+    fn expired(&mut self, loading: bool, now: std::time::Instant, limit: Duration) -> bool {
+        if !loading {
+            self.started = None;
+            return false;
+        }
+        now.duration_since(*self.started.get_or_insert(now)) >= limit
+    }
+}
 #[cfg(not(test))]
 static BROWSER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -84,6 +125,12 @@ pub(super) enum AuthFailure {
     FormChanged,
     Timeout,
     Unavailable,
+    ServerUnavailable,
+    RateLimited,
+    Blocked,
+    Cancelled,
+    BrowserBusy,
+    BrowserUnavailable,
 }
 
 impl AuthFailure {
@@ -95,6 +142,12 @@ impl AuthFailure {
             Self::FormChanged => "form_changed",
             Self::Timeout => "timeout",
             Self::Unavailable => "unavailable",
+            Self::ServerUnavailable => "server_unavailable",
+            Self::RateLimited => "rate_limited",
+            Self::Blocked => "blocked",
+            Self::Cancelled => "cancelled",
+            Self::BrowserBusy => "browser_busy",
+            Self::BrowserUnavailable => "browser_unavailable",
         }
     }
 
@@ -104,8 +157,14 @@ impl AuthFailure {
             Self::CaptchaRequired => "RuTracker asked for a CAPTCHA. Use browser sign-in to complete it.",
             Self::CloudflareChallenge => "RuTracker stopped at a Cloudflare browser check. Use browser sign-in to complete it.",
             Self::FormChanged => "Could not find the RuTracker login form. Use browser sign-in instead.",
-            Self::Timeout => "RuTracker sign-in timed out. Try again or use browser sign-in.",
+            Self::Timeout => "RuTracker didn't respond in time. Try again or use browser sign-in.",
             Self::Unavailable => "Could not reach RuTracker.",
+            Self::ServerUnavailable => "RuTracker returned a server error. Try again later.",
+            Self::RateLimited => "RuTracker is rate limiting requests. Wait before trying again.",
+            Self::Blocked => "RuTracker denied access to this request.",
+            Self::Cancelled => "RuTracker sign-in cancelled.",
+            Self::BrowserBusy => "Complete or close the RuTracker browser sign-in window first.",
+            Self::BrowserUnavailable => "Could not create the RuTracker sign-in window. Please try again.",
         }
     }
 
@@ -138,6 +197,10 @@ pub(super) enum Failure {
     Malformed,
     ResponseTooLarge,
     Unavailable,
+    ServerUnavailable,
+    Cancelled,
+    BrowserBusy,
+    BrowserUnavailable,
 }
 
 impl Failure {
@@ -151,6 +214,10 @@ impl Failure {
             Self::Malformed => "RuTracker returned an unexpected response.",
             Self::ResponseTooLarge => "RuTracker response exceeded the size limit.",
             Self::Unavailable => "Could not reach RuTracker.",
+            Self::ServerUnavailable => "RuTracker returned a server error. Try again later.",
+            Self::Cancelled => "RuTracker request cancelled.",
+            Self::BrowserBusy => "Complete or close the RuTracker browser sign-in window first.",
+            Self::BrowserUnavailable => "Could not create the RuTracker sign-in window. Please try again.",
         }
     }
 }
@@ -161,12 +228,42 @@ fn official_origin(url: &Url) -> bool {
 }
 
 #[cfg(not(test))]
+fn active_origin() -> &'static str {
+    OFFICIAL_ORIGINS[ACTIVE_ORIGIN.load(std::sync::atomic::Ordering::Relaxed) % OFFICIAL_ORIGINS.len()]
+}
+
+async fn cancellable<T>(
+    mut cancellation: tokio::sync::watch::Receiver<()>,
+    deadline: Duration,
+    task: impl std::future::Future<Output = Result<T, Failure>>,
+) -> Result<T, Failure> {
+    tokio::select! {
+        biased;
+        _ = cancellation.changed() => Err(Failure::Cancelled),
+        result = tokio::time::timeout(deadline, task) => result.map_err(|_| Failure::Timeout)?,
+    }
+}
+
+#[cfg(not(test))]
+pub(super) fn cancel_login(app: &AppHandle) {
+    MANUAL_SESSION.store(0, std::sync::atomic::Ordering::SeqCst);
+    CANCELLATION.send_replace(());
+    if let Some(window) = app.get_webview_window(WINDOW) {
+        let _ = window.eval("window.stop()");
+        let _ = window.hide();
+    }
+}
+
+#[cfg(test)]
+pub(super) fn cancel_login(_app: &AppHandle) {}
+
+#[cfg(not(test))]
 fn browser(app: &AppHandle) -> Result<WebviewWindow, Failure> {
     if let Some(window) = app.get_webview_window(WINDOW) {
         return Ok(window);
     }
     let profile = app.path().app_data_dir().map_err(|_| Failure::Unavailable)?.join("rutracker-profile");
-    let url = Url::parse(&format!("{ORIGIN}/forum/index.php")).map_err(|_| Failure::Unavailable)?;
+    let url = Url::parse(&format!("{}/forum/index.php", active_origin())).map_err(|_| Failure::Unavailable)?;
     let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(url))
         .data_directory(profile)
         .visible(false)
@@ -178,7 +275,7 @@ fn browser(app: &AppHandle) -> Result<WebviewWindow, Failure> {
         .on_download(|_, _| false);
     #[cfg(target_os = "macos")]
     let builder = builder.data_store_identifier(*b"BlacktapeRuTrack");
-    let window = builder.build().map_err(|_| Failure::Unavailable)?;
+    let window = builder.build().map_err(|_| Failure::BrowserUnavailable)?;
     let session = window.clone();
     // Keep session-only cookies alive after the user closes the visible sign-in window.
     window.on_window_event(move |event| {
@@ -191,18 +288,74 @@ fn browser(app: &AppHandle) -> Result<WebviewWindow, Failure> {
 }
 
 #[cfg(not(test))]
-fn spawn_login_watcher(app: AppHandle, window: WebviewWindow) {
+fn spawn_login_watcher(app: AppHandle, window: WebviewWindow, session: ManualSession) {
+    let mut cancellation = CANCELLATION.subscribe();
     tauri::async_runtime::spawn(async move {
+        let _session = session;
         let deadline = tokio::time::Instant::now() + Duration::from_secs(300);
+        let mut tried_mirror = false;
+        let mut navigation = NavigationWait::default();
         while tokio::time::Instant::now() < deadline {
-            tokio::time::sleep(Duration::from_millis(600)).await;
+            tokio::select! {
+                _ = cancellation.changed() => return,
+                _ = tokio::time::sleep(Duration::from_millis(600)) => {}
+            }
             if !window.is_visible().unwrap_or(false) {
-                break;
+                let _ = app.emit("rutracker-login-ended", "Browser sign-in closed.");
+                return;
             }
             let Ok(_guard) = BROWSER.try_lock() else {
                 continue;
             };
-            let Ok(Some(username)) = evaluate::<Option<String>>(&window, logged_in_username_script()).await else {
+            let health = cancellable(cancellation.clone(), Duration::from_secs(5),
+                evaluate::<PageState>(&window, page_state_script())).await;
+            let slow_navigation = navigation.expired(
+                matches!(health, Ok(PageState::Loading) | Err(Failure::Timeout)),
+                std::time::Instant::now(), Duration::from_secs(if tried_mirror { 15 } else { 45 }));
+            match health {
+                Ok(PageState::ServerUnavailable | PageState::Unavailable) if !tried_mirror => {
+                    tried_mirror = true;
+                    navigation = NavigationWait::default();
+                    if let Err(error) = switch_mirror(&app) {
+                        let _ = app.emit("rutracker-login-ended", error.message());
+                        return;
+                    }
+                    continue;
+                }
+                Ok(PageState::ServerUnavailable) => {
+                    let _ = app.emit("rutracker-login-ended", Failure::ServerUnavailable.message());
+                    return;
+                }
+                Ok(PageState::Unavailable) => {
+                    let _ = app.emit("rutracker-login-ended", Failure::Unavailable.message());
+                    return;
+                }
+                Ok(PageState::RateLimited) => {
+                    let _ = app.emit("rutracker-login-ended", Failure::RateLimited.message());
+                    return;
+                }
+                Ok(PageState::Blocked) => {
+                    let _ = app.emit("rutracker-login-ended", Failure::Blocked.message());
+                    return;
+                }
+                Err(Failure::Cancelled) => return,
+                _ if slow_navigation && !tried_mirror => {
+                    tried_mirror = true;
+                    navigation = NavigationWait::default();
+                    if let Err(error) = switch_mirror(&app) {
+                        let _ = app.emit("rutracker-login-ended", error.message());
+                        return;
+                    }
+                    continue;
+                }
+                _ if slow_navigation => {
+                    let _ = app.emit("rutracker-login-ended", "RuTracker didn't respond in time. You can try again.");
+                    return;
+                }
+                _ => {}
+            }
+            let Ok(Some(username)) = cancellable(cancellation.clone(), Duration::from_secs(5),
+                evaluate::<Option<String>>(&window, logged_in_username_script())).await else {
                 continue;
             };
             let username = username.trim().to_owned();
@@ -213,23 +366,27 @@ fn spawn_login_watcher(app: AppHandle, window: WebviewWindow) {
             super::commands::record_rutracker_login(&app, &username).await;
             let _ = app.emit("rutracker-status-changed", ());
             let _ = app.emit("torrent-indexers-changed", ());
-            break;
+            return;
         }
+        let _ = app.emit("rutracker-login-ended", "Browser sign-in timed out. You can try again.");
     });
 }
 
 #[cfg(not(test))]
 pub(super) async fn open_login(app: &AppHandle) -> Result<(), String> {
-    let window = {
-        let _guard = BROWSER.lock().await;
-        let window = browser(app).map_err(|error| error.message())?;
-        let url = Url::parse(&format!("{ORIGIN}/forum/login.php")).map_err(|_| Failure::Unavailable.message())?;
-        window.navigate(url).map_err(|_| Failure::Unavailable.message())?;
-        window.show().map_err(|_| Failure::Unavailable.message())?;
-        window.set_focus().map_err(|_| Failure::Unavailable.message())?;
-        window
-    };
-    spawn_login_watcher(app.clone(), window);
+    cancel_login(app);
+    let session = ManualSession::begin();
+    let window = cancellable(CANCELLATION.subscribe(), Duration::from_secs(5), async {
+        let _guard = tokio::time::timeout(Duration::from_secs(5), BROWSER.lock()).await
+            .map_err(|_| Failure::BrowserBusy)?;
+        let window = browser(app)?;
+        window.show().map_err(|_| Failure::BrowserUnavailable)?;
+        window.set_focus().map_err(|_| Failure::BrowserUnavailable)?;
+        let url = Url::parse(&format!("{}/forum/login.php", active_origin())).map_err(|_| Failure::Unavailable)?;
+        navigate(&window, url)?;
+        Ok(window)
+    }).await.map_err(|error| error.message())?;
+    spawn_login_watcher(app.clone(), window, session);
     Ok(())
 }
 
@@ -242,7 +399,8 @@ async fn evaluate<T: DeserializeOwned>(window: &WebviewWindow, script: String) -
             let _ = send.send(value);
         }
     }).map_err(|_| Failure::Unavailable)?;
-    let value = receive.await.map_err(|_| Failure::Unavailable)?;
+    let value = tokio::time::timeout(Duration::from_secs(5), receive).await
+        .map_err(|_| Failure::Timeout)?.map_err(|_| Failure::Unavailable)?;
     serde_json::from_str(&value).map_err(|_| Failure::Malformed)
 }
 
@@ -271,31 +429,34 @@ enum PageState {
     Loading,
     Challenge,
     Ready,
+    ServerUnavailable,
+    RateLimited,
+    Blocked,
+    Unavailable,
 }
 
-fn page_state_script(origins: &[&str]) -> String {
-    let origin_check = origins
-        .iter()
-        .map(|origin| format!("location.origin === '{origin}'"))
-        .collect::<Vec<_>>()
-        .join(" || ");
-    format!(
-        "(() => {{
-            if (!({origin_check}) || document.readyState === 'loading') return 'loading';
-            if (document.querySelector('#page_container, #main_content, #logged-in-username, form[action*=\"login.php\"]')) return 'ready';
-            if (document.querySelector('#challenge-running, #challenge-form, .cf-browser-verification, [name=\"cf-turnstile-response\"]') || /just a moment/i.test(document.title || '')) return 'challenge';
-            return 'ready';
-        }})()"
-    )
+fn page_state_script() -> String {
+    include_str!("rutracker-page.js").into()
+}
+
+#[cfg(not(test))]
+fn navigate(window: &WebviewWindow, url: Url) -> Result<(), Failure> {
+    // A previously loaded login/error page must not be mistaken for the new navigation.
+    window.eval("window.__blacktapeNavigating = true").map_err(|_| Failure::Unavailable)?;
+    window.navigate(url).map_err(|_| Failure::Unavailable)
 }
 
 #[cfg(not(test))]
 async fn wait_until_ready(window: &WebviewWindow) -> Result<(), Failure> {
-    let script = page_state_script(&OFFICIAL_ORIGINS);
+    let script = page_state_script();
     let challenge_deadline = tokio::time::Instant::now() + CHALLENGE_WAIT;
     loop {
         match evaluate::<PageState>(window, script.clone()).await? {
             PageState::Ready => return Ok(()),
+            PageState::ServerUnavailable => return Err(Failure::ServerUnavailable),
+            PageState::RateLimited => return Err(Failure::RateLimited),
+            PageState::Blocked => return Err(Failure::Blocked),
+            PageState::Unavailable => return Err(Failure::Unavailable),
             PageState::Challenge if tokio::time::Instant::now() >= challenge_deadline => {
                 return Err(Failure::CloudflareChallenge);
             }
@@ -308,8 +469,35 @@ async fn wait_until_ready(window: &WebviewWindow) -> Result<(), Failure> {
 
 #[cfg(not(test))]
 async fn request<T: DeserializeOwned>(app: &AppHandle, path: String, kind: &str) -> Result<T, Failure> {
+    cancellable(CANCELLATION.subscribe(), Duration::from_secs(60), async {
+        let mut result = request_once(app, path.clone(), kind).await;
+        if matches!(result, Err(Failure::ServerUnavailable | Failure::Unavailable | Failure::Timeout)) {
+            let _guard = tokio::time::timeout(Duration::from_secs(5), BROWSER.lock()).await.map_err(|_| Failure::Timeout)?;
+            if MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst) != 0 { return Err(Failure::BrowserBusy); }
+            switch_mirror(app)?;
+            drop(_guard);
+            result = request_once(app, path, kind).await;
+        }
+        result
+    }).await
+}
+
+#[cfg(not(test))]
+fn switch_mirror(app: &AppHandle) -> Result<(), Failure> {
+    let next = (ACTIVE_ORIGIN.load(std::sync::atomic::Ordering::Relaxed) + 1) % OFFICIAL_ORIGINS.len();
+    ACTIVE_ORIGIN.store(next, std::sync::atomic::Ordering::Relaxed);
+    let _ = app.emit("rutracker-login-progress", format!("Trying {}…", active_origin()));
+    let window = browser(app)?;
+    let url = Url::parse(&format!("{}/forum/login.php", active_origin())).map_err(|_| Failure::Unavailable)?;
+    navigate(&window, url)
+}
+
+#[cfg(not(test))]
+async fn request_once<T: DeserializeOwned>(app: &AppHandle, path: String, kind: &str) -> Result<T, Failure> {
     queued(&BROWSER, QUEUE_TIMEOUT, TIMEOUT, async {
+        if MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst) != 0 { return Err(Failure::BrowserBusy); }
         let window = browser(app)?;
+        if window.is_visible().unwrap_or(false) { return Err(Failure::BrowserBusy); }
         wait_until_ready(&window).await?;
         let request = format!("__blacktape_{}", uuid::Uuid::new_v4().simple());
         let path = serde_json::to_string(&path).map_err(|_| Failure::Malformed)?;
@@ -357,6 +545,7 @@ fn login_submit_script(username: &str, password: &str) -> Result<String, AuthFai
             userInput.dispatchEvent(new Event('input', {{ bubbles: true }}));
             passInput.dispatchEvent(new Event('input', {{ bubbles: true }}));
             const submit = form.querySelector('input[name=\"login\"], input[type=\"submit\"], button[type=\"submit\"]');
+            window.__blacktapeNavigating = true;
             if (submit) submit.click();
             else form.submit();
             return {{ status: 'submitted' }};
@@ -395,19 +584,29 @@ fn map_wait_failure(error: Failure) -> AuthFailure {
     match error {
         Failure::CloudflareChallenge => AuthFailure::CloudflareChallenge,
         Failure::Timeout => AuthFailure::Timeout,
+        Failure::ServerUnavailable => AuthFailure::ServerUnavailable,
+        Failure::RateLimited => AuthFailure::RateLimited,
+        Failure::Blocked => AuthFailure::Blocked,
+        Failure::Cancelled => AuthFailure::Cancelled,
+        Failure::BrowserBusy => AuthFailure::BrowserBusy,
+        Failure::BrowserUnavailable => AuthFailure::BrowserUnavailable,
         _ => AuthFailure::Unavailable,
     }
 }
 
 #[cfg(not(test))]
-async fn perform_browser_login(app: &AppHandle, username: &str, password: &str) -> Result<String, AuthFailure> {
+async fn perform_browser_login_once(app: &AppHandle, username: &str, password: &str) -> Result<String, AuthFailure> {
     let script = login_submit_script(username, password)?;
     let _guard = tokio::time::timeout(QUEUE_TIMEOUT, BROWSER.lock())
         .await
         .map_err(|_| AuthFailure::Timeout)?;
-    let window = browser(app).map_err(|_| AuthFailure::Unavailable)?;
-    let url = Url::parse(&format!("{ORIGIN}/forum/login.php")).map_err(|_| AuthFailure::Unavailable)?;
-    window.navigate(url).map_err(|_| AuthFailure::Unavailable)?;
+    if MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst) != 0 { return Err(AuthFailure::BrowserBusy); }
+    let window = browser(app).map_err(map_wait_failure)?;
+    if window.is_visible().unwrap_or(false) { return Err(AuthFailure::BrowserBusy); }
+    let _navigation = LoginNavigation(window.clone());
+    let _ = app.emit("rutracker-login-progress", format!("Connecting to {}…", active_origin()));
+    let url = Url::parse(&format!("{}/forum/login.php", active_origin())).map_err(|_| AuthFailure::Unavailable)?;
+    navigate(&window, url).map_err(map_wait_failure)?;
     tokio::time::sleep(Duration::from_millis(250)).await;
     wait_until_ready(&window).await.map_err(map_wait_failure)?;
 
@@ -446,6 +645,46 @@ async fn perform_browser_login(app: &AppHandle, username: &str, password: &str) 
 }
 
 #[cfg(not(test))]
+async fn perform_browser_login(app: &AppHandle, username: &str, password: &str) -> Result<String, AuthFailure> {
+    let cancellation = CANCELLATION.subscribe();
+    cancellable(cancellation, Duration::from_secs(60), async {
+        Ok(login_attempts(Duration::from_secs(45), |attempt| async move {
+            if attempt == 1 {
+                let _guard = tokio::time::timeout(Duration::from_secs(5), BROWSER.lock()).await
+                    .map_err(|_| AuthFailure::Timeout)?;
+                switch_mirror(app).map_err(map_wait_failure)?;
+            }
+            perform_browser_login_once(app, username, password).await
+        }).await)
+    }).await.map_err(map_wait_failure)?
+}
+
+async fn login_attempts<F, Fut>(attempt_timeout: Duration, mut attempt: F) -> Result<String, AuthFailure>
+where
+    F: FnMut(usize) -> Fut,
+    Fut: std::future::Future<Output = Result<String, AuthFailure>>,
+{
+    let first = tokio::time::timeout(attempt_timeout, attempt(0)).await.unwrap_or(Err(AuthFailure::Timeout));
+    match first {
+        Err(AuthFailure::ServerUnavailable | AuthFailure::Unavailable | AuthFailure::Timeout) => {
+            tokio::time::timeout(attempt_timeout, attempt(1)).await.unwrap_or(Err(AuthFailure::Timeout))
+        }
+        other => other,
+    }
+}
+
+#[cfg(not(test))]
+struct LoginNavigation(WebviewWindow);
+
+#[cfg(not(test))]
+impl Drop for LoginNavigation {
+    fn drop(&mut self) {
+        // Also stop page loads when the outer deadline/cancellation drops the login future.
+        let _ = self.0.eval("window.stop()");
+    }
+}
+
+#[cfg(not(test))]
 pub(super) async fn sign_in_with_credentials(
     app: &AppHandle,
     username: &str,
@@ -455,6 +694,7 @@ pub(super) async fn sign_in_with_credentials(
     if trimmed_user.is_empty() || password.is_empty() {
         return Err(AuthFailure::InvalidCredentials);
     }
+    cancel_login(app);
     let logged_in_user = perform_browser_login(app, trimmed_user, password).await?;
     if let Err(err) = save_credentials(trimmed_user, password) {
         tracing::warn!("RuTracker login succeeded but credential save failed: {err}");
@@ -464,6 +704,7 @@ pub(super) async fn sign_in_with_credentials(
 
 #[cfg(not(test))]
 pub(super) async fn sign_out(app: &AppHandle) {
+    cancel_login(app);
     clear_credentials();
     let _guard = BROWSER.lock().await;
     if let Some(window) = app.get_webview_window(WINDOW) {
@@ -564,7 +805,14 @@ async fn try_silent_relogin(app: &AppHandle) -> Result<(), Failure> {
         Err(AuthFailure::CaptchaRequired | AuthFailure::CloudflareChallenge) => {
             Err(Failure::CloudflareChallenge)
         }
-        Err(_) => Err(Failure::SignIn),
+        Err(AuthFailure::ServerUnavailable) => Err(Failure::ServerUnavailable),
+        Err(AuthFailure::RateLimited) => Err(Failure::RateLimited),
+        Err(AuthFailure::Blocked) => Err(Failure::Blocked),
+        Err(AuthFailure::Timeout) => Err(Failure::Timeout),
+        Err(AuthFailure::Cancelled) => Err(Failure::Cancelled),
+        Err(AuthFailure::BrowserBusy) => Err(Failure::BrowserBusy),
+        Err(AuthFailure::BrowserUnavailable) => Err(Failure::BrowserUnavailable),
+        Err(_) => Err(Failure::Unavailable),
     }
 }
 
@@ -685,6 +933,88 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn cancellation_releases_browser_for_manual_handoff_and_drops_late_completion() {
+        let lock = tokio::sync::Mutex::new(());
+        let (cancel, receiver) = tokio::sync::watch::channel(());
+        let completed = std::sync::atomic::AtomicBool::new(false);
+        let result = cancellable(receiver, Duration::from_secs(1), async {
+            let _guard = lock.lock().await;
+            cancel.send_replace(());
+            std::future::pending::<()>().await;
+            completed.store(true, std::sync::atomic::Ordering::SeqCst);
+            Ok::<_, Failure>(())
+        }).await;
+        assert!(matches!(result, Err(Failure::Cancelled)));
+        assert!(lock.try_lock().is_ok());
+        assert!(!completed.load(std::sync::atomic::Ordering::SeqCst));
+        // A new browser attempt starts after cancellation and must not inherit it.
+        assert_eq!(cancellable(cancel.subscribe(), Duration::from_secs(1), async { Ok(7) }).await.unwrap(), 7);
+    }
+
+    #[test]
+    fn manual_session_handoff_keeps_new_owner_when_cancelled_watcher_finishes() {
+        let old = ManualSession::begin();
+        MANUAL_SESSION.store(0, std::sync::atomic::Ordering::SeqCst);
+        let current = ManualSession::begin();
+        let current_id = current.0;
+        drop(old);
+        assert_eq!(MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst), current_id);
+        drop(current);
+        assert_eq!(MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn human_login_time_does_not_expire_subsequent_navigation() {
+        let start = std::time::Instant::now();
+        let seconds = |n| start + Duration::from_secs(n);
+        let limit = Duration::from_secs(45);
+        let mut navigation = NavigationWait::default();
+        assert!(!navigation.expired(true, seconds(0), limit));
+        assert!(!navigation.expired(true, seconds(30), limit));
+        assert!(!navigation.expired(false, seconds(31), limit));
+        // The user spends two minutes filling the form or solving a CAPTCHA.
+        assert!(!navigation.expired(false, seconds(151), limit));
+        assert!(!navigation.expired(true, seconds(152), limit));
+        assert!(!navigation.expired(true, seconds(196), limit));
+        assert!(navigation.expired(true, seconds(197), limit));
+        // A completed challenge resets the loading deadline as well.
+        assert!(!navigation.expired(false, seconds(198), limit));
+        assert!(!navigation.expired(true, seconds(250), limit));
+    }
+
+    #[tokio::test]
+    async fn deadline_bounds_queue_and_navigation_without_claiming_server_outage() {
+        let lock = tokio::sync::Mutex::new(());
+        let _held = lock.lock().await;
+        let (_cancel, receiver) = tokio::sync::watch::channel(());
+        let result = cancellable(receiver, Duration::from_millis(10), async {
+            let _guard = lock.lock().await;
+            Ok::<_, Failure>(())
+        }).await;
+        assert!(matches!(result, Err(Failure::Timeout)));
+        assert!(!AuthFailure::Timeout.message().contains("server error"));
+    }
+
+    #[tokio::test]
+    async fn mirror_retry_only_retries_transport_or_server_failures_and_preserves_final_reason() {
+        for failure in [AuthFailure::ServerUnavailable, AuthFailure::Unavailable, AuthFailure::Timeout,
+            AuthFailure::InvalidCredentials, AuthFailure::CaptchaRequired, AuthFailure::CloudflareChallenge,
+            AuthFailure::Blocked, AuthFailure::RateLimited, AuthFailure::FormChanged, AuthFailure::Cancelled] {
+            let mut calls = 0;
+            let result = login_attempts(Duration::from_secs(1), |index| {
+                calls += 1;
+                async move { if index == 0 { Err(failure) } else { Ok("alice".into()) } }
+            }).await;
+            let retry = matches!(failure, AuthFailure::ServerUnavailable | AuthFailure::Unavailable | AuthFailure::Timeout);
+            assert_eq!(calls, if retry { 2 } else { 1 });
+            assert_eq!(result, if retry { Ok("alice".into()) } else { Err(failure) });
+        }
+        assert_eq!(login_attempts(Duration::from_secs(1), |_| async {
+            Err(AuthFailure::ServerUnavailable)
+        }).await, Err(AuthFailure::ServerUnavailable));
+    }
+
+    #[tokio::test]
     async fn waiting_for_the_turn_does_not_count_against_the_run_timeout() {
         let lock = tokio::sync::Mutex::new(());
         let held = lock.lock().await;
@@ -724,7 +1054,7 @@ mod tests {
 
     #[test]
     fn page_state_script_checks_origin_forum_dom_and_cloudflare_challenge() {
-        let script = page_state_script(&OFFICIAL_ORIGINS);
+        let script = page_state_script();
         assert!(script.contains("https://rutracker.net"));
         assert!(script.contains("https://rutracker.org"));
         assert!(script.contains("#page_container"));

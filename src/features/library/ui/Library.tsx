@@ -1,7 +1,7 @@
 import { useDownloadStore } from "@/shared/store/downloadStore.ts";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import styles from "@/layouts/left-sidebar.module.css";
-import { AiOutlineSearch } from "react-icons/ai";
+import { AiOutlineClose, AiOutlineSearch } from "react-icons/ai";
 import { HiX } from "react-icons/hi";
 import clsx from "clsx";
 import { coverSrc } from "@/shared/lib/remote/cover";
@@ -33,6 +33,7 @@ export const Library = ({ className }: LibraryProps) => {
   const { unselectPlaylist } = usePlaylistStore();
   const { openModal } = useModalStore();
   const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const fuse = useMemo(() => {
     return new Fuse(tabs, {
@@ -130,6 +131,7 @@ export const Library = ({ className }: LibraryProps) => {
     <div className={clsx(styles.activeTabWrapper, className)}>
       <div className={styles.searchWrapper}>
         <input
+          ref={inputRef}
           className={styles.searchInput}
           type="text"
           placeholder="Search artists..."
@@ -146,7 +148,22 @@ export const Library = ({ className }: LibraryProps) => {
           }}
           onFocus={(e) => e.currentTarget.select()}
         />
-        <AiOutlineSearch size={18} className={styles.searchIcon} />
+        {query.length > 0 ? (
+          <button
+            type="button"
+            className={clsx(styles.searchIcon, styles.clearSearchButton)}
+            aria-label="Clear artist search"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setQuery("");
+              inputRef.current?.focus();
+            }}
+          >
+            <AiOutlineClose size={18} />
+          </button>
+        ) : (
+          <AiOutlineSearch size={18} className={styles.searchIcon} />
+        )}
       </div>
 
       <ul className={styles.artistList}>

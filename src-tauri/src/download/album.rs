@@ -35,6 +35,31 @@ fn same_page(a: &str, b: &str) -> bool {
     a == b || matches!((normalize_url_key(a), normalize_url_key(b)), (Some(x), Some(y)) if x == y)
 }
 
+fn selected_album_positions(
+    tracks: &[TrackDownload], canonical_urls: &[String], selected: Option<&[String]>,
+    source_url: &str, target: Option<&crate::download::types::LibraryAlbumTarget>,
+) -> Result<Option<std::collections::HashSet<usize>>, String> {
+    // Only concrete MusicBrainz editions have stable raw positions. Platform previews may
+    // insert unavailable rows; synthetic canonical pages likewise retain URL-based selection.
+    if let Some(target) = target {
+        if source_url.starts_with("canonical:rg:") || source_url.strip_prefix("canonical:")
+            .is_some_and(|id| uuid::Uuid::parse_str(id).is_ok()) {
+            return target.selected_positions(source_url, tracks.len()).map(Some);
+        }
+    }
+    Ok(selected.map(|urls| selected_track_positions(tracks, canonical_urls, urls)))
+}
+
+fn linked_album_directory(root: &Path, files: &[&Path]) -> Result<Option<PathBuf>, String> {
+    let Some(parent) = files.first().and_then(|file| file.parent()) else { return Ok(None) };
+    let canonical_root = root.canonicalize().map_err(|e| format!("Invalid library folder: {e}"))?;
+    let canonical_parent = parent.canonicalize().map_err(|e| format!("Invalid album folder: {e}"))?;
+    let same_parent = files.iter().all(|file| file.parent().and_then(|p| p.canonicalize().ok()).as_ref() == Some(&canonical_parent));
+    // Validate canonical paths, but retain the library's path spelling. Windows canonicalization
+    // adds a \\?\ prefix; persisting that would give a subsequent scan a different DB path key.
+    Ok((canonical_parent.starts_with(canonical_root) && same_parent).then(|| parent.to_path_buf()))
+}
+
 /// The tracks that are not in the library yet (by page url, artist + title or a near title), in album order.
 /// Pure: `index` is the library.
 pub fn without_owned(
@@ -278,6 +303,12 @@ pub fn apply_download_overrides_with_format(
     }
     if let Some(year) = overrides.year {
         album_info.release_year = Some(year);
+    }
+
+    if let Some(target) = &overrides.library_album {
+        album_info.title = target.album.clone();
+        album_info.album_artist = target.album_artist.clone();
+        album_info.artists = vec![target.album_artist.clone()];
     }
 
     for track in &mut album_info.tracks {
@@ -805,9 +836,11 @@ pub async fn process_album_url(
         album
     };
 
-    let selected_positions = (!is_upgrade).then(|| selected.map(|urls|
-        selected_track_positions(&album_info.tracks, &canonical_urls, urls)
-    )).flatten();
+    let target = task_overrides.as_ref().and_then(|o| o.library_album.as_ref());
+    if is_upgrade && target.is_some() { return Err("A linked album target cannot be used for a song upgrade.".into()); }
+    let selected_positions = if is_upgrade { None } else {
+        selected_album_positions(&album_info.tracks, &canonical_urls, selected, url, target)?
+    };
     if !is_upgrade {
         if let Some(ref overrides) = task_overrides {
             apply_download_overrides_with_format(
@@ -833,6 +866,18 @@ pub async fn process_album_url(
         if let Some(year) = overrides.year {
             album_info.release_year = Some(year);
         }
+    }
+
+    // Resolve the destination from library data, never from a client-supplied filesystem path.
+    let mut linked_target_dir = None;
+    if let Some(target) = task_overrides.as_ref().and_then(|o| o.library_album.as_ref()) {
+        let db = app_handle.state::<tokio::sync::Mutex<Database>>();
+        let albums = db.lock().await.get_artist_albums(&target.album_artist).await
+            .map_err(|e| format!("Could not read the destination album: {e}"))?;
+        let existing = albums.iter().find(|a| a.title == target.album)
+            .ok_or("The destination album no longer exists. Reopen the artist page.")?;
+        let paths: Vec<&Path> = existing.songs.iter().map(|s| Path::new(&s.path)).collect();
+        linked_target_dir = linked_album_directory(&root_library_dir, &paths)?;
     }
 
     let album_artist = album_info.album_artist.clone();
@@ -907,7 +952,7 @@ pub async fn process_album_url(
         },
     );
 
-    let target_library_dir = upgrade_target_dir.unwrap_or_else(|| {
+    let target_library_dir = upgrade_target_dir.or(linked_target_dir).unwrap_or_else(|| {
         root_library_dir
             .join(sanitize_fs(&album_info.album_artist))
             .join(sanitize_fs(&album_info.title))
@@ -1396,6 +1441,7 @@ mod tests {
                 fallback_urls: Some(vec!["https://fallback/2".into()]),
                 ..Default::default()
             }]),
+            ..Default::default()
         };
         apply_download_overrides(&mut album, &overrides);
 
@@ -1406,6 +1452,51 @@ mod tests {
         assert_eq!(album.tracks[1].title, "Edited Track 2");
         assert_eq!(album.tracks[1].url, "https://picked/2");
         assert_eq!(album.tracks[1].fallback_urls, vec!["https://fallback/2".to_string()]);
+    }
+
+    #[test]
+    fn linked_edition_preserves_destination_and_selects_one_of_shared_torrent_urls() {
+        use crate::download::types::{DownloadOverrides, LibraryAlbumTarget};
+        let mut album = album_of(&["magnet:?xt=urn:btih:same", "magnet:?xt=urn:btih:same"]);
+        let target = LibraryAlbumTarget { album: "Dance For The Celestial Beings".into(),
+            album_artist: "Elysium".into(), track_indices: vec![1] };
+        assert!(target.selected_positions("canonical:rg:old-group", album.tracks.len()).unwrap_err().contains("specific edition"));
+        let selected = target.selected_positions("canonical:pinned-release", album.tracks.len()).unwrap();
+        assert_eq!(selected, [1].into_iter().collect());
+        apply_download_overrides(&mut album, &DownloadOverrides { library_album: Some(target),
+            title: Some("Remote remastered title".into()), artist: Some("Wrong Artist".into()), ..Default::default() });
+        assert_eq!(album.title, "Dance For The Celestial Beings");
+        assert_eq!(album.album_artist, "Elysium");
+        assert!(album.tracks.iter().all(|t| t.album == album.title && t.album_artist == "Elysium"));
+        let invalid = LibraryAlbumTarget { album: album.title, album_artist: album.album_artist, track_indices: vec![2] };
+        assert!(invalid.selected_positions("canonical:pinned-release", 2).is_err());
+    }
+
+    #[test]
+    fn linked_platform_selection_maps_past_skipped_preview_rows() {
+        let album = album_of(&["https://soundcloud.com/artist/first", "https://soundcloud.com/artist/second"]);
+        let preview = crate::download::album_preview::build_preview(Platform::Soundcloud, "https://soundcloud.com/artist/sets/album",
+            album.clone(), &[SkippedTrack { position: 1, title: "Unavailable".into(), reason: "No stream".into() }]);
+        let chosen = &preview.tracks[1];
+        assert_eq!(chosen.index, 1);
+        let target = crate::download::types::LibraryAlbumTarget { album: "Local".into(), album_artist: "Artist".into(), track_indices: vec![chosen.index] };
+        let positions = selected_album_positions(&album.tracks, &[], Some(&[chosen.url.clone()]),
+            "https://soundcloud.com/artist/sets/album", Some(&target)).unwrap().unwrap();
+        assert_eq!(positions, [0].into_iter().collect());
+    }
+
+    #[test]
+    fn linked_destination_validates_containment_without_changing_database_path_spelling() {
+        let root = tempfile::tempdir().unwrap();
+        let album = root.path().join("Artist").join("Album");
+        fs::create_dir_all(&album).unwrap();
+        let first = album.join("one.flac");
+        let second = album.join("two.flac");
+        assert_eq!(linked_album_directory(root.path(), &[&first, &second]).unwrap(), Some(album));
+        let outside = tempfile::tempdir().unwrap();
+        let foreign = outside.path().join("song.flac");
+        assert!(linked_album_directory(root.path(), &[&foreign]).unwrap().is_none());
+        assert!(linked_album_directory(root.path(), &[&first, &foreign]).unwrap().is_none());
     }
 
     #[test]

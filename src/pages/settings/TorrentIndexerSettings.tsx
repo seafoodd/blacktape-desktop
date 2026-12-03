@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
   getRuTrackerStatus,
+  cancelRuTrackerLogin,
   listTorrentIndexers,
   openRuTrackerLogin,
   setTorrentIndexerEnabled,
@@ -37,6 +38,20 @@ export function TorrentIndexerSettings() {
   const [openingBrowser, setOpeningBrowser] = useState(false);
   const [ruError, setRuError] = useState<string>();
   const [offerBrowserFallback, setOfferBrowserFallback] = useState(false);
+  const [loginProgress, setLoginProgress] = useState<string>();
+  const [slowLogin, setSlowLogin] = useState(false);
+  const [waitingForBrowser, setWaitingForBrowser] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const loginAttempt = useRef(0);
+  const browserActive = useRef(false);
+
+  useEffect(() => {
+    if (!signingIn && !openingBrowser && !waitingForBrowser) { setSlowLogin(false); return; }
+    const timer = window.setTimeout(() => setSlowLogin(true), 8000);
+    return () => window.clearTimeout(timer);
+  }, [signingIn, openingBrowser, waitingForBrowser]);
+
+  useEffect(() => () => { loginAttempt.current += 1; }, []);
 
   const refresh = useCallback(async () => {
     const [nextIndexers, nextStatus] = await Promise.all([
@@ -61,6 +76,9 @@ export function TorrentIndexerSettings() {
       listen("rutracker-status-changed", () => {
         if (disposed) return;
         setShowRuForm(false);
+        browserActive.current = false;
+        setLoginProgress(undefined);
+        setWaitingForBrowser(false);
         setRuError(undefined);
         setOfferBrowserFallback(false);
         setChecks((prev) => ({ ...prev, ru_tracker: undefined }));
@@ -68,6 +86,17 @@ export function TorrentIndexerSettings() {
       }),
       listen("torrent-indexers-changed", () => {
         if (!disposed) void refresh();
+      }),
+      listen<string>("rutracker-login-progress", (event) => {
+        if (!disposed) setLoginProgress(event.payload);
+      }),
+      listen<string>("rutracker-login-ended", (event) => {
+        if (disposed || !browserActive.current) return;
+        browserActive.current = false;
+        setWaitingForBrowser(false);
+        setLoginProgress(undefined);
+        setChecks((prev) => ({ ...prev, ru_tracker: undefined }));
+        setRuError(event.payload);
       }),
     ]);
     return () => {
@@ -111,10 +140,15 @@ export function TorrentIndexerSettings() {
       return;
     }
     setSigningIn(true);
+    browserActive.current = false;
+    setWaitingForBrowser(false);
+    const attempt = ++loginAttempt.current;
+    setLoginProgress("Connecting to RuTracker…");
     setRuError(undefined);
     setOfferBrowserFallback(false);
     try {
       const result = await signInRuTracker(ruUsername.trim(), ruPassword);
+      if (attempt !== loginAttempt.current) return;
       if (result.signedIn) {
         setRuPassword("");
         setShowRuForm(false);
@@ -125,26 +159,64 @@ export function TorrentIndexerSettings() {
         setOfferBrowserFallback(result.offerBrowserFallback);
       }
     } catch (reason) {
+      if (attempt !== loginAttempt.current) return;
       setRuError(String(reason));
       setOfferBrowserFallback(true);
     } finally {
-      setSigningIn(false);
+      if (attempt === loginAttempt.current) {
+        setSigningIn(false);
+        setLoginProgress(undefined);
+      }
+    }
+  }
+
+  async function cancelSignIn() {
+    const attempt = ++loginAttempt.current;
+    setCancelling(true);
+    browserActive.current = false;
+    setWaitingForBrowser(false);
+    setLoginProgress(undefined);
+    setChecks((prev) => ({ ...prev, ru_tracker: undefined }));
+    try {
+      await cancelRuTrackerLogin();
+      if (attempt !== loginAttempt.current) return;
+      setShowRuForm(false);
+    } catch (reason) {
+      if (attempt === loginAttempt.current) setRuError(String(reason));
+    } finally {
+      if (attempt === loginAttempt.current) {
+        setCancelling(false);
+        setSigningIn(false);
+        setOpeningBrowser(false);
+        setRuPassword("");
+      }
     }
   }
 
   async function openBrowserFallback() {
+    const attempt = ++loginAttempt.current;
+    browserActive.current = true;
+    setWaitingForBrowser(true);
+    setSigningIn(false);
     setOpeningBrowser(true);
+    setLoginProgress("Opening RuTracker sign-in window…");
     setRuError(undefined);
     try {
       await openRuTrackerLogin();
+      if (attempt !== loginAttempt.current || !browserActive.current) return;
+      setLoginProgress("Waiting for RuTracker sign-in in the browser window…");
       setChecks((checks) => ({
         ...checks,
         ru_tracker: "Waiting for RuTracker sign-in in the browser window…",
       }));
     } catch (reason) {
+      if (attempt !== loginAttempt.current) return;
+      browserActive.current = false;
+      setWaitingForBrowser(false);
       setRuError(String(reason));
+      setLoginProgress(undefined);
     } finally {
-      setOpeningBrowser(false);
+      if (attempt === loginAttempt.current) setOpeningBrowser(false);
     }
   }
 
@@ -166,6 +238,7 @@ export function TorrentIndexerSettings() {
 
   function subtitleFor(indexer: TorrentIndexer): string {
     if (testing === indexer.id) return "Testing…";
+    if (indexer.id === "ru_tracker" && loginProgress) return loginProgress;
     const check = checks[indexer.id];
     if (check) return check;
     if (indexer.id === "ru_tracker") {
@@ -215,8 +288,9 @@ export function TorrentIndexerSettings() {
                   <button
                     className={styles.actionButton}
                     type="button"
-                    disabled={signingIn || openingBrowser}
+                    disabled={cancelling}
                     onClick={() => {
+                      if (showRuForm) { void cancelSignIn(); return; }
                       setShowRuForm((open) => !open);
                       setRuError(undefined);
                     }}
@@ -269,7 +343,7 @@ export function TorrentIndexerSettings() {
                   <button
                     className={styles.actionButton}
                     type="submit"
-                    disabled={signingIn || openingBrowser}
+                    disabled={signingIn || openingBrowser || waitingForBrowser || cancelling}
                   >
                     {signingIn ? "Signing in…" : "Sign in"}
                   </button>
@@ -279,6 +353,7 @@ export function TorrentIndexerSettings() {
                     {ruError}
                   </p>
                 )}
+                {slowLogin && <p className={styles.mutedText} role="status">RuTracker is taking longer than usual. You can cancel or continue in the browser.</p>}
                 <div className={styles.rutrackerFormActions}>
                   <span className={styles.mutedText}>
                     Saved in your system credential store for automatic session renewal.
@@ -287,7 +362,7 @@ export function TorrentIndexerSettings() {
                     <button
                       className={styles.actionButton}
                       type="button"
-                      disabled={openingBrowser || signingIn}
+                      disabled={openingBrowser || cancelling}
                       onClick={() => void openBrowserFallback()}
                     >
                       Sign in in browser
@@ -296,7 +371,7 @@ export function TorrentIndexerSettings() {
                     <button
                       className={styles.linkButton}
                       type="button"
-                      disabled={openingBrowser || signingIn}
+                      disabled={openingBrowser || cancelling}
                       onClick={() => void openBrowserFallback()}
                     >
                       Sign in in browser

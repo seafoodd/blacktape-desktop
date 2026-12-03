@@ -105,16 +105,26 @@ impl Database {
     /// Makes `src` the only source of its library album (`album_artist`, `album`): rows of the same album from
     /// another platform album (an earlier download or link) are removed, then `src` is upserted.
     pub async fn replace_album_source(&self, src: &NewAlbumSource) -> Result<(), sqlx::Error> {
+        let track_urls = serde_json::to_string(&src.track_urls).map_err(|e| sqlx::Error::Encode(Box::new(e)))?;
+        let mut tx = self.pool.begin().await?;
         sqlx::query(
             "DELETE FROM album_sources
-             WHERE album_artist = ? COLLATE NOCASE AND album = ? COLLATE NOCASE AND album_key <> ?",
+             WHERE album_artist = ? COLLATE NOCASE AND album = ? AND album_key <> ?",
         )
         .bind(src.album_artist.trim())
         .bind(src.album.trim())
         .bind(&src.album_key)
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await?;
-        self.upsert_album_source(src).await
+        sqlx::query("INSERT INTO album_sources (platform, album_url, album_key, album_artist, album, cover_url, year, track_urls, tracks_json, fetched_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(album_key) DO UPDATE SET platform=excluded.platform, album_url=excluded.album_url,
+            album_artist=excluded.album_artist, album=excluded.album, cover_url=excluded.cover_url, year=excluded.year,
+            track_urls=excluded.track_urls, tracks_json=excluded.tracks_json, fetched_at=excluded.fetched_at")
+            .bind(&src.platform).bind(&src.album_url).bind(&src.album_key).bind(&src.album_artist)
+            .bind(&src.album).bind(&src.cover_url).bind(src.year).bind(track_urls)
+            .bind(&src.tracks_json).bind(src.fetched_at).execute(&mut *tx).await?;
+        tx.commit().await
     }
 
     pub async fn get_album_source_by_key(
@@ -161,10 +171,24 @@ impl Database {
         sqlx::query_as("SELECT album_artist, title FROM songs").fetch_all(&self.pool).await
     }
 
-    /// Removes the stored sources of a library album (an album is linked to one platform album at a time).
+    /// Removes links for the exact album title, with a fallback for an unambiguous legacy spelling.
     pub async fn delete_album_sources_for(&self, album_artist: &str, album: &str) -> Result<u64, sqlx::Error> {
         let done = sqlx::query(
-            "DELETE FROM album_sources WHERE album_artist = ? COLLATE NOCASE AND album = ? COLLATE NOCASE",
+            "WITH matching_titles AS (
+                SELECT DISTINCT album FROM album_sources
+                WHERE album_artist = ?1 COLLATE NOCASE AND album = ?2 COLLATE NOCASE
+             )
+             DELETE FROM album_sources
+             WHERE album_artist = ?1 COLLATE NOCASE AND album IN (
+                SELECT album FROM matching_titles WHERE album = ?2
+                UNION
+                SELECT MIN(album) FROM matching_titles
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM songs
+                    WHERE album_artist = ?1 COLLATE NOCASE AND album = ?2 COLLATE NOCASE AND album <> ?2
+                )
+                HAVING COUNT(*) = 1
+             )",
         )
         .bind(album_artist.trim())
         .bind(album.trim())
@@ -274,6 +298,18 @@ mod tests {
         assert_eq!(row.track_urls, r#"["https://a/1","https://a/2"]"#);
         assert_eq!(row.tracks_json.as_deref(), Some("[]"));
         assert_eq!(row.fetched_at, 100);
+    }
+
+    #[tokio::test]
+    async fn replacing_a_link_rolls_back_old_source_when_insertion_fails() {
+        let db = db().await;
+        let old = source("old", "Elysium", "Album");
+        db.upsert_album_source(&old).await.unwrap();
+        sqlx::query("CREATE TRIGGER reject_new_link BEFORE INSERT ON album_sources WHEN NEW.album_key = 'new' BEGIN SELECT RAISE(ABORT, 'test failure'); END")
+            .execute(&db.pool).await.unwrap();
+        assert!(db.replace_album_source(&source("new", "Elysium", "Album")).await.is_err());
+        assert!(db.get_album_source_by_key("old").await.unwrap().is_some());
+        assert!(db.get_album_source_by_key("new").await.unwrap().is_none());
     }
 
     #[tokio::test]
@@ -398,7 +434,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn replace_album_source_removes_other_rows_of_the_same_album_case_insensitively() {
+    async fn replace_album_source_preserves_other_exact_case_album_identities() {
         let db = db().await;
         db.upsert_album_source(&source("k1", "Artist", "Album")).await.unwrap();
         db.upsert_album_source(&source("k2", "artist", "ALBUM")).await.unwrap();
@@ -408,18 +444,18 @@ mod tests {
         db.replace_album_source(&source("k5", "Artist", "Album")).await.unwrap();
 
         assert!(db.get_album_source_by_key("k1").await.unwrap().is_none());
-        assert!(db.get_album_source_by_key("k2").await.unwrap().is_none());
+        assert!(db.get_album_source_by_key("k2").await.unwrap().is_some(), "a distinct library title keeps its link");
         assert!(db.get_album_source_by_key("k3").await.unwrap().is_some(), "another album of the artist is kept");
         assert!(db.get_album_source_by_key("k4").await.unwrap().is_some(), "another artist is kept");
         assert_eq!(db.get_album_source_by_key("k5").await.unwrap().expect("new row").album, "Album");
-        assert_eq!(db.list_album_sources_for_artist("Artist").await.unwrap().len(), 2);
+        assert_eq!(db.list_album_sources_for_artist("Artist").await.unwrap().len(), 3);
     }
 
     #[tokio::test]
     async fn replace_album_source_trims_the_album_of_the_new_source() {
         let db = db().await;
         db.upsert_album_source(&source("k1", "Artist", "Album")).await.unwrap();
-        db.replace_album_source(&source("k2", "  Artist ", " album ")).await.unwrap();
+        db.replace_album_source(&source("k2", "  Artist ", " Album ")).await.unwrap();
         assert!(db.get_album_source_by_key("k1").await.unwrap().is_none());
         assert!(db.get_album_source_by_key("k2").await.unwrap().is_some());
     }
@@ -453,19 +489,44 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn delete_album_sources_removes_only_that_album_case_insensitively() {
+    async fn delete_album_sources_preserves_case_distinct_links() {
         let db = db().await;
         db.upsert_album_source(&source("k1", "Artist", "Album")).await.unwrap();
         db.upsert_album_source(&source("k2", "artist", "ALBUM")).await.unwrap();
         db.upsert_album_source(&source("k3", "Artist", "Other")).await.unwrap();
         db.upsert_album_source(&source("k4", "Other Artist", "Album")).await.unwrap();
 
-        let deleted = db.delete_album_sources_for("  ARTIST ", " album ").await.unwrap();
-        assert_eq!(deleted, 2);
+        let deleted = db.delete_album_sources_for("  ARTIST ", " Album ").await.unwrap();
+        assert_eq!(deleted, 1);
         assert!(db.get_album_source_by_key("k1").await.unwrap().is_none());
-        assert!(db.get_album_source_by_key("k2").await.unwrap().is_none());
+        assert!(db.get_album_source_by_key("k2").await.unwrap().is_some());
         assert!(db.get_album_source_by_key("k3").await.unwrap().is_some());
         assert!(db.get_album_source_by_key("k4").await.unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn delete_album_sources_accepts_an_unambiguous_legacy_title() {
+        let db = db().await;
+        db.upsert_album_source(&source("k1", "Artist", "ALBUM")).await.unwrap();
+        assert_eq!(db.delete_album_sources_for("Artist", "Album").await.unwrap(), 1);
+        assert!(db.get_album_source_by_key("k1").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn delete_album_sources_does_not_remove_a_sibling_albums_only_link() {
+        let db = db().await;
+        sqlx::query(
+            "INSERT INTO songs (path, title, album_artist, album, duration_ms, source)
+             VALUES ('p1', 'Track 1', 'Artist', 'Album', 1000, 'local'),
+                    ('p2', 'Track 2', 'Artist', 'ALBUM', 1000, 'local')",
+        )
+        .execute(&db.pool)
+        .await
+        .unwrap();
+        db.upsert_album_source(&source("k1", "Artist", "ALBUM")).await.unwrap();
+
+        assert_eq!(db.delete_album_sources_for("Artist", "Album").await.unwrap(), 0);
+        assert!(db.get_album_source_by_key("k1").await.unwrap().is_some());
     }
 
     #[tokio::test]

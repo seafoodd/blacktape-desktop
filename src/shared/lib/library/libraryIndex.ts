@@ -107,8 +107,13 @@ export interface AlbumCandidate {
 }
 
 /** Platform albums that may be the library album, for an album that has no stored source. */
-export const findAlbumCandidates = (albumArtist: string, album: string): Promise<AlbumCandidate[]> =>
-  invoke<AlbumCandidate[]>("find_album_candidates", { albumArtist, album });
+export interface AlbumCandidateSearch {
+  candidates: AlbumCandidate[];
+  warnings: string[];
+}
+
+export const findAlbumCandidates = (albumArtist: string, album: string): Promise<AlbumCandidateSearch> =>
+  invoke<AlbumCandidateSearch>("find_album_candidates", { albumArtist, album });
 
 /** Links the library album to the platform album at `url` (stores its track list as the album's source). */
 export const linkAlbumSource = (

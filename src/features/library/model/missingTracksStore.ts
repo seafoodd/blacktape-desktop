@@ -75,6 +75,7 @@ export function missingTrackUrls(missing: Pick<MissingTracks, "tracks">): string
 export function missingDownloadParams(
   missing: MissingTracks,
   trackUrls: string[],
+  trackIndices = missing.tracks.filter((t) => trackUrls.includes(t.url)).map((t) => t.index),
 ): StartDownloadParams {
   return {
     platform: missing.platform,
@@ -84,6 +85,7 @@ export function missingDownloadParams(
     title: missing.album_title,
     coverUrl: missing.cover_url ?? undefined,
     trackUrls,
+    overrides: { library_album: { album: missing.album_title, album_artist: missing.album_artist, track_indices: trackIndices } },
   };
 }
 
@@ -226,7 +228,7 @@ export interface MissingTracksState {
   unlink: (artist: string, album: string) => Promise<void>;
   /** Starts one album download of the missing songs of `album` that are not already downloading. */
   /** `format`: the yt-dlp format picked in the quality menu (the best when omitted). */
-  downloadMissing: (album: string, format?: string, overrides?: DownloadOverrides, selectedUrls?: readonly string[]) => Promise<void>;
+  downloadMissing: (album: string, format?: string, overrides?: DownloadOverrides, selectedUrls?: readonly string[], selectedIndices?: readonly number[]) => Promise<void>;
   /** Starts the album download of one missing song of `album`. Ignored when it is no longer missing or is downloading. */
   downloadOne: (album: string, track: AlbumTrackInfo, format?: string, overrides?: DownloadOverrides) => Promise<void>;
   /** Starts one album download of the given missing songs of `album` (those no longer missing or pending are skipped). */
@@ -294,6 +296,7 @@ export const useMissingTracksStore = create<MissingTracksState>((set, get) => {
     trackUrls: string[],
     format?: string,
     overrides?: DownloadOverrides,
+    trackIndices?: number[],
   ) => {
     set((state) => {
       const pendingUrls = new Map(state.pendingUrls);
@@ -302,7 +305,8 @@ export const useMissingTracksStore = create<MissingTracksState>((set, get) => {
       for (const url of trackUrls) delete failures[url];
       return { pendingUrls, failures };
     });
-    await useDownloadStore.getState().startDownload({ ...missingDownloadParams(missing, trackUrls), format, overrides });
+    const params = missingDownloadParams(missing, trackUrls, trackIndices);
+    await useDownloadStore.getState().startDownload({ ...params, format, overrides: { ...overrides, ...params.overrides } });
   };
 
   return {
@@ -350,11 +354,13 @@ export const useMissingTracksStore = create<MissingTracksState>((set, get) => {
     },
 
     link: async (artist, album, platform, url) => {
+      const currentArtist = get().artist;
       await linkAlbumSource(artist, album, platform, url);
       // the remote album is now this library album: the cached "not downloaded" of its url is stale
       useLibraryIndexStore.getState().invalidate();
+      if (get().artist !== currentArtist || (currentArtist !== null && currentArtist !== artist)) return;
       await get().loadSources(artist);
-      get().show(album);
+      if (get().artist === artist) get().show(album);
     },
 
     unlink: async (artist, album) => {
@@ -378,25 +384,29 @@ export const useMissingTracksStore = create<MissingTracksState>((set, get) => {
       void reloadMissing(album);
     },
 
-    downloadMissing: async (album, format, overrides, selectedUrls) => {
+    downloadMissing: async (album, format, overrides, selectedUrls, selectedIndices) => {
       const missing = await reloadMissing(album);
       if (!missing) return;
       const pending = get().pendingUrls;
       const dead = get().unavailable;
       const selected = selectedUrls && new Set(selectedUrls);
-      const urls = missingTrackUrls(missing).filter((url) => (!selected || selected.has(url)) && !pending.has(url) && !dead.has(url));
+      const indices = selectedIndices && new Set(selectedIndices);
+      const tracks = playableMissingTracks(missing).filter((track) => (!selected || selected.has(track.url))
+        && (!indices || indices.has(track.index)) && !pending.has(track.url) && !dead.has(track.url));
+      const urls = tracks.map((track) => track.url);
       if (urls.length === 0) return;
       // Show the songs in the album: they get their download percents there.
       set({ shown: new Set(get().shown).add(album) });
-      await startTracked(missing, urls, format, overrides);
+      await startTracked(missing, urls, format, overrides, tracks.map((track) => track.index));
     },
 
     downloadOne: async (album, track, format, overrides) => {
       const missing = await reloadMissing(album);
-      if (!missing || !missingTrackUrls(missing).includes(track.url) || get().unavailable.has(track.url)) return;
+      if (!missing || get().unavailable.has(track.url)) return;
+      if (!playableMissingTracks(missing).some((t) => t.index === track.index && t.url === track.url)) return;
       // Checked after the await: a second click during the read sees the first one's pending entry.
       if (get().pendingUrls.has(track.url)) return;
-      await startTracked(missing, [track.url], format, overrides);
+      await startTracked(missing, [track.url], format, overrides, [track.index]);
     },
 
     retry: async (album, track) => {
@@ -406,12 +416,13 @@ export const useMissingTracksStore = create<MissingTracksState>((set, get) => {
     downloadMany: async (album, tracks) => {
       const missing = await reloadMissing(album);
       if (!missing) return;
-      const wanted = new Set(tracks.map((t) => t.url));
       const pending = get().pendingUrls;
       const dead = get().unavailable;
-      const urls = missingTrackUrls(missing).filter((url) => wanted.has(url) && !pending.has(url) && !dead.has(url));
-      if (urls.length === 0) return;
-      await startTracked(missing, urls);
+      const selected = playableMissingTracks(missing).filter((track) =>
+        tracks.some((t) => t.index === track.index && t.url === track.url) &&
+        !pending.has(track.url) && !dead.has(track.url));
+      if (selected.length === 0) return;
+      await startTracked(missing, selected.map((t) => t.url), undefined, undefined, selected.map((t) => t.index));
     },
   };
 });

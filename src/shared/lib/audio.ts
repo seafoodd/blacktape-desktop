@@ -77,6 +77,8 @@ export interface RuTrackerSignInResult {
 
 export const openRuTrackerLogin = (): Promise<void> => invoke("plugin:torrent|open_rutracker_login");
 
+export const cancelRuTrackerLogin = (): Promise<void> => invoke("plugin:torrent|cancel_rutracker_login");
+
 export const getRuTrackerStatus = (): Promise<RuTrackerStatus> =>
   invoke("plugin:torrent|get_rutracker_status");
 

@@ -4,6 +4,7 @@ async (path, kind, signal) => {
     if (response.headers.get("cf-mitigated") === "challenge") return { error: "cloudflare_challenge" };
     if (response.type === "opaqueredirect" || response.status === 401) return { error: "sign_in" };
     if (response.status === 429) return { error: "rate_limited" };
+    if (response.status >= 500) return { error: "server_unavailable" };
     if (!response.ok) {
         if (response.status === 403) {
             const body = await response.text().catch(() => "");
