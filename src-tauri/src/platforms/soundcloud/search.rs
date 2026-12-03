@@ -3,13 +3,13 @@
 //! Self-contained so it can feed both the dropdown (`search`) and a paged full-search
 //! page (`search_kind`).
 
-use crate::search::ItemType;
-use crate::search::full::ArtistProfile;
-use crate::search::SearchSuggestion;
 use crate::platforms::soundcloud::{
     self, availability, next_offset_from_href, playlist_artwork, track_artwork, year_from_dates,
     Availability, ScCollection, ScPlaylist, ScTrack, ScUser,
 };
+use crate::search::full::ArtistProfile;
+use crate::search::ItemType;
+use crate::search::SearchSuggestion;
 use crate::types::Platform;
 use std::collections::HashSet;
 use std::error::Error;
@@ -51,7 +51,9 @@ pub async fn search(query: &str) -> Result<Vec<SearchSuggestion>, Box<dyn Error 
     search_outcome(query).await.map(|result| result.items)
 }
 
-pub async fn search_outcome(query: &str) -> Result<crate::search::SourceResults, Box<dyn Error + Send + Sync>> {
+pub async fn search_outcome(
+    query: &str,
+) -> Result<crate::search::SourceResults, Box<dyn Error + Send + Sync>> {
     let (tracks, sets, users) = tokio::join!(
         search_kind(query, SearchKind::Tracks, DROPDOWN_TRACKS, 0),
         search_kind(query, SearchKind::Sets, DROPDOWN_SETS, 0),
@@ -300,9 +302,17 @@ pub async fn artist_profile(url: &str) -> Result<ArtistProfile, String> {
     );
     Ok(build_profile(
         &user,
-        tracks.ok().map(|c| c.items::<ScTrack>()).unwrap_or_default(),
-        albums.ok().map(|c| c.items::<ScPlaylist>()).unwrap_or_default(),
-        sets.ok().map(|c| c.items::<ScPlaylist>()).unwrap_or_default(),
+        tracks
+            .ok()
+            .map(|c| c.items::<ScTrack>())
+            .unwrap_or_default(),
+        albums
+            .ok()
+            .map(|c| c.items::<ScPlaylist>())
+            .unwrap_or_default(),
+        sets.ok()
+            .map(|c| c.items::<ScPlaylist>())
+            .unwrap_or_default(),
     ))
 }
 
@@ -319,10 +329,7 @@ pub fn build_profile(
         .clone()
         .filter(|n| !n.trim().is_empty())
         .unwrap_or_else(|| user.username.clone());
-    let mut top_songs: Vec<SearchSuggestion> = tracks
-        .iter()
-        .filter_map(track_suggestion)
-        .collect();
+    let mut top_songs: Vec<SearchSuggestion> = tracks.iter().filter_map(track_suggestion).collect();
     top_songs.sort_by_key(|t| std::cmp::Reverse(t.view_count.unwrap_or(0)));
     top_songs.truncate(PROFILE_TOP_SONGS);
     let location = [user.city.as_deref(), user.country_code.as_deref()]
@@ -367,8 +374,7 @@ mod tests {
     /// The fixture track is fully downloadable; clones get their own play count and url.
     fn track_with_plays(i: usize, plays: u64) -> ScTrack {
         let mut track: ScTrack =
-            serde_json::from_str(include_str!("fixtures/track_flickermood.json"))
-                .unwrap();
+            serde_json::from_str(include_str!("fixtures/track_flickermood.json")).unwrap();
         track.id += i as u64;
         track.playback_count = Some(plays);
         track.permalink_url = Some(format!("https://soundcloud.com/forss/track-{i}"));
@@ -398,13 +404,18 @@ mod tests {
 
     #[test]
     fn build_profile_keeps_only_the_most_played_top_songs() {
-        let tracks = (0..7).map(|i| track_with_plays(i, (i as u64 + 1) * 100)).collect();
+        let tracks = (0..7)
+            .map(|i| track_with_plays(i, (i as u64 + 1) * 100))
+            .collect();
 
         let profile = build_profile(&user(), tracks, vec![], vec![]);
 
         assert_eq!(profile.top_songs.len(), PROFILE_TOP_SONGS);
         let plays: Vec<Option<u64>> = profile.top_songs.iter().map(|t| t.view_count).collect();
-        assert_eq!(plays, vec![Some(700), Some(600), Some(500), Some(400), Some(300)]);
+        assert_eq!(
+            plays,
+            vec![Some(700), Some(600), Some(500), Some(400), Some(300)]
+        );
     }
 
     /// A set as search returns it: stub tracks that only carry an id.

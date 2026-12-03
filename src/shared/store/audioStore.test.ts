@@ -3,7 +3,9 @@ import { resetProgressSeq, useAudioStore } from "./audioStore.ts";
 import * as audioLib from "../lib/audio.ts";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(() => Promise.resolve(() => {})),
+}));
 
 const song = {
   id: 10,

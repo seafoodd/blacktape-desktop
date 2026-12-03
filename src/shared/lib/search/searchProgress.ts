@@ -1,6 +1,7 @@
 /** What each search source is doing while a search runs. Mirrors `src-tauri/src/search/progress.rs`. */
 
-export type SearchSource = "youtube" | "bandcamp" | "soundcloud" | "musicbrainz";
+export type SearchSource =
+  "youtube" | "bandcamp" | "soundcloud" | "musicbrainz";
 
 export interface SourceProgressEvent {
   source: SearchSource;
@@ -27,7 +28,12 @@ export interface SearchRun {
   sources: SourceProgress[];
 }
 
-const SOURCE_ORDER: SearchSource[] = ["youtube", "bandcamp", "soundcloud", "musicbrainz"];
+const SOURCE_ORDER: SearchSource[] = [
+  "youtube",
+  "bandcamp",
+  "soundcloud",
+  "musicbrainz",
+];
 
 export const SOURCE_NAMES: Record<SearchSource, string> = {
   youtube: "YouTube",
@@ -42,7 +48,10 @@ export function applyProgress(
   event: SourceProgressEvent,
   now: number,
 ): SourceProgress[] {
-  const next: SourceProgress = { ...event, startedAt: event.state === "running" ? now : null };
+  const next: SourceProgress = {
+    ...event,
+    startedAt: event.state === "running" ? now : null,
+  };
   return [...sources.filter((s) => s.source !== event.source), next].sort(
     (a, b) => SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source),
   );
@@ -51,7 +60,9 @@ export function applyProgress(
 /** For a search that has ended: nothing in it is still running. */
 export function closeProgress(sources: SourceProgress[]): SourceProgress[] {
   return sources.map((s) =>
-    s.state === "waiting" || s.state === "running" ? { ...s, state: "unknown", startedAt: null } : s,
+    s.state === "waiting" || s.state === "running"
+      ? { ...s, state: "unknown", startedAt: null }
+      : s,
   );
 }
 

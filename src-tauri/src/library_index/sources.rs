@@ -3,10 +3,10 @@
 
 use crate::db::album_sources::{AlbumSourceRow, NewAlbumSource, SongSourceRef};
 use crate::download::album_preview::{build_preview, AlbumPreview, AlbumTrackInfo};
-use crate::platforms::soundcloud::download::SkippedTrack;
 use crate::download::AlbumDownload;
 use crate::library_index::normalize::normalize_url_key;
 use crate::library_index::status::{platform_from_str, platform_to_str, LibraryIndex};
+use crate::platforms::soundcloud::download::SkippedTrack;
 use crate::types::Platform;
 use html_escape::decode_html_entities;
 use std::collections::HashMap;
@@ -21,7 +21,11 @@ fn downloadable_rows(preview: &AlbumPreview) -> Vec<AlbumTrackInfo> {
         .filter(|t| t.available && !t.url.trim().is_empty())
         .map(|t| AlbumTrackInfo {
             title: decode_html_entities(&t.title).to_string(),
-            artists: t.artists.iter().map(|a| decode_html_entities(a).to_string()).collect(),
+            artists: t
+                .artists
+                .iter()
+                .map(|a| decode_html_entities(a).to_string())
+                .collect(),
             ..t.clone()
         })
         .collect()
@@ -100,7 +104,11 @@ pub fn linked_source(
 /// The stored row updated with a fresh preview. Key, url, library album title and artist stay (the library
 /// songs were tagged with them); cover and year are only replaced when the platform still gives one. None when
 /// the fresh preview has no downloadable track (a failed parse must not wipe the stored list).
-pub fn refreshed_source(row: &AlbumSourceRow, preview: &AlbumPreview, now: i64) -> Option<NewAlbumSource> {
+pub fn refreshed_source(
+    row: &AlbumSourceRow,
+    preview: &AlbumPreview,
+    now: i64,
+) -> Option<NewAlbumSource> {
     let mut source = source_from_preview(
         preview,
         row.album_key.clone(),
@@ -121,8 +129,12 @@ pub fn refreshed_source(row: &AlbumSourceRow, preview: &AlbumPreview, now: i64) 
 
 /// Downloadable tracks of a source: `tracks_json` when it parses, else the bare urls of `track_urls` (rows
 /// written without details; they have no title, so the UI can only count them).
-pub fn parse_source_tracks(tracks_json: Option<&str>, track_urls_json: &str) -> Vec<AlbumTrackInfo> {
-    let parsed = tracks_json.and_then(|json| serde_json::from_str::<Vec<AlbumTrackInfo>>(json).ok());
+pub fn parse_source_tracks(
+    tracks_json: Option<&str>,
+    track_urls_json: &str,
+) -> Vec<AlbumTrackInfo> {
+    let parsed =
+        tracks_json.and_then(|json| serde_json::from_str::<Vec<AlbumTrackInfo>>(json).ok());
     let tracks = match parsed {
         Some(tracks) => tracks,
         None => serde_json::from_str::<Vec<String>>(track_urls_json)
@@ -144,7 +156,10 @@ pub fn parse_source_tracks(tracks_json: Option<&str>, track_urls_json: &str) -> 
             })
             .collect(),
     };
-    tracks.into_iter().filter(|t| t.available && !t.url.trim().is_empty()).collect()
+    tracks
+        .into_iter()
+        .filter(|t| t.available && !t.url.trim().is_empty())
+        .collect()
 }
 
 pub fn row_tracks(row: &AlbumSourceRow) -> Vec<AlbumTrackInfo> {
@@ -166,7 +181,11 @@ fn owns_track(
     index: &LibraryIndex,
 ) -> bool {
     // A torrent URL identifies the swarm, not a file. Shared URLs cannot prove track ownership.
-    let unique_url = siblings.iter().filter(|other| other.url == track.url).count() == 1;
+    let unique_url = siblings
+        .iter()
+        .filter(|other| other.url == track.url)
+        .count()
+        == 1;
     if unique_url && index.contains_track(platform, &track.url) {
         return true;
     }
@@ -177,7 +196,8 @@ fn owns_track(
     let artist = track.artists.first().map_or(album_artist, String::as_str);
     index.contains_by_meta(artist, &title)
         || index.contains_by_meta(album_artist, &title)
-        || (!is_variant_of_sibling(track, siblings) && index.contains_by_fuzzy_title(album_artist, &title))
+        || (!is_variant_of_sibling(track, siblings)
+            && index.contains_by_fuzzy_title(album_artist, &title))
 }
 
 /// True when another track of the album has the same title once brackets are ignored but a shorter plain one
@@ -200,7 +220,9 @@ pub fn count_owned(
     tracks: &[AlbumTrackInfo],
     index: &LibraryIndex,
 ) -> (usize, usize) {
-    let downloadable = tracks.iter().filter(|t| t.available && !t.url.trim().is_empty());
+    let downloadable = tracks
+        .iter()
+        .filter(|t| t.available && !t.url.trim().is_empty());
     let (mut owned, mut total) = (0, 0);
     for track in downloadable {
         total += 1;
@@ -220,14 +242,22 @@ pub fn compute_missing(
 ) -> Vec<AlbumTrackInfo> {
     tracks
         .iter()
-        .filter(|t| t.available && !t.url.trim().is_empty() && !owns_track(platform, album_artist, t, tracks, index))
+        .filter(|t| {
+            t.available
+                && !t.url.trim().is_empty()
+                && !owns_track(platform, album_artist, t, tracks, index)
+        })
         .cloned()
         .collect()
 }
 
 /// Where a single track (e.g. from another platform) belongs when the library already has the album: the
 /// (album, album artist, track number) of the same-titled track in a stored source of the artist's albums.
-pub fn find_in_sources(rows: &[AlbumSourceRow], artist: &str, title: &str) -> Option<(String, String, i32)> {
+pub fn find_in_sources(
+    rows: &[AlbumSourceRow],
+    artist: &str,
+    title: &str,
+) -> Option<(String, String, i32)> {
     use crate::library_index::candidates::normalize_text;
     use crate::library_index::status::edit_similarity;
     let wanted = normalize_text(title);
@@ -235,7 +265,10 @@ pub fn find_in_sources(rows: &[AlbumSourceRow], artist: &str, title: &str) -> Op
         return None;
     }
     let artist = normalize_text(artist.split(',').next().unwrap_or(artist));
-    for row in rows.iter().filter(|r| normalize_text(&r.album_artist) == artist) {
+    for row in rows
+        .iter()
+        .filter(|r| normalize_text(&r.album_artist) == artist)
+    {
         for (i, track) in row_tracks(row).iter().enumerate() {
             let candidate = normalize_text(&decode_html_entities(&track.title));
             if candidate == wanted || edit_similarity(&candidate, &wanted) >= 0.9 {
@@ -267,9 +300,13 @@ pub fn match_source<'a>(
         return Some(row);
     }
 
-    let mut folded = rows.iter().filter(|r| same_text(&r.album_artist, album_artist) && same_text(&r.album, album));
+    let mut folded = rows
+        .iter()
+        .filter(|r| same_text(&r.album_artist, album_artist) && same_text(&r.album, album));
     let first = folded.next();
-    if first.is_some() && folded.next().is_none() { return first; }
+    if first.is_some() && folded.next().is_none() {
+        return first;
+    }
 
     let index = LibraryIndex::from_rows(song_refs);
     if index.keys.is_empty() {
@@ -300,7 +337,10 @@ pub struct TtlCache<V: Clone> {
 
 impl<V: Clone> TtlCache<V> {
     pub fn new(ttl: Duration) -> Self {
-        Self { ttl, entries: HashMap::new() }
+        Self {
+            ttl,
+            entries: HashMap::new(),
+        }
     }
 
     pub fn get(&self, key: &str, now: Instant) -> Option<V> {
@@ -310,7 +350,8 @@ impl<V: Clone> TtlCache<V> {
 
     pub fn put(&mut self, key: String, value: V, now: Instant) {
         let ttl = self.ttl;
-        self.entries.retain(|_, (at, _)| now.saturating_duration_since(*at) < ttl);
+        self.entries
+            .retain(|_, (at, _)| now.saturating_duration_since(*at) < ttl);
         self.entries.insert(key, (now, value));
     }
 }
@@ -369,7 +410,11 @@ mod tests {
     }
 
     fn row(id: i64, artist: &str, album: &str, platform: &str, urls: &[&str]) -> AlbumSourceRow {
-        let tracks: Vec<AlbumTrackInfo> = urls.iter().enumerate().map(|(i, u)| info(i, u, true)).collect();
+        let tracks: Vec<AlbumTrackInfo> = urls
+            .iter()
+            .enumerate()
+            .map(|(i, u)| info(i, u, true))
+            .collect();
         AlbumSourceRow {
             id,
             platform: platform.to_string(),
@@ -402,14 +447,24 @@ mod tests {
         .expect("source");
         assert_eq!(src.platform, "bandcamp");
         assert_eq!(src.album_key, "artist.bandcamp.com/album/the-album");
-        assert_eq!(src.album_url, "https://Artist.bandcamp.com/album/the-album/?from=embed");
+        assert_eq!(
+            src.album_url,
+            "https://Artist.bandcamp.com/album/the-album/?from=embed"
+        );
         assert_eq!(src.album, "The Album");
         assert_eq!(src.album_artist, "Artist");
         assert_eq!(src.year, Some(2021));
         assert_eq!(src.cover_url.as_deref(), Some("https://img/c.jpg"));
         assert_eq!(src.fetched_at, 1234);
-        assert_eq!(src.track_urls, vec!["https://a.bandcamp.com/track/one", "https://a.bandcamp.com/track/two"]);
-        let stored: Vec<AlbumTrackInfo> = serde_json::from_str(src.tracks_json.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            src.track_urls,
+            vec![
+                "https://a.bandcamp.com/track/one",
+                "https://a.bandcamp.com/track/two"
+            ]
+        );
+        let stored: Vec<AlbumTrackInfo> =
+            serde_json::from_str(src.tracks_json.as_deref().unwrap()).unwrap();
         assert_eq!(stored.len(), 2);
         assert_eq!(stored[0].duration_ms, Some(61_000));
         assert_eq!(stored[1].duration_ms, None);
@@ -417,18 +472,30 @@ mod tests {
 
     #[test]
     fn build_album_source_drops_unavailable_tracks_but_keeps_indexes() {
-        let skipped = vec![SkippedTrack { position: 2, title: "Go+".to_string(), reason: "preview".to_string() }];
+        let skipped = vec![SkippedTrack {
+            position: 2,
+            title: "Go+".to_string(),
+            reason: "preview".to_string(),
+        }];
         let src = build_album_source(
             Platform::Soundcloud,
             "https://soundcloud.com/a/sets/b",
-            &album(vec![track("One", "https://sc/1", 1, None), track("Three", "https://sc/3", 3, None)]),
+            &album(vec![
+                track("One", "https://sc/1", 1, None),
+                track("Three", "https://sc/3", 3, None),
+            ]),
             &skipped,
             1,
         )
         .unwrap();
         assert_eq!(src.track_urls, vec!["https://sc/1", "https://sc/3"]);
-        let stored: Vec<AlbumTrackInfo> = serde_json::from_str(src.tracks_json.as_deref().unwrap()).unwrap();
-        assert_eq!(stored.iter().map(|t| t.index).collect::<Vec<_>>(), vec![0, 2], "album position survives");
+        let stored: Vec<AlbumTrackInfo> =
+            serde_json::from_str(src.tracks_json.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            stored.iter().map(|t| t.index).collect::<Vec<_>>(),
+            vec![0, 2],
+            "album position survives"
+        );
         assert!(stored.iter().all(|t| t.available));
     }
 
@@ -437,10 +504,18 @@ mod tests {
         let mut a = album(vec![track("Rock &amp; Roll", "https://u/1", 1, None)]);
         a.title = "Fish &amp; Chips".to_string();
         a.album_artist = "Simon &amp; Co".to_string();
-        let src = build_album_source(Platform::Bandcamp, "https://a.bandcamp.com/album/x", &a, &[], 1).unwrap();
+        let src = build_album_source(
+            Platform::Bandcamp,
+            "https://a.bandcamp.com/album/x",
+            &a,
+            &[],
+            1,
+        )
+        .unwrap();
         assert_eq!(src.album, "Fish & Chips");
         assert_eq!(src.album_artist, "Simon & Co");
-        let stored: Vec<AlbumTrackInfo> = serde_json::from_str(src.tracks_json.as_deref().unwrap()).unwrap();
+        let stored: Vec<AlbumTrackInfo> =
+            serde_json::from_str(src.tracks_json.as_deref().unwrap()).unwrap();
         assert_eq!(stored[0].title, "Rock & Roll");
     }
 
@@ -449,7 +524,14 @@ mod tests {
         let a = album(vec![track("One", "https://u/1", 1, None)]);
         assert!(build_album_source(Platform::Bandcamp, "", &a, &[], 1).is_none());
         assert!(build_album_source(Platform::Bandcamp, "garbage", &a, &[], 1).is_none());
-        assert!(build_album_source(Platform::Bandcamp, "https://a.bandcamp.com/album/x", &album(vec![]), &[], 1).is_none());
+        assert!(build_album_source(
+            Platform::Bandcamp,
+            "https://a.bandcamp.com/album/x",
+            &album(vec![]),
+            &[],
+            1
+        )
+        .is_none());
     }
 
     // ---- refreshed_source
@@ -460,7 +542,10 @@ mod tests {
         let preview = build_preview(
             Platform::Bandcamp,
             "https://ignored",
-            album(vec![track("One", "https://u/1", 1, None), track("Two", "https://u/2", 2, None)]),
+            album(vec![
+                track("One", "https://u/1", 1, None),
+                track("Two", "https://u/2", 2, None),
+            ]),
             &[],
         );
         let fresh = refreshed_source(&old, &preview, 55).unwrap();
@@ -496,7 +581,11 @@ mod tests {
 
     #[test]
     fn parse_source_tracks_prefers_the_details() {
-        let json = serde_json::to_string(&vec![info(0, "https://u/1", true), info(1, "https://u/2", false)]).unwrap();
+        let json = serde_json::to_string(&vec![
+            info(0, "https://u/1", true),
+            info(1, "https://u/2", false),
+        ])
+        .unwrap();
         let tracks = parse_source_tracks(Some(&json), r#"["https://other"]"#);
         assert_eq!(tracks.len(), 1, "unavailable rows are dropped");
         assert_eq!(tracks[0].title, "t0");
@@ -510,7 +599,10 @@ mod tests {
         assert_eq!(tracks[1].track_number, Some(2));
         assert!(tracks[1].available);
         // a corrupt details column falls back too
-        assert_eq!(parse_source_tracks(Some("not json"), r#"["https://u/1"]"#).len(), 1);
+        assert_eq!(
+            parse_source_tracks(Some("not json"), r#"["https://u/1"]"#).len(),
+            1
+        );
     }
 
     #[test]
@@ -527,21 +619,30 @@ mod tests {
 
     #[test]
     fn compute_missing_none_owned() {
-        let tracks = vec![info(0, "https://a.bandcamp.com/track/1", true), info(1, "https://a.bandcamp.com/track/2", true)];
+        let tracks = vec![
+            info(0, "https://a.bandcamp.com/track/1", true),
+            info(1, "https://a.bandcamp.com/track/2", true),
+        ];
         let missing = compute_missing(Platform::Bandcamp, "A", &tracks, &index_of(&[]));
         assert_eq!(missing.len(), 2);
-        assert_eq!(count_owned(Platform::Bandcamp, "A", &tracks, &index_of(&[])), (0, 2));
+        assert_eq!(
+            count_owned(Platform::Bandcamp, "A", &tracks, &index_of(&[])),
+            (0, 2)
+        );
     }
 
     #[test]
     fn a_saved_track_does_not_own_siblings_with_the_same_audio_url() {
         let url = "https://www.youtube.com/watch?v=shared-album-audio";
         let tracks = vec![info(0, url, true), info(1, url, true)];
-        let index = index_of(&[song("youtube", Some(url), None)])
-            .with_numbered_titles([(1, "t0".into())]);
+        let index =
+            index_of(&[song("youtube", Some(url), None)]).with_numbered_titles([(1, "t0".into())]);
         let missing = compute_missing(Platform::Youtube, "Artist", &tracks, &index);
         assert_eq!(missing.iter().map(|t| t.index).collect::<Vec<_>>(), [1]);
-        assert_eq!(count_owned(Platform::Youtube, "Artist", &tracks, &index), (1, 2));
+        assert_eq!(
+            count_owned(Platform::Youtube, "Artist", &tracks, &index),
+            (1, 2)
+        );
     }
 
     #[test]
@@ -551,26 +652,50 @@ mod tests {
             info(1, "https://a.bandcamp.com/track/2", true),
             info(2, "https://a.bandcamp.com/track/3", true),
         ];
-        let index = index_of(&[song("bandcamp", Some("https://a.bandcamp.com/track/2/"), None)]);
+        let index = index_of(&[song(
+            "bandcamp",
+            Some("https://a.bandcamp.com/track/2/"),
+            None,
+        )]);
         let missing = compute_missing(Platform::Bandcamp, "A", &tracks, &index);
-        assert_eq!(missing.iter().map(|t| t.index).collect::<Vec<_>>(), vec![0, 2]);
-        assert_eq!(count_owned(Platform::Bandcamp, "A", &tracks, &index), (1, 3));
+        assert_eq!(
+            missing.iter().map(|t| t.index).collect::<Vec<_>>(),
+            vec![0, 2]
+        );
+        assert_eq!(
+            count_owned(Platform::Bandcamp, "A", &tracks, &index),
+            (1, 3)
+        );
     }
 
     #[test]
     fn compute_missing_all_owned() {
         let tracks = vec![info(0, "https://a.bandcamp.com/track/1", true)];
-        let index = index_of(&[song("bandcamp", Some("https://a.bandcamp.com/track/1"), None)]);
+        let index = index_of(&[song(
+            "bandcamp",
+            Some("https://a.bandcamp.com/track/1"),
+            None,
+        )]);
         assert!(compute_missing(Platform::Bandcamp, "A", &tracks, &index).is_empty());
-        assert_eq!(count_owned(Platform::Bandcamp, "A", &tracks, &index), (1, 1));
+        assert_eq!(
+            count_owned(Platform::Bandcamp, "A", &tracks, &index),
+            (1, 1)
+        );
     }
 
     #[test]
     fn compute_missing_skips_unavailable_and_urlless_tracks() {
-        let tracks = vec![info(0, "https://u/1", false), info(1, "", true), info(2, "https://u/3", true)];
+        let tracks = vec![
+            info(0, "https://u/1", false),
+            info(1, "", true),
+            info(2, "https://u/3", true),
+        ];
         let missing = compute_missing(Platform::Soundcloud, "A", &tracks, &index_of(&[]));
         assert_eq!(missing.iter().map(|t| t.index).collect::<Vec<_>>(), vec![2]);
-        assert_eq!(count_owned(Platform::Soundcloud, "A", &tracks, &index_of(&[])), (0, 1));
+        assert_eq!(
+            count_owned(Platform::Soundcloud, "A", &tracks, &index_of(&[])),
+            (0, 1)
+        );
     }
 
     #[test]
@@ -580,7 +705,11 @@ mod tests {
             info(1, "https://music.youtube.com/watch?v=bbb", true),
         ];
         // owned song has a different url form but the same item id
-        let index = index_of(&[song("youtube", Some("https://example.com/other"), Some("aaa"))]);
+        let index = index_of(&[song(
+            "youtube",
+            Some("https://example.com/other"),
+            Some("aaa"),
+        )]);
         let missing = compute_missing(Platform::Youtube, "A", &tracks, &index);
         assert_eq!(missing.iter().map(|t| t.index).collect::<Vec<_>>(), vec![1]);
     }
@@ -631,7 +760,10 @@ mod tests {
 
     fn digeridoo_index() -> LibraryIndex {
         LibraryIndex::default().with_numbered_titles(
-            LIBRARY_TITLES.iter().enumerate().map(|(i, t)| (i as i32 + 1, t.to_string())),
+            LIBRARY_TITLES
+                .iter()
+                .enumerate()
+                .map(|(i, t)| (i as i32 + 1, t.to_string())),
         )
     }
 
@@ -639,7 +771,13 @@ mod tests {
         PLATFORM_TITLES
             .iter()
             .enumerate()
-            .map(|(i, t)| numbered_track(i as i32 + 1, t, &format!("https://yt.test/watch?v=vid{}", i + 1)))
+            .map(|(i, t)| {
+                numbered_track(
+                    i as i32 + 1,
+                    t,
+                    &format!("https://yt.test/watch?v=vid{}", i + 1),
+                )
+            })
             .collect()
     }
 
@@ -647,16 +785,29 @@ mod tests {
     fn remastered_and_versioned_tracks_are_owned_by_track_number_and_title() {
         let tracks = digeridoo_tracks();
         let index = digeridoo_index();
-        assert_eq!(count_owned(Platform::Youtube, "Artist", &tracks, &index), (10, 10));
+        assert_eq!(
+            count_owned(Platform::Youtube, "Artist", &tracks, &index),
+            (10, 10)
+        );
         assert!(compute_missing(Platform::Youtube, "Artist", &tracks, &index).is_empty());
     }
 
     #[test]
     fn a_track_whose_number_matches_but_whose_title_differs_stays_missing() {
-        let tracks = vec![numbered_track(1, "Another Song (2022 Remaster)", "https://yt.test/watch?v=x")];
+        let tracks = vec![numbered_track(
+            1,
+            "Another Song (2022 Remaster)",
+            "https://yt.test/watch?v=x",
+        )];
         let index = LibraryIndex::default().with_numbered_titles([(1, "Digeridoo".to_string())]);
-        assert_eq!(compute_missing(Platform::Youtube, "Artist", &tracks, &index).len(), 1);
-        assert_eq!(count_owned(Platform::Youtube, "Artist", &tracks, &index), (0, 1));
+        assert_eq!(
+            compute_missing(Platform::Youtube, "Artist", &tracks, &index).len(),
+            1
+        );
+        assert_eq!(
+            count_owned(Platform::Youtube, "Artist", &tracks, &index),
+            (0, 1)
+        );
     }
 
     #[test]
@@ -665,8 +816,14 @@ mod tests {
         track.track_number = None;
         let tracks = vec![track];
         let index = LibraryIndex::default().with_numbered_titles([(1, "Digeridoo".to_string())]);
-        assert_eq!(compute_missing(Platform::Youtube, "Artist", &tracks, &index).len(), 1);
-        assert_eq!(count_owned(Platform::Youtube, "Artist", &tracks, &index), (0, 1));
+        assert_eq!(
+            compute_missing(Platform::Youtube, "Artist", &tracks, &index).len(),
+            1
+        );
+        assert_eq!(
+            count_owned(Platform::Youtube, "Artist", &tracks, &index),
+            (0, 1)
+        );
     }
 
     fn titled(title: &str, url: &str, artists: &[&str]) -> AlbumTrackInfo {
@@ -691,18 +848,35 @@ mod tests {
 
     #[test]
     fn slug_match_makes_a_track_owned_when_the_url_is_unknown() {
-        let tracks = vec![titled("Track One", "https://a.bandcamp.com/track/one", &["Artist"])];
+        let tracks = vec![titled(
+            "Track One",
+            "https://a.bandcamp.com/track/one",
+            &["Artist"],
+        )];
         let index = slug_index("Artist", "Track One");
         assert!(compute_missing(Platform::Bandcamp, "Artist", &tracks, &index).is_empty());
-        assert_eq!(count_owned(Platform::Bandcamp, "Artist", &tracks, &index), (1, 1));
+        assert_eq!(
+            count_owned(Platform::Bandcamp, "Artist", &tracks, &index),
+            (1, 1)
+        );
     }
 
     #[test]
     fn slug_match_leaves_a_track_with_another_title_missing() {
-        let tracks = vec![titled("Track Two", "https://a.bandcamp.com/track/two", &["Artist"])];
+        let tracks = vec![titled(
+            "Track Two",
+            "https://a.bandcamp.com/track/two",
+            &["Artist"],
+        )];
         let index = slug_index("Artist", "Track One");
-        assert_eq!(compute_missing(Platform::Bandcamp, "Artist", &tracks, &index).len(), 1);
-        assert_eq!(count_owned(Platform::Bandcamp, "Artist", &tracks, &index), (0, 1));
+        assert_eq!(
+            compute_missing(Platform::Bandcamp, "Artist", &tracks, &index).len(),
+            1
+        );
+        assert_eq!(
+            count_owned(Platform::Bandcamp, "Artist", &tracks, &index),
+            (0, 1)
+        );
     }
 
     #[test]
@@ -710,7 +884,10 @@ mod tests {
         let tracks = vec![titled("Tom &amp; Jerry", "https://u/tj", &["Artist"])];
         let index = slug_index("Artist", "Tom & Jerry");
         assert!(compute_missing(Platform::Bandcamp, "Artist", &tracks, &index).is_empty());
-        assert_eq!(count_owned(Platform::Bandcamp, "Artist", &tracks, &index), (1, 1));
+        assert_eq!(
+            count_owned(Platform::Bandcamp, "Artist", &tracks, &index),
+            (1, 1)
+        );
     }
 
     #[test]
@@ -718,14 +895,33 @@ mod tests {
         // credited to "Other" and the library has it under "Other", the album artist is not involved
         let tracks = vec![titled("Track One", "https://u/1", &["Other"])];
         let index = slug_index("Other", "Track One");
-        assert_eq!(count_owned(Platform::Bandcamp, "Artist", &tracks, &index), (1, 1));
+        assert_eq!(
+            count_owned(Platform::Bandcamp, "Artist", &tracks, &index),
+            (1, 1)
+        );
     }
 
     #[test]
     fn slug_match_uses_the_album_artist_when_the_track_has_no_artist() {
         let tracks = vec![titled("Track One", "https://u/1", &[])];
-        assert_eq!(count_owned(Platform::Bandcamp, "Artist", &tracks, &slug_index("Artist", "Track One")), (1, 1));
-        assert_eq!(count_owned(Platform::Bandcamp, "Artist", &tracks, &slug_index("Someone", "Track One")), (0, 1));
+        assert_eq!(
+            count_owned(
+                Platform::Bandcamp,
+                "Artist",
+                &tracks,
+                &slug_index("Artist", "Track One")
+            ),
+            (1, 1)
+        );
+        assert_eq!(
+            count_owned(
+                Platform::Bandcamp,
+                "Artist",
+                &tracks,
+                &slug_index("Someone", "Track One")
+            ),
+            (0, 1)
+        );
     }
 
     #[test]
@@ -733,23 +929,37 @@ mod tests {
         // the library files a track under the album artist, even when the track credits a guest
         let tracks = vec![titled("Track One", "https://u/1", &["Other"])];
         let index = slug_index("Artist", "Track One");
-        assert_eq!(count_owned(Platform::Bandcamp, "Artist", &tracks, &index), (1, 1));
+        assert_eq!(
+            count_owned(Platform::Bandcamp, "Artist", &tracks, &index),
+            (1, 1)
+        );
     }
 
     #[test]
     fn fuzzy_title_makes_a_track_owned_when_the_library_title_has_a_guest_suffix() {
         let tracks = vec![titled("Title", "https://unknown.test/title", &["Artist"])];
-        let index = LibraryIndex::default().with_titles([("Artist".into(), "Title(+ Guest)".into())]);
+        let index =
+            LibraryIndex::default().with_titles([("Artist".into(), "Title(+ Guest)".into())]);
         assert!(compute_missing(Platform::Bandcamp, "Artist", &tracks, &index).is_empty());
-        assert_eq!(count_owned(Platform::Bandcamp, "Artist", &tracks, &index), (1, 1));
+        assert_eq!(
+            count_owned(Platform::Bandcamp, "Artist", &tracks, &index),
+            (1, 1)
+        );
     }
 
     #[test]
     fn fuzzy_title_ownership_uses_the_album_artist_when_the_track_has_no_artist() {
         let tracks = vec![titled("Title", "https://unknown.test/title", &[])];
-        let index = LibraryIndex::default().with_titles([("Artist".into(), "Title(+ Guest)".into())]);
-        assert_eq!(count_owned(Platform::Bandcamp, "Artist", &tracks, &index), (1, 1));
-        assert_eq!(count_owned(Platform::Bandcamp, "Someone", &tracks, &index), (0, 1));
+        let index =
+            LibraryIndex::default().with_titles([("Artist".into(), "Title(+ Guest)".into())]);
+        assert_eq!(
+            count_owned(Platform::Bandcamp, "Artist", &tracks, &index),
+            (1, 1)
+        );
+        assert_eq!(
+            count_owned(Platform::Bandcamp, "Someone", &tracks, &index),
+            (0, 1)
+        );
     }
 
     #[test]
@@ -763,12 +973,21 @@ mod tests {
         let missing = compute_missing(Platform::Bandcamp, "Artist", &tracks, &index);
         assert_eq!(missing.len(), 1);
         assert_eq!(missing[0].url, "https://u/4");
-        assert_eq!(count_owned(Platform::Bandcamp, "Artist", &tracks, &index), (1, 2));
+        assert_eq!(
+            count_owned(Platform::Bandcamp, "Artist", &tracks, &index),
+            (1, 2)
+        );
     }
 
     #[test]
     fn find_in_sources_gives_the_album_and_number_of_a_same_titled_track() {
-        let rows = vec![row(1, "Artist", "The Album", "bandcamp", &["https://u/1", "https://u/2"])];
+        let rows = vec![row(
+            1,
+            "Artist",
+            "The Album",
+            "bandcamp",
+            &["https://u/1", "https://u/2"],
+        )];
         // info() names the tracks t0, t1, ...
         let found = find_in_sources(&rows, "Artist, Guest", "T1").expect("found");
         assert_eq!(found, ("The Album".to_string(), "Artist".to_string(), 2));
@@ -780,31 +999,68 @@ mod tests {
 
     #[test]
     fn match_source_exact() {
-        let rows = vec![row(1, "Artist", "Other", "bandcamp", &["u1"]), row(2, "Artist", "Album", "bandcamp", &["u2"])];
-        assert_eq!(match_source(&rows, "Artist", "Album", &[]).map(|r| r.id), Some(2));
+        let rows = vec![
+            row(1, "Artist", "Other", "bandcamp", &["u1"]),
+            row(2, "Artist", "Album", "bandcamp", &["u2"]),
+        ];
+        assert_eq!(
+            match_source(&rows, "Artist", "Album", &[]).map(|r| r.id),
+            Some(2)
+        );
     }
 
     #[test]
     fn match_source_ignores_case_and_whitespace() {
         let rows = vec![row(1, "The Artist", "Great Album", "bandcamp", &["u1"])];
-        assert_eq!(match_source(&rows, "  the artist ", "GREAT album", &[]).map(|r| r.id), Some(1));
+        assert_eq!(
+            match_source(&rows, "  the artist ", "GREAT album", &[]).map(|r| r.id),
+            Some(1)
+        );
     }
 
     #[test]
     fn match_source_falls_back_to_track_overlap_after_a_rename() {
         let rows = vec![
-            row(1, "Artist", "Original", "bandcamp", &["https://a.bandcamp.com/track/1", "https://a.bandcamp.com/track/2"]),
-            row(2, "Artist", "Unrelated", "bandcamp", &["https://a.bandcamp.com/track/9"]),
+            row(
+                1,
+                "Artist",
+                "Original",
+                "bandcamp",
+                &[
+                    "https://a.bandcamp.com/track/1",
+                    "https://a.bandcamp.com/track/2",
+                ],
+            ),
+            row(
+                2,
+                "Artist",
+                "Unrelated",
+                "bandcamp",
+                &["https://a.bandcamp.com/track/9"],
+            ),
         ];
-        let refs = vec![song("bandcamp", Some("https://a.bandcamp.com/track/2"), None)];
-        assert_eq!(match_source(&rows, "Artist", "Renamed", &refs).map(|r| r.id), Some(1));
+        let refs = vec![song(
+            "bandcamp",
+            Some("https://a.bandcamp.com/track/2"),
+            None,
+        )];
+        assert_eq!(
+            match_source(&rows, "Artist", "Renamed", &refs).map(|r| r.id),
+            Some(1)
+        );
     }
 
     #[test]
     fn match_source_overlap_picks_the_best_candidate() {
         let rows = vec![
             row(1, "A", "X", "bandcamp", &["https://u.bandcamp.com/t/1"]),
-            row(2, "A", "Y", "bandcamp", &["https://u.bandcamp.com/t/1", "https://u.bandcamp.com/t/2"]),
+            row(
+                2,
+                "A",
+                "Y",
+                "bandcamp",
+                &["https://u.bandcamp.com/t/1", "https://u.bandcamp.com/t/2"],
+            ),
         ];
         let refs = vec![
             song("bandcamp", Some("https://u.bandcamp.com/t/1"), None),
@@ -815,16 +1071,35 @@ mod tests {
 
     #[test]
     fn match_source_overlap_works_for_youtube_item_ids() {
-        let rows = vec![row(1, "A", "X", "youtube", &["https://music.youtube.com/watch?v=aaa"])];
+        let rows = vec![row(
+            1,
+            "A",
+            "X",
+            "youtube",
+            &["https://music.youtube.com/watch?v=aaa"],
+        )];
         let refs = vec![song("youtube", None, Some("aaa"))];
-        assert_eq!(match_source(&rows, "A", "Renamed", &refs).map(|r| r.id), Some(1));
+        assert_eq!(
+            match_source(&rows, "A", "Renamed", &refs).map(|r| r.id),
+            Some(1)
+        );
     }
 
     #[test]
     fn match_source_no_match() {
-        let rows = vec![row(1, "Artist", "Album", "bandcamp", &["https://a.bandcamp.com/track/1"])];
+        let rows = vec![row(
+            1,
+            "Artist",
+            "Album",
+            "bandcamp",
+            &["https://a.bandcamp.com/track/1"],
+        )];
         assert!(match_source(&rows, "Artist", "Nope", &[]).is_none());
-        let refs = vec![song("bandcamp", Some("https://a.bandcamp.com/track/other"), None)];
+        let refs = vec![song(
+            "bandcamp",
+            Some("https://a.bandcamp.com/track/other"),
+            None,
+        )];
         assert!(match_source(&rows, "Artist", "Nope", &refs).is_none());
         assert!(match_source(&[], "Artist", "Album", &refs).is_none());
     }
@@ -836,7 +1111,10 @@ mod tests {
             row(2, "A", "Mine", "bandcamp", &["https://u.bandcamp.com/t/7"]),
         ];
         let refs = vec![song("bandcamp", Some("https://u.bandcamp.com/t/1"), None)];
-        assert_eq!(match_source(&rows, "A", "Mine", &refs).map(|r| r.id), Some(2));
+        assert_eq!(
+            match_source(&rows, "A", "Mine", &refs).map(|r| r.id),
+            Some(2)
+        );
     }
 
     // ---- TtlCache
@@ -860,6 +1138,10 @@ mod tests {
         cache.put("k".to_string(), 2, start + Duration::from_secs(100));
         cache.put("k".to_string(), 3, start + Duration::from_secs(110));
         assert_eq!(cache.get("k", start + Duration::from_secs(111)), Some(3));
-        assert_eq!(cache.get("old", start + Duration::from_secs(1)), None, "pruned on the later put");
+        assert_eq!(
+            cache.get("old", start + Duration::from_secs(1)),
+            None,
+            "pruned on the later put"
+        );
     }
 }

@@ -1,6 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ItemType } from "@/shared/store/libraryStore.ts";
-import type { AlbumPreview, AlbumTrackInfo } from "@/shared/lib/remote/albumPreview.ts";
+import type {
+  AlbumPreview,
+  AlbumTrackInfo,
+} from "@/shared/lib/remote/albumPreview.ts";
 import type { AudioCandidate } from "@/shared/types/canonical.ts";
 
 type Handler = (event: { payload: unknown }) => void;
@@ -33,18 +36,25 @@ const {
 vi.mock("@tauri-apps/api/event", () => ({ listen: listenMock }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@/shared/lib/remote/albumPreview.ts", async () => ({
-  ...(await vi.importActual<typeof import("@/shared/lib/remote/albumPreview.ts")>(
-    "@/shared/lib/remote/albumPreview.ts",
-  )),
+  ...(await vi.importActual<
+    typeof import("@/shared/lib/remote/albumPreview.ts")
+  >("@/shared/lib/remote/albumPreview.ts")),
   getAlbumPreview: getAlbumPreviewMock,
 }));
-vi.mock("@/shared/lib/audio.ts", () => ({ getReleaseGroupReleases: getReleaseGroupReleasesMock }));
+vi.mock("@/shared/lib/audio.ts", () => ({
+  getReleaseGroupReleases: getReleaseGroupReleasesMock,
+}));
 vi.mock("@/shared/store/downloadStore.ts", () => ({
-  useDownloadStore: { getState: () => ({ startDownload: vi.fn(), activeDownloads: {} }) },
+  useDownloadStore: {
+    getState: () => ({ startDownload: vi.fn(), activeDownloads: {} }),
+  },
 }));
 vi.mock("@/shared/store/libraryStore.ts", () => ({
   ItemType: { Track: "Track", Album: "Album", Artist: "Artist" },
-  useLibraryStore: { getState: () => ({ setActiveView: vi.fn() }), subscribe: vi.fn(() => () => {}) },
+  useLibraryStore: {
+    getState: () => ({ setActiveView: vi.fn() }),
+    subscribe: vi.fn(() => () => {}),
+  },
 }));
 vi.mock("@/features/navigation/model/navigationStore.ts", () => ({
   useNavigationStore: {
@@ -90,7 +100,11 @@ const preview = (candidates: AudioCandidate[] = []): AlbumPreview => ({
 });
 
 const stream: AudioCandidate = {
-  source: { kind: "http_stream", platform: "soundcloud", url: "https://soundcloud.com/fixture/track" },
+  source: {
+    kind: "http_stream",
+    platform: "soundcloud",
+    url: "https://soundcloud.com/fixture/track",
+  },
   quality_tier: "standard_lossy",
   codec: "MP3",
   bitrate_kbps: 128,
@@ -126,7 +140,9 @@ describe("incomplete album candidate completion", () => {
   it("keeps visible partial candidates but clears their cache after incomplete completion", async () => {
     getAlbumPreviewMock.mockResolvedValueOnce(preview());
     await useAlbumPreviewStore.getState().open(albumItem);
-    expect(useAlbumPreviewStore.getState().preview?.tracks[0].candidates).toEqual([]);
+    expect(
+      useAlbumPreviewStore.getState().preview?.tracks[0].candidates,
+    ).toEqual([]);
 
     emit("album-track-candidates", {
       album_url: ALBUM_URL,
@@ -135,11 +151,17 @@ describe("incomplete album candidate completion", () => {
       selected_candidate_idx: 0,
       duration_ms: 180_000,
     });
-    expect(useAlbumPreviewStore.getState().preview?.tracks[0].candidates).toEqual([stream]);
+    expect(
+      useAlbumPreviewStore.getState().preview?.tracks[0].candidates,
+    ).toEqual([stream]);
 
     emit("album-candidates-done", { album_url: ALBUM_URL, complete: false });
-    expect(useAlbumPreviewStore.getState().preview?.tracks[0].candidates).toEqual([stream]);
-    expect(useAlbumPreviewStore.getState().preview?.candidates_resolved).toBe(false);
+    expect(
+      useAlbumPreviewStore.getState().preview?.tracks[0].candidates,
+    ).toEqual([stream]);
+    expect(useAlbumPreviewStore.getState().preview?.candidates_resolved).toBe(
+      false,
+    );
     expect(useAlbumPreviewStore.getState().resolvingCandidates).toBe(false);
     const calls = syncAlbumCandidatesMock.mock.calls;
     const updateSnapshot = calls[calls.length - 1]?.[1];
@@ -151,13 +173,21 @@ describe("incomplete album candidate completion", () => {
     getAlbumPreviewMock.mockResolvedValueOnce(preview());
     await useAlbumPreviewStore.getState().resumeAfterRestore();
     expect(getAlbumPreviewMock).toHaveBeenCalledTimes(2);
-    expect(getAlbumPreviewMock).toHaveBeenLastCalledWith("bandcamp", ALBUM_URL, false);
-    expect(useAlbumPreviewStore.getState().preview?.tracks[0].candidates).toEqual([stream]);
+    expect(getAlbumPreviewMock).toHaveBeenLastCalledWith(
+      "bandcamp",
+      ALBUM_URL,
+      false,
+    );
+    expect(
+      useAlbumPreviewStore.getState().preview?.tracks[0].candidates,
+    ).toEqual([stream]);
 
     getAlbumPreviewMock.mockResolvedValueOnce(preview());
     await useAlbumPreviewStore.getState().open(albumItem);
     const reopenedTrack = useAlbumPreviewStore.getState().preview?.tracks[0];
     expect(reopenedTrack?.candidates).toEqual([]);
-    expect(useAlbumPreviewStore.getState().preview?.candidates_resolved).toBe(false);
+    expect(useAlbumPreviewStore.getState().preview?.candidates_resolved).toBe(
+      false,
+    );
   });
 });

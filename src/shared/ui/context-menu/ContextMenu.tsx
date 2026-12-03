@@ -30,9 +30,10 @@ export const ContextMenu = ({ position, onClose, items }: ContextMenuProps) => {
   const menuRef = useRef<HTMLDivElement>(null);
   const [adjustedPosition, setAdjustedPosition] =
     useState<ContextMenuPosition>(position);
-  const [openSub, setOpenSub] = useState<{ index: number; flip: boolean } | null>(
-    null,
-  );
+  const [openSub, setOpenSub] = useState<{
+    index: number;
+    flip: boolean;
+  } | null>(null);
 
   const showSubmenu = (index: number, el: HTMLElement) => {
     // open to the left when the flyout would run off the right edge
@@ -120,7 +121,9 @@ export const ContextMenu = ({ position, onClose, items }: ContextMenuProps) => {
                 })}
                 aria-haspopup="menu"
                 aria-expanded={isOpen}
-                onClick={(e) => showSubmenu(index, e.currentTarget.parentElement!)}
+                onClick={(e) =>
+                  showSubmenu(index, e.currentTarget.parentElement!)
+                }
               >
                 <span>{item.label}</span>
                 <MdArrowRight className={styles.arrow} size={24} />

@@ -80,13 +80,21 @@ describe("streamQueue", () => {
 
     expect(streamAlbumUrl(a.url)).toBe("https://alb/queue");
     expect(streamAlbumUrl(b.url)).toBeUndefined();
-    expect(invokeMock).toHaveBeenCalledWith("stream_queue", { requests: [a, b], index: 1, shuffle: true });
+    expect(invokeMock).toHaveBeenCalledWith("stream_queue", {
+      requests: [a, b],
+      index: 1,
+      shuffle: true,
+    });
   });
 
   it("defaults shuffle to false", async () => {
     const a = request();
     await streamQueue([a], 0);
-    expect(invokeMock).toHaveBeenCalledWith("stream_queue", { requests: [a], index: 0, shuffle: false });
+    expect(invokeMock).toHaveBeenCalledWith("stream_queue", {
+      requests: [a],
+      index: 0,
+      shuffle: false,
+    });
   });
 });
 
@@ -97,13 +105,19 @@ describe("streamAddToQueue", () => {
     await streamAddToQueue([a], true);
 
     expect(streamAlbumUrl(a.url)).toBe("https://alb/add");
-    expect(invokeMock).toHaveBeenCalledWith("stream_add_to_queue", { requests: [a], playNext: true });
+    expect(invokeMock).toHaveBeenCalledWith("stream_add_to_queue", {
+      requests: [a],
+      playNext: true,
+    });
   });
 
   it("defaults playNext to false", async () => {
     const a = request();
     await streamAddToQueue([a]);
-    expect(invokeMock).toHaveBeenCalledWith("stream_add_to_queue", { requests: [a], playNext: false });
+    expect(invokeMock).toHaveBeenCalledWith("stream_add_to_queue", {
+      requests: [a],
+      playNext: false,
+    });
   });
 });
 
@@ -121,13 +135,19 @@ describe("startMixedPlayback", () => {
 
     expect(streamAlbumUrl(stream.url)).toBe("https://alb/mixed");
     expect(streamAlbumUrl(streamNoAlbum.url)).toBeUndefined();
-    expect(invokeMock).toHaveBeenCalledWith("start_mixed_playback", { entries, index: 1 });
+    expect(invokeMock).toHaveBeenCalledWith("start_mixed_playback", {
+      entries,
+      index: 1,
+    });
   });
 
   it("ignores library song entries", async () => {
     const song = { kind: "song" as const, id: 42 };
     await startMixedPlayback([song], 0);
     expect(streamAlbumUrl("42")).toBeUndefined();
-    expect(invokeMock).toHaveBeenCalledWith("start_mixed_playback", { entries: [song], index: 0 });
+    expect(invokeMock).toHaveBeenCalledWith("start_mixed_playback", {
+      entries: [song],
+      index: 0,
+    });
   });
 });

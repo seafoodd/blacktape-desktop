@@ -7,7 +7,11 @@ import { pickFolder } from "@/shared/lib/ui/dialog.ts";
 import { scanMusic } from "@/shared/lib/audio.ts";
 import { WindowControls } from "@/layouts/WindowControls.tsx";
 import { Dropdown } from "@/shared/ui/dropdown";
-import { MAIN_HEADER_HEIGHT, dismissOnPress, useChromeHeight } from "@/shared/ui/modal";
+import {
+  MAIN_HEADER_HEIGHT,
+  dismissOnPress,
+  useChromeHeight,
+} from "@/shared/ui/modal";
 import { useModalStore } from "@/shared/store/modalStore.ts";
 import { CgMenuLeft } from "react-icons/cg";
 import { MdChevronLeft, MdChevronRight, MdHome } from "react-icons/md";

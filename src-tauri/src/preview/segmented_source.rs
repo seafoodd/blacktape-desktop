@@ -104,7 +104,11 @@ pub fn parse_hls_playlist(text: &str, base_url: &str) -> Result<HlsPlaylist, Str
     if segments.is_empty() {
         return Err("playlist has no segments".into());
     }
-    Ok(HlsPlaylist { init, segments, encrypted })
+    Ok(HlsPlaylist {
+        init,
+        segments,
+        encrypted,
+    })
 }
 
 /// Value of `name` in an HLS attribute list (`A=1,B="x,y"`), without quotes.
@@ -177,7 +181,10 @@ impl State {
                 .find(|&i| i + 1 < self.pos_part && self.parts[i].state == PartState::Done);
             let Some(i) = victim else { return false };
             used -= self.sizes[i].unwrap_or(self.parts[i].data.len() as u64);
-            self.parts[i] = Part { data: Vec::new(), state: PartState::Missing };
+            self.parts[i] = Part {
+                data: Vec::new(),
+                state: PartState::Missing,
+            };
         }
         true
     }
@@ -197,7 +204,10 @@ impl State {
     }
 
     fn fail(&mut self, i: usize, msg: String) {
-        self.parts[i] = Part { data: Vec::new(), state: PartState::Failed(msg) };
+        self.parts[i] = Part {
+            data: Vec::new(),
+            state: PartState::Failed(msg),
+        };
     }
 
     /// Records a size learned from HEAD / the range probe; checks it against a finished body.
@@ -205,7 +215,12 @@ impl State {
         match self.sizes[i] {
             None => self.sizes[i] = Some(size),
             Some(known) if known != size && self.parts[i].state == PartState::Done => {
-                self.fail(i, format!("segment {i}: downloaded {known} bytes but the server announced {size}"));
+                self.fail(
+                    i,
+                    format!(
+                        "segment {i}: downloaded {known} bytes but the server announced {size}"
+                    ),
+                );
             }
             Some(_) => {}
         }
@@ -216,7 +231,10 @@ impl State {
         let len = self.parts[i].data.len() as u64;
         match self.sizes[i] {
             Some(size) if size != len => {
-                self.fail(i, format!("segment {i}: downloaded {len} bytes but the server announced {size}"));
+                self.fail(
+                    i,
+                    format!("segment {i}: downloaded {len} bytes but the server announced {size}"),
+                );
             }
             Some(_) => self.parts[i].state = PartState::Done,
             None => {
@@ -263,13 +281,19 @@ impl Drop for ThreadGuard<'_> {
     }
 }
 
-fn spawn(shared: &Arc<Shared>, name: &str, f: impl FnOnce(&Shared) + Send + 'static) -> io::Result<()> {
+fn spawn(
+    shared: &Arc<Shared>,
+    name: &str,
+    f: impl FnOnce(&Shared) + Send + 'static,
+) -> io::Result<()> {
     let s = Arc::clone(shared);
     shared.threads.fetch_add(1, Ordering::SeqCst);
-    let res = std::thread::Builder::new().name(name.into()).spawn(move || {
-        let _guard = ThreadGuard(&s.threads);
-        f(&s);
-    });
+    let res = std::thread::Builder::new()
+        .name(name.into())
+        .spawn(move || {
+            let _guard = ThreadGuard(&s.threads);
+            f(&s);
+        });
     if res.is_err() {
         shared.threads.fetch_sub(1, Ordering::SeqCst);
     }
@@ -292,11 +316,19 @@ impl SegmentedSource {
         let urls: Vec<String> = init.into_iter().chain(segments).collect();
         let n = urls.len();
         if n == 0 {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "no segments to stream"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "no segments to stream",
+            ));
         }
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
-                parts: (0..n).map(|_| Part { data: Vec::new(), state: PartState::Missing }).collect(),
+                parts: (0..n)
+                    .map(|_| Part {
+                        data: Vec::new(),
+                        state: PartState::Missing,
+                    })
+                    .collect(),
                 sizes: vec![None; n],
                 sizes_ready: false,
                 size_error: None,
@@ -312,7 +344,12 @@ impl SegmentedSource {
             urls,
         });
         // From here on, dropping `source` (early return) stops every thread.
-        let mut source = SegmentedSource { shared: Arc::clone(&shared), offsets: Vec::new(), total: 0, pos: 0 };
+        let mut source = SegmentedSource {
+            shared: Arc::clone(&shared),
+            offsets: Vec::new(),
+            total: 0,
+            pos: 0,
+        };
 
         for _ in 0..POOL_WORKERS {
             spawn(&shared, "hls-fetch", pool_worker)?;
@@ -321,7 +358,9 @@ impl SegmentedSource {
         let next = Arc::new(AtomicUsize::new(0));
         for _ in 0..SIZE_WORKERS.min(n) {
             let next = Arc::clone(&next);
-            spawn(&shared, "hls-size", move |s| size_worker(s, &next, deadline))?;
+            spawn(&shared, "hls-size", move |s| {
+                size_worker(s, &next, deadline)
+            })?;
         }
 
         let mut st = shared.lock();
@@ -334,7 +373,10 @@ impl SegmentedSource {
             }
             let now = Instant::now();
             if now >= deadline {
-                return Err(io::Error::new(io::ErrorKind::TimedOut, "timed out learning the segment sizes"));
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "timed out learning the segment sizes",
+                ));
             }
             st = shared.wait(st, deadline - now);
         };
@@ -361,7 +403,9 @@ impl SegmentedSource {
 
     /// Index of the part containing `pos` (`pos < total`).
     fn part_at(&self, pos: u64) -> usize {
-        self.offsets.partition_point(|&o| o <= pos).saturating_sub(1)
+        self.offsets
+            .partition_point(|&o| o <= pos)
+            .saturating_sub(1)
     }
 
     fn part_len(&self, i: usize) -> u64 {
@@ -370,7 +414,11 @@ impl SegmentedSource {
 
     /// Moves the fetch priority to the part under the current position.
     fn focus(&self, st: &mut State) {
-        let i = if self.pos < self.total { self.part_at(self.pos) } else { st.parts.len() };
+        let i = if self.pos < self.total {
+            self.part_at(self.pos)
+        } else {
+            st.parts.len()
+        };
         if st.pos_part != i {
             st.pos_part = i;
             self.shared.cond.notify_all();
@@ -406,7 +454,10 @@ impl Read for SegmentedSource {
             match &part.state {
                 PartState::Failed(msg) => return Err(io::Error::other(msg.clone())),
                 PartState::Done => {
-                    return Err(io::Error::new(io::ErrorKind::UnexpectedEof, format!("segment {i} is truncated")))
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        format!("segment {i} is truncated"),
+                    ))
                 }
                 PartState::Missing => spawn_urgent(&shared, &mut st, i),
                 PartState::Fetching => {}
@@ -418,7 +469,10 @@ impl Read for SegmentedSource {
                 deadline = now + STALL_TIMEOUT;
             }
             if now >= deadline {
-                return Err(io::Error::new(io::ErrorKind::TimedOut, "HLS stream stalled: no data received"));
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "HLS stream stalled: no data received",
+                ));
             }
             st = shared.wait(st, deadline - now);
         }
@@ -451,7 +505,10 @@ impl Seek for SegmentedSource {
             SeekFrom::End(d) => i128::from(self.total) + i128::from(d),
         };
         let target = u64::try_from(target).map_err(|_| {
-            io::Error::new(io::ErrorKind::InvalidInput, "invalid seek to a negative or overflowing position")
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid seek to a negative or overflowing position",
+            )
         })?;
         self.pos = target;
         let shared = Arc::clone(&self.shared);
@@ -530,7 +587,8 @@ fn run_fetch(shared: &Shared, i: usize) {
 
 /// Streams part `i` into its buffer.
 fn fetch_part(shared: &Shared, i: usize) -> Fetched {
-    let sent = shared.client
+    let sent = shared
+        .client
         .get(&shared.urls[i])
         .header(ACCEPT_ENCODING, "identity")
         .timeout(PART_TIMEOUT)
@@ -604,7 +662,10 @@ fn size_worker(shared: &Shared, next: &AtomicUsize, deadline: Instant) {
     }
 }
 
-fn header_u64(resp: &reqwest::blocking::Response, name: reqwest::header::HeaderName) -> Option<u64> {
+fn header_u64(
+    resp: &reqwest::blocking::Response,
+    name: reqwest::header::HeaderName,
+) -> Option<u64> {
     resp.headers().get(name)?.to_str().ok()?.trim().parse().ok()
 }
 
@@ -618,20 +679,32 @@ fn content_range_total(value: &str) -> Option<u64> {
 fn timeout_left(deadline: Instant, i: usize) -> Result<Duration, (io::ErrorKind, String)> {
     let left = deadline.saturating_duration_since(Instant::now());
     if left.is_zero() {
-        return Err((io::ErrorKind::TimedOut, format!("segment {i}: timed out learning its size")));
+        return Err((
+            io::ErrorKind::TimedOut,
+            format!("segment {i}: timed out learning its size"),
+        ));
     }
     Ok(left)
 }
 
 fn request_error(i: usize, what: &str, e: &reqwest::Error) -> (io::ErrorKind, String) {
-    let kind = if e.is_timeout() { io::ErrorKind::TimedOut } else { io::ErrorKind::Other };
+    let kind = if e.is_timeout() {
+        io::ErrorKind::TimedOut
+    } else {
+        io::ErrorKind::Other
+    };
     (kind, format!("segment {i}: {what} request failed: {e}"))
 }
 
 /// Size of part `i`: `HEAD`, or `GET` with `Range: bytes=0-0` when HEAD gives no usable length.
-fn probe_size(shared: &Shared, i: usize, deadline: Instant) -> Result<u64, (io::ErrorKind, String)> {
+fn probe_size(
+    shared: &Shared,
+    i: usize,
+    deadline: Instant,
+) -> Result<u64, (io::ErrorKind, String)> {
     let url = &shared.urls[i];
-    let head = shared.client
+    let head = shared
+        .client
         .head(url)
         .header(ACCEPT_ENCODING, "identity")
         .timeout(timeout_left(deadline, i)?)
@@ -646,7 +719,8 @@ fn probe_size(shared: &Shared, i: usize, deadline: Instant) -> Result<u64, (io::
     }
     drop(head);
 
-    let resp = shared.client
+    let resp = shared
+        .client
         .get(url)
         .header(RANGE, "bytes=0-0")
         .header(ACCEPT_ENCODING, "identity")
@@ -688,7 +762,8 @@ mod tests {
 #EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-MAP:URI=\"https://host/p/init.mp4?x=1&y=2\"\n\
 #EXTINF:9.98,\nhttps://host/p/data000.m4s?x=1&y=2\n#EXTINF:9.98,\nhttps://host/p/data001.m4s?x=1&y=2\n\
 #EXTINF:4.2,\nhttps://cdn2.host/p/data002.m4s\n#EXT-X-ENDLIST\n";
-        let p = parse_hls_playlist(text, "https://playlist.host/media/playlist.m3u8?sig=abc").unwrap();
+        let p =
+            parse_hls_playlist(text, "https://playlist.host/media/playlist.m3u8?sig=abc").unwrap();
         assert_eq!(p.init.as_deref(), Some("https://host/p/init.mp4?x=1&y=2"));
         assert_eq!(
             p.segments,
@@ -709,21 +784,30 @@ mod tests {
         assert_eq!(p.init.as_deref(), Some("https://host/a/b/init.mp4"));
         assert_eq!(
             p.segments,
-            vec!["https://host/a/b/data000.m4s?t=1", "https://host/a/other/data001.m4s", "https://host/root/data002.m4s"]
+            vec![
+                "https://host/a/b/data000.m4s?t=1",
+                "https://host/a/other/data001.m4s",
+                "https://host/root/data002.m4s"
+            ]
         );
     }
 
     #[test]
     fn playlist_without_map_has_no_init() {
-        let p = parse_hls_playlist("#EXTM3U\n#EXTINF:10,\nhttps://h/a.ts\n", "https://h/p.m3u8").unwrap();
+        let p = parse_hls_playlist("#EXTM3U\n#EXTINF:10,\nhttps://h/a.ts\n", "https://h/p.m3u8")
+            .unwrap();
         assert_eq!(p.init, None);
         assert_eq!(p.segments, vec!["https://h/a.ts"]);
     }
 
     #[test]
     fn rejects_master_and_empty_playlists() {
-        let master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=128000,CODECS=\"mp4a.40.2\"\nlow/playlist.m3u8\n";
-        assert_eq!(parse_hls_playlist(master, "https://h/m.m3u8").unwrap_err(), "master playlist");
+        let master =
+            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=128000,CODECS=\"mp4a.40.2\"\nlow/playlist.m3u8\n";
+        assert_eq!(
+            parse_hls_playlist(master, "https://h/m.m3u8").unwrap_err(),
+            "master playlist"
+        );
         assert!(parse_hls_playlist("#EXTM3U\n#EXT-X-ENDLIST\n", "https://h/p.m3u8").is_err());
         assert!(parse_hls_playlist("", "https://h/p.m3u8").is_err());
         assert!(parse_hls_playlist("#EXTM3U\na.ts\n", "not a url").is_err());
@@ -731,18 +815,34 @@ mod tests {
 
     #[test]
     fn detects_encryption() {
-        let enc = "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"https://h/key\",IV=0x1\n#EXTINF:10,\na.ts\n";
-        assert!(parse_hls_playlist(enc, "https://h/p.m3u8").unwrap().encrypted);
+        let enc =
+            "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"https://h/key\",IV=0x1\n#EXTINF:10,\na.ts\n";
+        assert!(
+            parse_hls_playlist(enc, "https://h/p.m3u8")
+                .unwrap()
+                .encrypted
+        );
         let sample = "#EXTM3U\n#EXT-X-KEY:URI=\"k\",METHOD=SAMPLE-AES\n#EXTINF:10,\na.ts\n";
-        assert!(parse_hls_playlist(sample, "https://h/p.m3u8").unwrap().encrypted);
+        assert!(
+            parse_hls_playlist(sample, "https://h/p.m3u8")
+                .unwrap()
+                .encrypted
+        );
         let none = "#EXTM3U\n#EXT-X-KEY:METHOD=NONE\n#EXTINF:10,\na.ts\n";
-        assert!(!parse_hls_playlist(none, "https://h/p.m3u8").unwrap().encrypted);
+        assert!(
+            !parse_hls_playlist(none, "https://h/p.m3u8")
+                .unwrap()
+                .encrypted
+        );
     }
 
     #[test]
     fn attribute_parsing() {
         let list = "METHOD=AES-128,URI=\"https://h/k?a=1,b=2\",IV=0x10";
-        assert_eq!(attribute(list, "URI").as_deref(), Some("https://h/k?a=1,b=2"));
+        assert_eq!(
+            attribute(list, "URI").as_deref(),
+            Some("https://h/k?a=1,b=2")
+        );
         assert_eq!(attribute(list, "IV").as_deref(), Some("0x10"));
         assert_eq!(attribute(list, "method").as_deref(), Some("AES-128"));
         assert_eq!(attribute(list, "KEYFORMAT"), None);
@@ -798,7 +898,11 @@ mod tests {
         }
 
         fn open(&self) -> io::Result<SegmentedSource> {
-            SegmentedSource::open(client(), Some(self.urls[0].clone()), self.urls[1..].to_vec())
+            SegmentedSource::open(
+                client(),
+                Some(self.urls[0].clone()),
+                self.urls[1..].to_vec(),
+            )
         }
     }
 
@@ -806,7 +910,9 @@ mod tests {
         let mut x: u64 = 0x1234_5678_9abc_def1 ^ seed.wrapping_mul(0x9e37_79b9_7f4a_7c15);
         (0..len)
             .map(|_| {
-                x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                x = x
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
                 (x >> 33) as u8
             })
             .collect()
@@ -825,8 +931,11 @@ mod tests {
     }
 
     fn serve(sizes: &[usize], cfg: Cfg) -> Server {
-        let parts: Vec<Arc<Vec<u8>>> =
-            sizes.iter().enumerate().map(|(i, &s)| Arc::new(payload(s, i as u64))).collect();
+        let parts: Vec<Arc<Vec<u8>>> = sizes
+            .iter()
+            .enumerate()
+            .map(|(i, &s)| Arc::new(payload(s, i as u64)))
+            .collect();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
         let log = Arc::new(Mutex::new(Vec::new()));
@@ -834,7 +943,13 @@ mod tests {
         let completed = Arc::new(Mutex::new(Vec::new()));
         let active = Arc::new(AtomicUsize::new(0));
         let gets = Arc::new(Mutex::new(vec![0usize; sizes.len()]));
-        let ctx = (parts.clone(), log.clone(), aborted.clone(), completed.clone(), active.clone());
+        let ctx = (
+            parts.clone(),
+            log.clone(),
+            aborted.clone(),
+            completed.clone(),
+            active.clone(),
+        );
         thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(stream) = stream else { continue };
@@ -847,8 +962,17 @@ mod tests {
                 });
             }
         });
-        let urls = (0..sizes.len()).map(|i| format!("http://{addr}/seg/{i}.m4s?tok=1")).collect();
-        Server { urls, parts, log, aborted, completed, active }
+        let urls = (0..sizes.len())
+            .map(|i| format!("http://{addr}/seg/{i}.m4s?tok=1"))
+            .collect();
+        Server {
+            urls,
+            parts,
+            log,
+            aborted,
+            completed,
+            active,
+        }
     }
 
     fn handle(
@@ -889,9 +1013,15 @@ mod tests {
                 }
             }
         }
-        log.lock().unwrap().push(Req { method: method.clone(), part, range: range.clone() });
+        log.lock().unwrap().push(Req {
+            method: method.clone(),
+            part,
+            range: range.clone(),
+        });
         let Some(data) = parts.get(part) else {
-            let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            let _ = stream.write_all(
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
             return;
         };
         let len = data.len();
@@ -902,7 +1032,11 @@ mod tests {
                 return;
             }
             thread::sleep(cfg.head_delay);
-            let extra = cfg.head_extra.iter().find(|(p, _)| *p == part).map_or(0, |(_, e)| *e);
+            let extra = cfg
+                .head_extra
+                .iter()
+                .find(|(p, _)| *p == part)
+                .map_or(0, |(_, e)| *e);
             let head = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 len as u64 + extra
@@ -914,7 +1048,9 @@ mod tests {
             let head = format!(
                 "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-0/{len}\r\nContent-Length: 1\r\nConnection: close\r\n\r\n"
             );
-            let _ = stream.write_all(head.as_bytes()).and_then(|_| stream.write_all(&data[..1]));
+            let _ = stream
+                .write_all(head.as_bytes())
+                .and_then(|_| stream.write_all(&data[..1]));
             return;
         }
         let nth = {
@@ -934,9 +1070,17 @@ mod tests {
             return;
         }
         let slow = cfg.slow.contains(&part);
-        let chunk = if slow { cfg.slow_chunk.max(1) } else { 64 * 1024 };
+        let chunk = if slow {
+            cfg.slow_chunk.max(1)
+        } else {
+            64 * 1024
+        };
         for piece in data.chunks(chunk) {
-            if stream.write_all(piece).and_then(|_| stream.flush()).is_err() {
+            if stream
+                .write_all(piece)
+                .and_then(|_| stream.flush())
+                .is_err()
+            {
                 aborted.fetch_add(1, Ordering::SeqCst);
                 return;
             }
@@ -948,7 +1092,12 @@ mod tests {
     }
 
     fn slow_cfg(slow: Vec<usize>) -> Cfg {
-        Cfg { slow, slow_chunk: 4 * 1024, slow_delay: Duration::from_millis(100), ..Cfg::default() }
+        Cfg {
+            slow,
+            slow_chunk: 4 * 1024,
+            slow_delay: Duration::from_millis(100),
+            ..Cfg::default()
+        }
     }
 
     fn read_at(src: &mut SegmentedSource, pos: u64, n: usize) -> io::Result<Vec<u8>> {
@@ -978,7 +1127,11 @@ mod tests {
         src.read_to_end(&mut out).unwrap();
         assert!(out == all);
         // Every part body was fetched exactly once.
-        let gets = server.requests().iter().filter(|r| r.method == "GET" && r.range.is_none()).count();
+        let gets = server
+            .requests()
+            .iter()
+            .filter(|r| r.method == "GET" && r.range.is_none())
+            .count();
         assert_eq!(gets, SIZES.len());
     }
 
@@ -995,12 +1148,23 @@ mod tests {
     #[test]
     fn sizes_are_learned_in_parallel() {
         let sizes = [700, 1000, 2000, 3000, 4000, 5000];
-        let server = serve(&sizes, Cfg { head_delay: Duration::from_millis(200), ..Cfg::default() });
+        let server = serve(
+            &sizes,
+            Cfg {
+                head_delay: Duration::from_millis(200),
+                ..Cfg::default()
+            },
+        );
         let c = client();
         let t = Instant::now();
-        let mut src = SegmentedSource::open(c, Some(server.urls[0].clone()), server.urls[1..].to_vec()).unwrap();
+        let mut src =
+            SegmentedSource::open(c, Some(server.urls[0].clone()), server.urls[1..].to_vec())
+                .unwrap();
         let took = t.elapsed();
-        assert!(took < Duration::from_millis(700), "open took {took:?} (sequential would be ~1.2 s)");
+        assert!(
+            took < Duration::from_millis(700),
+            "open took {took:?} (sequential would be ~1.2 s)"
+        );
         let mut out = Vec::new();
         src.read_to_end(&mut out).unwrap();
         assert!(out == server.concat());
@@ -1008,7 +1172,13 @@ mod tests {
 
     #[test]
     fn head_not_allowed_falls_back_to_range_probe() {
-        let server = serve(&SIZES, Cfg { head_not_allowed: true, ..Cfg::default() });
+        let server = serve(
+            &SIZES,
+            Cfg {
+                head_not_allowed: true,
+                ..Cfg::default()
+            },
+        );
         let mut src = server.open().unwrap();
         assert_eq!(src.content_length(), server.concat().len() as u64);
         let probes = server
@@ -1016,7 +1186,10 @@ mod tests {
             .iter()
             .filter(|r| r.method == "GET" && r.range.as_deref() == Some("bytes=0-0"))
             .count();
-        assert!(probes >= SIZES.len() - EARLY_PARTS, "range probes: {probes}");
+        assert!(
+            probes >= SIZES.len() - EARLY_PARTS,
+            "range probes: {probes}"
+        );
         let mut out = Vec::new();
         src.read_to_end(&mut out).unwrap();
         assert!(out == server.concat());
@@ -1024,15 +1197,28 @@ mod tests {
 
     #[test]
     fn unknown_size_fails_open_with_status() {
-        let server = serve(&SIZES, Cfg { head_not_allowed: true, ..Cfg::default() });
+        let server = serve(
+            &SIZES,
+            Cfg {
+                head_not_allowed: true,
+                ..Cfg::default()
+            },
+        );
         let mut urls = server.urls.clone();
         let missing = urls[3].replace("/seg/3.", "/seg/99.");
         urls[3] = missing;
         let t = Instant::now();
-        let err = SegmentedSource::open(client(), None, urls).err().expect("open must fail");
+        let err = SegmentedSource::open(client(), None, urls)
+            .err()
+            .expect("open must fail");
         assert!(t.elapsed() < Duration::from_secs(5));
         let msg = err.to_string();
-        assert!(msg.contains("segment 3") && msg.contains("HEAD: HTTP 404") && msg.contains("bytes=0-0: HTTP 404"), "{msg}");
+        assert!(
+            msg.contains("segment 3")
+                && msg.contains("HEAD: HTTP 404")
+                && msg.contains("bytes=0-0: HTTP 404"),
+            "{msg}"
+        );
     }
 
     #[test]
@@ -1043,7 +1229,9 @@ mod tests {
         let mut src = server.open().unwrap();
         let mut x: u64 = 7;
         let mut next = || {
-            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            x = x
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             x >> 17
         };
         for i in 0..150 {
@@ -1062,7 +1250,10 @@ mod tests {
         // Exactly on part boundaries.
         for p in 1..SIZES.len() {
             let off = server.offset(p);
-            assert_eq!(read_at(&mut src, off - 1, 2).unwrap(), all[off as usize - 1..off as usize + 1]);
+            assert_eq!(
+                read_at(&mut src, off - 1, 2).unwrap(),
+                all[off as usize - 1..off as usize + 1]
+            );
         }
     }
 
@@ -1092,7 +1283,9 @@ mod tests {
     #[test]
     fn far_seek_fetches_new_part_with_priority() {
         // Parts 1..=6 take ~5 s each; part 9 is fast.
-        let sizes = [700, 200_000, 200_000, 200_000, 200_000, 200_000, 200_000, 50_000, 50_000, 50_000];
+        let sizes = [
+            700, 200_000, 200_000, 200_000, 200_000, 200_000, 200_000, 50_000, 50_000, 50_000,
+        ];
         let server = serve(&sizes, slow_cfg((1..=6).collect()));
         let all = server.concat();
         let mut src = server.open().unwrap();
@@ -1100,40 +1293,70 @@ mod tests {
         let off = server.offset(9) + 10;
         let t = Instant::now();
         let got = read_at(&mut src, off, 1000).unwrap();
-        assert!(t.elapsed() < Duration::from_secs(1), "far read took {:?}", t.elapsed());
+        assert!(
+            t.elapsed() < Duration::from_secs(1),
+            "far read took {:?}",
+            t.elapsed()
+        );
         assert_eq!(got, all[off as usize..off as usize + 1000]);
         // The tail also arrives quickly from there.
         let mut rest = Vec::new();
         src.read_to_end(&mut rest).unwrap();
         assert_eq!(rest, all[off as usize + 1000..]);
-        assert!(t.elapsed() < Duration::from_secs(2), "tail took {:?}", t.elapsed());
+        assert!(
+            t.elapsed() < Duration::from_secs(2),
+            "tail took {:?}",
+            t.elapsed()
+        );
     }
 
     #[test]
     fn failing_part_only_breaks_reads_inside_it() {
-        let server = serve(&SIZES, Cfg { fail_gets: vec![(3, 2), (4, 1)], ..Cfg::default() });
+        let server = serve(
+            &SIZES,
+            Cfg {
+                fail_gets: vec![(3, 2), (4, 1)],
+                ..Cfg::default()
+            },
+        );
         let all = server.concat();
         let mut src = server.open().unwrap();
         let o2 = server.offset(2) as usize;
-        assert_eq!(read_at(&mut src, o2 as u64, 100).unwrap(), all[o2..o2 + 100]);
+        assert_eq!(
+            read_at(&mut src, o2 as u64, 100).unwrap(),
+            all[o2..o2 + 100]
+        );
         let err = read_at(&mut src, server.offset(3), 1).unwrap_err();
         assert!(err.to_string().contains("500"), "{err}");
         // Part 4 failed once only: the retry succeeded.
         let o4 = server.offset(4) as usize;
-        assert_eq!(read_at(&mut src, o4 as u64, 300_000).unwrap(), all[o4..o4 + 300_000]);
+        assert_eq!(
+            read_at(&mut src, o4 as u64, 300_000).unwrap(),
+            all[o4..o4 + 300_000]
+        );
         // Reading part 2 up to the boundary works, then the failed part errors again.
         src.seek(SeekFrom::Start(o2 as u64)).unwrap();
         let mut buf = vec![0u8; SIZES[2]];
         src.read_exact(&mut buf).unwrap();
         assert_eq!(buf, all[o2..o2 + SIZES[2]]);
         assert!(src.read(&mut [0u8; 4]).is_err());
-        let gets3 = server.requests().iter().filter(|r| r.part == 3 && r.method == "GET" && r.range.is_none()).count();
+        let gets3 = server
+            .requests()
+            .iter()
+            .filter(|r| r.part == 3 && r.method == "GET" && r.range.is_none())
+            .count();
         assert_eq!(gets3, 2, "one retry");
     }
 
     #[test]
     fn size_mismatch_fails_the_part() {
-        let server = serve(&SIZES, Cfg { head_extra: vec![(4, 5)], ..Cfg::default() });
+        let server = serve(
+            &SIZES,
+            Cfg {
+                head_extra: vec![(4, 5)],
+                ..Cfg::default()
+            },
+        );
         let all = server.concat();
         let mut src = server.open().unwrap();
         assert_eq!(src.content_length(), all.len() as u64 + 5);
@@ -1152,10 +1375,17 @@ mod tests {
         let mut src = server.open().unwrap();
         let mut head = vec![0u8; 20_700];
         src.read_exact(&mut head).unwrap();
-        assert!(t.elapsed() < Duration::from_millis(1500), "took {:?}", t.elapsed());
+        assert!(
+            t.elapsed() < Duration::from_millis(1500),
+            "took {:?}",
+            t.elapsed()
+        );
         assert_eq!(head, all[..20_700]);
         let done = server.completed.lock().unwrap().clone();
-        assert!(done.iter().all(|&p| p < 2), "slow parts already completed: {done:?}");
+        assert!(
+            done.iter().all(|&p| p < 2),
+            "slow parts already completed: {done:?}"
+        );
     }
 
     #[test]
@@ -1167,10 +1397,14 @@ mod tests {
         src.read_exact(&mut b).unwrap();
         let shared = Arc::clone(&src.shared);
         thread::sleep(Duration::from_millis(200));
-        assert!(server.active.load(Ordering::SeqCst) > 0, "downloads should be running");
+        assert!(
+            server.active.load(Ordering::SeqCst) > 0,
+            "downloads should be running"
+        );
         drop(src);
         let t = Instant::now();
-        while shared.threads.load(Ordering::SeqCst) > 0 || server.active.load(Ordering::SeqCst) > 0 {
+        while shared.threads.load(Ordering::SeqCst) > 0 || server.active.load(Ordering::SeqCst) > 0
+        {
             assert!(
                 t.elapsed() < Duration::from_secs(3),
                 "threads {} connections {}",

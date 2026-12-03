@@ -1,6 +1,11 @@
 use super::request_json;
 use std::time::Duration;
-use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener, task::JoinHandle, time::timeout};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+    task::JoinHandle,
+    time::timeout,
+};
 
 async fn response_server(response: Vec<u8>) -> (String, JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -15,7 +20,10 @@ async fn response_server(response: Vec<u8>) -> (String, JoinHandle<()>) {
         let _ = timeout(Duration::from_secs(3), socket.write_all(&response)).await;
         let _ = timeout(Duration::from_secs(2), socket.shutdown()).await;
     });
-    (format!("http://{address}/youtube?client_id=YT_SECRET_FIXTURE"), server)
+    (
+        format!("http://{address}/youtube?client_id=YT_SECRET_FIXTURE"),
+        server,
+    )
 }
 
 async fn join_server(server: JoinHandle<()>) {
@@ -26,7 +34,10 @@ async fn join_server(server: JoinHandle<()>) {
 }
 
 fn client() -> reqwest::Client {
-    reqwest::Client::builder().no_proxy().build().expect("client should build")
+    reqwest::Client::builder()
+        .no_proxy()
+        .build()
+        .expect("client should build")
 }
 
 #[tokio::test]
@@ -40,7 +51,10 @@ async fn request_json_rejects_declared_oversize_without_leaking_url_or_secret() 
         .expect_err("declared oversized response should be rejected");
     join_server(server).await;
 
-    assert!(error.contains("response too large"), "unexpected error: {error}");
+    assert!(
+        error.contains("response too large"),
+        "unexpected error: {error}"
+    );
     assert!(!error.contains(&url));
     assert!(!error.contains("YT_SECRET_FIXTURE"));
 }

@@ -2,7 +2,9 @@ use crate::db::db::Database;
 use crate::download::album::process_album_url;
 use crate::download::post_processor::process_and_move_track;
 use crate::download::track::process_track_url;
-use crate::download::types::{DownloadPayload, DownloadTask, ProgressEvent, TaskEvent, TrackDownload};
+use crate::download::types::{
+    DownloadPayload, DownloadTask, ProgressEvent, TaskEvent, TrackDownload,
+};
 use crate::download::ytdlp;
 use crate::types::Platform;
 use crate::Song;
@@ -83,14 +85,17 @@ pub async fn save_downloaded_track<R: tauri::Runtime>(
     if let Some(db_state) = app_handle.try_state::<tokio::sync::Mutex<Database>>() {
         let db = db_state.lock().await;
         tracing::debug!(song = %song.title, "Inserting song to DB");
-        db.insert_songs(vec![song.clone()]).await
+        db.insert_songs(vec![song.clone()])
+            .await
             .map_err(|e| format!("Failed to save track to library: {e}"))?;
     } else {
         return Err("Library database is unavailable".into());
     }
 
     if let Some(registry) = app_handle.try_state::<crate::download::TaskRegistry>() {
-        registry.record_saved_track(task_id, track_index, &song.title).await;
+        registry
+            .record_saved_track(task_id, track_index, &song.title)
+            .await;
     }
     let _ = app_handle.emit(
         "download-track-saved",
@@ -229,7 +234,9 @@ async fn replace_upgraded_track<R: tauri::Runtime>(
             if let Some((_, ref trash_dst, ref orig_path, _, _)) = trashed {
                 crate::trash::rollback_moved_file(trash_dst, Path::new(orig_path)).await;
             }
-            return Err(format!("Failed updating library database row for upgrade: {e}"));
+            return Err(format!(
+                "Failed updating library database row for upgrade: {e}"
+            ));
         }
     }
 
@@ -237,7 +244,9 @@ async fn replace_upgraded_track<R: tauri::Runtime>(
         let _ = app_handle.emit(crate::trash::TRASH_CHANGED_EVENT, ());
     }
     if let Some(registry) = app_handle.try_state::<crate::download::TaskRegistry>() {
-        registry.record_saved_track(task_id, track_index, &song.title).await;
+        registry
+            .record_saved_track(task_id, track_index, &song.title)
+            .await;
     }
     let _ = app_handle.emit(
         "download-track-saved",
@@ -258,7 +267,12 @@ pub async fn handle_download_task(task: DownloadTask, app_handle: AppHandle) -> 
     {
         use crate::download::tools::{self, Tool};
         if tools::setting_up(&tools::snapshot(), &Tool::ALL) {
-            emit_event(&app_handle, "download-task-started", &task_id, WAITING_FOR_SETUP);
+            emit_event(
+                &app_handle,
+                "download-task-started",
+                &task_id,
+                WAITING_FOR_SETUP,
+            );
             // a setup that failed is reported once the download starts
             let _ = tools::wait_for(&Tool::ALL, tools::SETUP_WAIT).await;
         }
@@ -281,18 +295,36 @@ pub async fn handle_download_task(task: DownloadTask, app_handle: AppHandle) -> 
     };
 
     let (target_url, track_info) = match &task.payload {
-        DownloadPayload::Single(t) => (Some(t.url.clone()), Some(format!("{} - {}", t.artists.join(", "), t.title))),
-        DownloadPayload::Batch { tracks } => (tracks.first().map(|t| t.url.clone()), tracks.first().map(|t| format!("{} - {}", t.artists.join(", "), t.title))),
+        DownloadPayload::Single(t) => (
+            Some(t.url.clone()),
+            Some(format!("{} - {}", t.artists.join(", "), t.title)),
+        ),
+        DownloadPayload::Batch { tracks } => (
+            tracks.first().map(|t| t.url.clone()),
+            tracks
+                .first()
+                .map(|t| format!("{} - {}", t.artists.join(", "), t.title)),
+        ),
         DownloadPayload::AlbumURL(u) => (Some(u.clone()), None),
         DownloadPayload::AlbumSelection { url, .. } => (Some(url.clone()), None),
         DownloadPayload::TrackURL(u) => (Some(u.clone()), None),
-        DownloadPayload::PlacedTrack { url, placement } => (Some(url.clone()), Some(format!("{} - {}", placement.album_artist, placement.title))),
+        DownloadPayload::PlacedTrack { url, placement } => (
+            Some(url.clone()),
+            Some(format!("{} - {}", placement.album_artist, placement.title)),
+        ),
     };
 
     let download_result = match task.payload {
         DownloadPayload::AlbumURL(url) => {
-            process_album_url(task.platform, &url, None, &task.output_dir, &app_handle, &task_id)
-                .await
+            process_album_url(
+                task.platform,
+                &url,
+                None,
+                &task.output_dir,
+                &app_handle,
+                &task_id,
+            )
+            .await
         }
         DownloadPayload::AlbumSelection { url, track_urls } => {
             process_album_url(
@@ -339,7 +371,8 @@ pub async fn handle_download_task(task: DownloadTask, app_handle: AppHandle) -> 
                     Ok(res)
                 }
                 None => {
-                    process_track_url(task.platform, &url, &task.output_dir, &app_handle, &task_id).await
+                    process_track_url(task.platform, &url, &task.output_dir, &app_handle, &task_id)
+                        .await
                 }
             }
         }
@@ -421,9 +454,13 @@ pub async fn handle_download_task(task: DownloadTask, app_handle: AppHandle) -> 
             // yt-dlp failures are reported per track with full stderr/stdout in ytdlp.rs.
             // If the failure occurred outside yt-dlp (e.g. metadata parsing, album discovery, cover fetching),
             // report it here with the task's url and track context.
-            if e != super::youtube_sign_in::CANCELLED && e != super::track::NO_TRACK_UPGRADE
+            if e != super::youtube_sign_in::CANCELLED
+                && e != super::track::NO_TRACK_UPGRADE
                 && !super::youtube_sign_in::is_skipped_message(&e)
-                && !e.starts_with("ERROR:") && !e.starts_with("[yt-dlp") && !e.contains("No such file or directory") {
+                && !e.starts_with("ERROR:")
+                && !e.starts_with("[yt-dlp")
+                && !e.contains("No such file or directory")
+            {
                 crate::telemetry::report_download_error_with_context(
                     &format!("{:?}", task.platform).to_lowercase(),
                     "download",
@@ -450,9 +487,17 @@ pub async fn handle_download_task(task: DownloadTask, app_handle: AppHandle) -> 
                 if track.track_number.is_some() {
                     continue;
                 }
-                let artist = track.artists.first().cloned().unwrap_or_else(|| track.album_artist.clone());
+                let artist = track
+                    .artists
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(|| track.album_artist.clone());
                 if let Ok(rows) = db.list_album_sources_for_artist(&artist).await {
-                    placed[i] = crate::library_index::sources::find_in_sources(&rows, &artist, &track.title);
+                    placed[i] = crate::library_index::sources::find_in_sources(
+                        &rows,
+                        &artist,
+                        &track.title,
+                    );
                 }
             }
         }
@@ -529,7 +574,9 @@ pub async fn handle_download_task(task: DownloadTask, app_handle: AppHandle) -> 
 
 async fn finish_task(app: &AppHandle, task_id: &str, error: Option<&str>) -> Result<(), String> {
     let registry = app.state::<crate::download::TaskRegistry>();
-    let state = registry.finish_download(task_id, error).await
+    let state = registry
+        .finish_download(task_id, error)
+        .await
         .ok_or_else(|| "Download task is no longer active".to_string())?;
     let success = state.status == "completed";
     let cancelled = state.status == "cancelled";
@@ -540,12 +587,19 @@ async fn finish_task(app: &AppHandle, task_id: &str, error: Option<&str>) -> Res
     } else {
         "download-task-failed"
     };
-    let _ = app.emit(event, serde_json::json!({
-        "task_id": task_id,
-        "message": state.message,
-        "tracks": state.tracks,
-    }));
-    if success || cancelled { Ok(()) } else { Err(state.message) }
+    let _ = app.emit(
+        event,
+        serde_json::json!({
+            "task_id": task_id,
+            "message": state.message,
+            "tracks": state.tracks,
+        }),
+    );
+    if success || cancelled {
+        Ok(())
+    } else {
+        Err(state.message)
+    }
 }
 
 /// A failed download needs the user's decision, so a window that is in the background (or minimized) asks for

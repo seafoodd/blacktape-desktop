@@ -5,7 +5,10 @@ import { AddToPlaylistModal } from "@/features/library/ui/playlists/AddToPlaylis
 import { PlaybackContext, useAudioStore } from "@/shared/store/audioStore.ts";
 import { useModalStore } from "@/shared/store/modalStore.ts";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
-import { ItemType, type StartDownloadParams } from "@/shared/store/libraryStore.ts";
+import {
+  ItemType,
+  type StartDownloadParams,
+} from "@/shared/store/libraryStore.ts";
 import { openQualityMenu } from "@/features/download-quality/ui/QualityModal.tsx";
 import { refreshLibrary } from "@/shared/lib/library/libraryRefresh.ts";
 import { EditLyricsModal } from "@/features/player/ui/EditLyricsModal.tsx";

@@ -23,7 +23,11 @@ pub struct Removal {
 /// Removes the songs at `positions` (positions in `order`; out-of-range and duplicate
 /// values are ignored).
 pub fn remove_positions(order: &[usize], cursor: Option<usize>, positions: &[usize]) -> Removal {
-    let mut removed: Vec<usize> = positions.iter().copied().filter(|&p| p < order.len()).collect();
+    let mut removed: Vec<usize> = positions
+        .iter()
+        .copied()
+        .filter(|&p| p < order.len())
+        .collect();
     removed.sort_unstable();
     removed.dedup();
 
@@ -137,8 +141,8 @@ pub fn unshuffle(order: &[usize], cursor: Option<usize>) -> (Vec<usize>, Option<
 #[cfg(test)]
 mod tests {
     use super::{
-        clamp_start, index_after_filter, move_positions, next_on_end, next_on_skip, remove_positions,
-        shuffle_keeping_current, unshuffle,
+        clamp_start, index_after_filter, move_positions, next_on_end, next_on_skip,
+        remove_positions, shuffle_keeping_current, unshuffle,
     };
     use crate::audio::player::RepeatMode;
 
@@ -315,7 +319,10 @@ mod tests {
     #[test]
     fn shuffle_keeping_current_empty_order() {
         assert_eq!(shuffle_keeping_current(&[], None, reverse), (vec![], None));
-        assert_eq!(shuffle_keeping_current(&[], Some(0), reverse), (vec![], None));
+        assert_eq!(
+            shuffle_keeping_current(&[], Some(0), reverse),
+            (vec![], None)
+        );
     }
 
     // ---- unshuffle ----
@@ -323,7 +330,10 @@ mod tests {
     #[test]
     fn unshuffle_restores_sorted_order_and_follows_current_song() {
         // current song is order[0] = 3, which sits at position 3 of the sorted order
-        assert_eq!(unshuffle(&[3, 0, 2, 1], Some(0)), (vec![0, 1, 2, 3], Some(3)));
+        assert_eq!(
+            unshuffle(&[3, 0, 2, 1], Some(0)),
+            (vec![0, 1, 2, 3], Some(3))
+        );
     }
 
     #[test]
@@ -456,7 +466,11 @@ mod tests {
                     let r = remove_positions(&order, cursor, &positions);
                     let ctx = format!("len={len} order={order:?} mask={mask:b} cursor={cursor:?}");
 
-                    assert_eq!(sorted(r.order.clone()), (0..r.keep.len()).collect::<Vec<_>>(), "{ctx}");
+                    assert_eq!(
+                        sorted(r.order.clone()),
+                        (0..r.keep.len()).collect::<Vec<_>>(),
+                        "{ctx}"
+                    );
                     assert!(r.keep.windows(2).all(|w| w[0] < w[1]), "{ctx}");
                     assert_eq!(r.keep, sorted(survivors.clone()), "{ctx}");
                     let played: Vec<usize> = r.order.iter().map(|&k| r.keep[k]).collect();
@@ -469,11 +483,14 @@ mod tests {
                         None => assert_eq!(r.cursor, None, "{ctx}"),
                         Some(c) if cursor_removed => {
                             // Cursor lands on the song that followed the removed one.
-                            let next_song =
-                                ((c + 1)..len).find(|&p| (mask & (1u32 << p)) == 0).map(|p| order[p]);
+                            let next_song = ((c + 1)..len)
+                                .find(|&p| (mask & (1u32 << p)) == 0)
+                                .map(|p| order[p]);
                             match (r.cursor, next_song) {
                                 (None, None) => {}
-                                (Some(k), Some(song)) => assert_eq!(r.keep[r.order[k]], song, "{ctx}"),
+                                (Some(k), Some(song)) => {
+                                    assert_eq!(r.keep[r.order[k]], song, "{ctx}")
+                                }
                                 other => panic!("{ctx}: {other:?}"),
                             }
                         }

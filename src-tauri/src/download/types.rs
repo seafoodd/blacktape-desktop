@@ -117,12 +117,19 @@ pub struct LibraryAlbumTarget {
 }
 
 impl LibraryAlbumTarget {
-    pub fn selected_positions(&self, source_url: &str, track_count: usize) -> Result<std::collections::HashSet<usize>, String> {
+    pub fn selected_positions(
+        &self,
+        source_url: &str,
+        track_count: usize,
+    ) -> Result<std::collections::HashSet<usize>, String> {
         if source_url.starts_with("canonical:rg:") {
             return Err("This album is linked to an automatic edition. Use Change linked album to choose a specific edition before downloading missing songs.".into());
         }
         if self.track_indices.is_empty() || self.track_indices.iter().any(|i| *i >= track_count) {
-            return Err("The linked edition's selected tracks are no longer valid. Relink the album.".into());
+            return Err(
+                "The linked edition's selected tracks are no longer valid. Relink the album."
+                    .into(),
+            );
         }
         Ok(self.track_indices.iter().copied().collect())
     }
@@ -156,13 +163,21 @@ impl TrackPlacement {
 #[derive(Debug, Clone)]
 pub enum DownloadPayload {
     Single(TrackDownload),
-    Batch { tracks: Vec<TrackDownload> },
+    Batch {
+        tracks: Vec<TrackDownload>,
+    },
     AlbumURL(String),
     /// Only the tracks of the album at `url` whose page urls are in `track_urls`.
-    AlbumSelection { url: String, track_urls: Vec<String> },
+    AlbumSelection {
+        url: String,
+        track_urls: Vec<String>,
+    },
     TrackURL(String),
     /// A single track that is filed into a known album with the given names and number.
-    PlacedTrack { url: String, placement: TrackPlacement },
+    PlacedTrack {
+        url: String,
+        placement: TrackPlacement,
+    },
 }
 
 impl DownloadPayload {
@@ -210,9 +225,18 @@ mod placement_tests {
     #[test]
     fn placement_overrides_names_and_number() {
         let mut t = track();
-        TrackPlacement { album: "The Album".into(), album_artist: "Artist".into(), title: "Song".into(), track_number: Some(5), disc_number: None }
-            .apply(&mut t);
-        assert_eq!((t.album.as_str(), t.album_artist.as_str(), t.title.as_str()), ("The Album", "Artist", "Song"));
+        TrackPlacement {
+            album: "The Album".into(),
+            album_artist: "Artist".into(),
+            title: "Song".into(),
+            track_number: Some(5),
+            disc_number: None,
+        }
+        .apply(&mut t);
+        assert_eq!(
+            (t.album.as_str(), t.album_artist.as_str(), t.title.as_str()),
+            ("The Album", "Artist", "Song")
+        );
         assert_eq!(t.artists, vec!["Artist".to_string()]);
         assert_eq!(t.track_number, Some(5));
     }

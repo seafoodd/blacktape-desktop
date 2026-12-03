@@ -1,5 +1,8 @@
 import { pickFolder } from "@/shared/lib/ui/dialog.ts";
-import { DefaultQualityDescription, DefaultQualitySelect } from "@/features/download-quality/ui/DefaultQualitySelect.tsx";
+import {
+  DefaultQualityDescription,
+  DefaultQualitySelect,
+} from "@/features/download-quality/ui/DefaultQualitySelect.tsx";
 import { useOnboardingStore } from "../model/onboardingStore.ts";
 import {
   PRIVACY_BULLETS,
@@ -45,7 +48,8 @@ export const WelcomeModal = () => {
         {step === 1 && (
           <>
             <p className={styles.stepPrompt}>
-              Choose where your local music files are located. Blacktape will automatically index your artists, albums, and tracks.
+              Choose where your local music files are located. Blacktape will
+              automatically index your artists, albums, and tracks.
             </p>
 
             <div className={styles.folderBox}>
@@ -99,7 +103,8 @@ export const WelcomeModal = () => {
                   Send anonymous crash reports & diagnostics
                 </span>
                 <span className={styles.toggleDescription}>
-                  Enables automatic diagnostic logs when playback or downloads fail.
+                  Enables automatic diagnostic logs when playback or downloads
+                  fail.
                 </span>
               </div>
               <input
@@ -112,9 +117,18 @@ export const WelcomeModal = () => {
         )}
         {step === 3 && (
           <div className={styles.privacyCard}>
-            <label htmlFor="welcome-download-quality" className={styles.toggleTitle}>Default Download Quality Tier</label>
-            <DefaultQualitySelect id="welcome-download-quality" className={styles.chooseButton}
-              value={downloadQuality} onChange={setDownloadQuality} />
+            <label
+              htmlFor="welcome-download-quality"
+              className={styles.toggleTitle}
+            >
+              Default Download Quality Tier
+            </label>
+            <DefaultQualitySelect
+              id="welcome-download-quality"
+              className={styles.chooseButton}
+              value={downloadQuality}
+              onChange={setDownloadQuality}
+            />
             <DefaultQualityDescription className={styles.hintText} />
           </div>
         )}

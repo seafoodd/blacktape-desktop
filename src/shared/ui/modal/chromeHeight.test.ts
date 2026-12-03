@@ -9,7 +9,8 @@ function fakeRoot() {
   return {
     values,
     style: {
-      setProperty: (name: string, value: string) => void values.set(name, value),
+      setProperty: (name: string, value: string) =>
+        void values.set(name, value),
       removeProperty: (name: string) => values.delete(name),
     },
   };

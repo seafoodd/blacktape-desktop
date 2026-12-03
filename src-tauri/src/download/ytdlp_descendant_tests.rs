@@ -74,7 +74,10 @@ async fn deadline_cleanup_stops_descendant_after_parent_exits() {
         .expect("parent fixture should spawn");
 
     let result = wait_with_deadline(child, None, Duration::from_millis(500)).await;
-    assert!(result.is_err(), "grandchild-held output pipes should exceed the deadline");
+    assert!(
+        result.is_err(),
+        "grandchild-held output pipes should exceed the deadline"
+    );
 
     // If cleanup killed only the exited parent, its descendant survives and writes after one second.
     sleep(Duration::from_millis(900)).await;

@@ -52,9 +52,27 @@ const SearchResults = () => {
 
   const visible: Record<SearchKind, SearchSuggestion[]> = useMemo(
     () => ({
-      [ItemType.Track]: visibleSectionItems(sections[ItemType.Track].items, filters, sort, ItemType.Track, sections[ItemType.Track].copies),
-      [ItemType.Album]: visibleSectionItems(sections[ItemType.Album].items, filters, sort, ItemType.Album, sections[ItemType.Album].copies),
-      [ItemType.Artist]: visibleSectionItems(sections[ItemType.Artist].items, filters, sort, ItemType.Artist, sections[ItemType.Artist].copies),
+      [ItemType.Track]: visibleSectionItems(
+        sections[ItemType.Track].items,
+        filters,
+        sort,
+        ItemType.Track,
+        sections[ItemType.Track].copies,
+      ),
+      [ItemType.Album]: visibleSectionItems(
+        sections[ItemType.Album].items,
+        filters,
+        sort,
+        ItemType.Album,
+        sections[ItemType.Album].copies,
+      ),
+      [ItemType.Artist]: visibleSectionItems(
+        sections[ItemType.Artist].items,
+        filters,
+        sort,
+        ItemType.Artist,
+        sections[ItemType.Artist].copies,
+      ),
     }),
     [sections, filters, sort],
   );
@@ -82,7 +100,11 @@ const SearchResults = () => {
   const tabs: FilterTab[] = [
     { value: ItemType.Track, label: "Tracks", count: countFor(ItemType.Track) },
     { value: ItemType.Album, label: "Albums", count: countFor(ItemType.Album) },
-    { value: ItemType.Artist, label: "Artists", count: countFor(ItemType.Artist) },
+    {
+      value: ItemType.Artist,
+      label: "Artists",
+      count: countFor(ItemType.Artist),
+    },
     { value: "All", label: "All", count: null },
   ];
 
@@ -93,11 +115,20 @@ const SearchResults = () => {
   const profileArtist = profile.artist;
   const showProfile =
     profileArtist !== null &&
-    isProfileVisible(tab, filters.platform, profile.status, profileArtist.platform);
+    isProfileVisible(
+      tab,
+      filters.platform,
+      profile.status,
+      profileArtist.platform,
+    );
 
   const showAll = tab === "All";
 
-  const renderSection = (kind: SearchKind, title: string, emptyText: string) => (
+  const renderSection = (
+    kind: SearchKind,
+    title: string,
+    emptyText: string,
+  ) => (
     <ResultSection
       key={kind}
       kind={kind}
@@ -116,7 +147,11 @@ const SearchResults = () => {
 
   const albumsFirst =
     showAll &&
-    prefersAlbumsFirst(trimmed, visible[ItemType.Album], visible[ItemType.Track]);
+    prefersAlbumsFirst(
+      trimmed,
+      visible[ItemType.Album],
+      visible[ItemType.Track],
+    );
   const albumsSection =
     isKindShown(tab, ItemType.Album) &&
     renderSection(ItemType.Album, "Albums", "No albums found");
@@ -133,17 +168,38 @@ const SearchResults = () => {
         {warnings.length > 0 && (
           <ul className={styles.notices}>
             {warnings.map((message) => {
-              const affected = ([ItemType.Track, ItemType.Album, ItemType.Artist] as SearchKind[]).filter(kind => sections[kind].warnings.includes(message));
-              const source = affected.map(kind => sections[kind].warningSources?.[message]).find(Boolean) ?? warningSource(message);
+              const affected = (
+                [
+                  ItemType.Track,
+                  ItemType.Album,
+                  ItemType.Artist,
+                ] as SearchKind[]
+              ).filter((kind) => sections[kind].warnings.includes(message));
+              const source =
+                affected
+                  .map((kind) => sections[kind].warningSources?.[message])
+                  .find(Boolean) ?? warningSource(message);
               return (
-              <li key={message} className={styles.notice}>
-                <span>{message}</span>
-                <button type="button" className={styles.noticeRetry}
-                  disabled={affected.some(kind => sections[kind].status === "loading" || sections[kind].status === "loadingMore")}
-                  onClick={() => { if (source) { for (const kind of affected) void retrySource(kind, source); } else retry(); }}>
-                  {source ? "Retry source" : "Retry search"}
-                </button>
-              </li>
+                <li key={message} className={styles.notice}>
+                  <span>{message}</span>
+                  <button
+                    type="button"
+                    className={styles.noticeRetry}
+                    disabled={affected.some(
+                      (kind) =>
+                        sections[kind].status === "loading" ||
+                        sections[kind].status === "loadingMore",
+                    )}
+                    onClick={() => {
+                      if (source) {
+                        for (const kind of affected)
+                          void retrySource(kind, source);
+                      } else retry();
+                    }}
+                  >
+                    {source ? "Retry source" : "Retry search"}
+                  </button>
+                </li>
               );
             })}
           </ul>

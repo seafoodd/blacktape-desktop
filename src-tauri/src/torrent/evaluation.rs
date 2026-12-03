@@ -424,7 +424,13 @@ enum Provider {
 }
 
 impl Provider {
-    const INDEXERS: [Self; 5] = [Self::Archive, Self::Knaben, Self::ApiBay, Self::SolidTorrents, Self::Rutor];
+    const INDEXERS: [Self; 5] = [
+        Self::Archive,
+        Self::Knaben,
+        Self::ApiBay,
+        Self::SolidTorrents,
+        Self::Rutor,
+    ];
 
     fn parse(name: &str) -> Self {
         match normalize(name).as_str() {

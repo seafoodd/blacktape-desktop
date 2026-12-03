@@ -97,8 +97,22 @@ const NOISE_PHRASES: &[&[&str]] = &[
 ];
 
 const DERIVATIVE_KEYWORDS: &[&str] = &[
-    "remix", "chop", "chopped", "screwed", "slowed", "reverb", "8d", "cover", "karaoke",
-    "tribute", "parody", "acoustic", "instrumental", "rework", "bootleg", "mashup",
+    "remix",
+    "chop",
+    "chopped",
+    "screwed",
+    "slowed",
+    "reverb",
+    "8d",
+    "cover",
+    "karaoke",
+    "tribute",
+    "parody",
+    "acoustic",
+    "instrumental",
+    "rework",
+    "bootleg",
+    "mashup",
 ];
 
 const ARTIST_SEPARATORS: &[&str] = &[" - ", " | ", " // ", " / ", " : ", " ~ ", " — ", " – "];
@@ -177,13 +191,12 @@ fn is_derivative_version(name: &str, query: &str) -> bool {
             return true;
         }
     }
-    if n_tokens
-        .windows(2)
-        .any(|w| {
-            ((w[0] == "full" || w[0] == "complete") && (w[1] == "album" || w[1] == "ep"))
-                || (w[0] == "type" && w[1] == "beat")
-        })
-        && !q_tokens.iter().any(|t| t == "full" || t == "complete" || t == "beat")
+    if n_tokens.windows(2).any(|w| {
+        ((w[0] == "full" || w[0] == "complete") && (w[1] == "album" || w[1] == "ep"))
+            || (w[0] == "type" && w[1] == "beat")
+    }) && !q_tokens
+        .iter()
+        .any(|t| t == "full" || t == "complete" || t == "beat")
     {
         return true;
     }
@@ -222,8 +235,7 @@ fn merge_canonical_album_url(winner_url: &mut String, dup_url: &str) {
 }
 
 fn merge_duplicate_metadata(winner: &mut SearchSuggestion, dup: &SearchSuggestion) {
-    let winner_needs_cover =
-        winner.img.is_empty() || winner.img.contains("coverartarchive.org");
+    let winner_needs_cover = winner.img.is_empty() || winner.img.contains("coverartarchive.org");
     let dup_has_cdn_cover = !dup.img.is_empty() && !dup.img.contains("coverartarchive.org");
     if winner_needs_cover && dup_has_cdn_cover {
         winner.img = dup.img.clone();
@@ -236,7 +248,11 @@ fn merge_duplicate_metadata(winner: &mut SearchSuggestion, dup: &SearchSuggestio
 fn score_and_sort(raw: Vec<SearchSuggestion>, query: &str) -> Vec<(f32, usize, SearchSuggestion)> {
     let q_raw = tokenize(query);
     let (q_stripped, _) = extract_query_intent(&q_raw);
-    let q_use: &[String] = if q_stripped.is_empty() { &q_raw } else { &q_stripped };
+    let q_use: &[String] = if q_stripped.is_empty() {
+        &q_raw
+    } else {
+        &q_stripped
+    };
     let query_is_known_artist = !q_use.is_empty()
         && raw.iter().any(|i| {
             i.item_type == ItemType::Artist
@@ -432,7 +448,10 @@ pub fn rank_flat_with_options(
                             || is_canonical_incoming
                             || items[*idx].item_url_path.starts_with("canonical:"))
                     {
-                        merge_canonical_album_url(&mut items[*idx].item_url_path, &item.item_url_path);
+                        merge_canonical_album_url(
+                            &mut items[*idx].item_url_path,
+                            &item.item_url_path,
+                        );
                         let new_url = items[*idx].item_url_path.clone();
                         for &ci in copy_indices.iter() {
                             copies[ci].0 = new_url.clone();
@@ -543,15 +562,14 @@ pub fn dedup_key(item: &SearchSuggestion) -> String {
 /// ("daft punk one more time" finds track "One More Time" by "Daft Punk"); diacritics-insensitive;
 /// feat. clauses ignored; popularity (view/subscriber counts) is a bounded, logarithmic tiebreaker that can
 /// never outweigh an exact match; very short (<45s) or very long (>900s) tracks are penalised.
-pub fn score(
-    item: &SearchSuggestion,
-    query: &str,
-    native_index: usize,
-    type_bias: f32,
-) -> f32 {
+pub fn score(item: &SearchSuggestion, query: &str, native_index: usize, type_bias: f32) -> f32 {
     let q_raw = tokenize(query);
     let (q_stripped, intent) = extract_query_intent(&q_raw);
-    let q: &[String] = if q_stripped.is_empty() { &q_raw } else { &q_stripped };
+    let q: &[String] = if q_stripped.is_empty() {
+        &q_raw
+    } else {
+        &q_stripped
+    };
     let is_artist = item.item_type == ItemType::Artist;
     let f = fields(item, q);
 
@@ -563,9 +581,8 @@ pub fn score(
     let (hi, lo) = if title_s >= band_s {
         (title_s, band_s)
     } else {
-        let redundant_title = band_tier == TIER_EXACT
-            && title_tier < TIER_EXACT
-            && !split_match(&f, q);
+        let redundant_title =
+            band_tier == TIER_EXACT && title_tier < TIER_EXACT && !split_match(&f, q);
         (band_s, if redundant_title { 0.0 } else { title_s })
     };
     let mut is_derivative = !is_artist && is_derivative_version(&item.name, query);
@@ -623,13 +640,13 @@ pub fn score(
     if item.item_type == ItemType::Album {
         for (artist_kw, alias_words) in SELF_TITLED_ALIASES {
             let band_matches = f.band.iter().any(|b| tokens_equivalent(b, artist_kw));
-            let query_mentions = q_raw.windows(alias_words.len()).any(|w| {
-                w.iter().zip(alias_words.iter()).all(|(a, b)| a == b)
-            });
+            let query_mentions = q_raw
+                .windows(alias_words.len())
+                .any(|w| w.iter().zip(alias_words.iter()).all(|(a, b)| a == b));
             let title_matches = f.title.iter().any(|t| tokens_equivalent(t, artist_kw))
-                || f.title.windows(alias_words.len()).any(|w| {
-                    w.iter().zip(alias_words.iter()).all(|(a, b)| a == b)
-                });
+                || f.title
+                    .windows(alias_words.len())
+                    .any(|w| w.iter().zip(alias_words.iter()).all(|(a, b)| a == b));
             if band_matches && query_mentions && title_matches {
                 s += ALIAS_MATCH_BONUS;
                 break;
@@ -647,7 +664,11 @@ pub fn score(
         }
     }
 
-    let bias = if type_bias.is_finite() { type_bias } else { 0.0 };
+    let bias = if type_bias.is_finite() {
+        type_bias
+    } else {
+        0.0
+    };
     let position = POSITION_WEIGHT / (native_index as f32 + 1.0).sqrt();
     s += position + bias;
 
@@ -726,7 +747,9 @@ fn embedded_artist_prefix(name: &str, band: &[String], q: &[String]) -> bool {
             let left = words(&normalize(&no_feat[..p]));
             if !left.is_empty()
                 && phrase_tier(band, &left) == 0
-                && left.iter().all(|t| q.iter().any(|qt| tokens_equivalent(qt, t)))
+                && left
+                    .iter()
+                    .all(|t| q.iter().any(|qt| tokens_equivalent(qt, t)))
             {
                 return true;
             }
@@ -783,7 +806,9 @@ fn is_version_label(rest: &str) -> bool {
     if is_noise_label(rest) {
         return true;
     }
-    words(&normalize(rest)).first().map_or(false, |w| w == "live")
+    words(&normalize(rest))
+        .first()
+        .map_or(false, |w| w == "live")
 }
 
 /// Query tokens found in the title AND, separately, in the band ("daft punk one more time" against
@@ -857,7 +882,8 @@ fn evaluate_split_match(
         if matched_count == q.len() && !is_derivative && is_contiguous_partition {
             if b_tier == TIER_EXACT && t_tier == TIER_EXACT {
                 Some(b_score + t_score + CANONICAL_SPLIT_BONUS)
-            } else if (b_tier == TIER_EXACT && t_tier >= 2) || (t_tier == TIER_EXACT && b_tier >= 3) {
+            } else if (b_tier == TIER_EXACT && t_tier >= 2) || (t_tier == TIER_EXACT && b_tier >= 3)
+            {
                 Some(b_score + t_score + SPLIT_BONUS)
             } else {
                 // Both fields are only partial prefixes/substrings (e.g. "Plastic Lovin" by "Death the Kid"
@@ -875,7 +901,11 @@ fn evaluate_split_match(
 /// Strong non-artist match: title equal to the query, or the query split across title and band.
 fn is_strong_match(item: &SearchSuggestion, q: &[String]) -> bool {
     let (q_stripped, _) = extract_query_intent(q);
-    let q_use = if q_stripped.is_empty() { q } else { &q_stripped };
+    let q_use = if q_stripped.is_empty() {
+        q
+    } else {
+        &q_stripped
+    };
     if q_use.is_empty() || item.item_type == ItemType::Artist {
         return false;
     }
@@ -909,7 +939,11 @@ fn champion_index(
         return Some(first);
     }
     let (q_stripped, _) = extract_query_intent(q);
-    let q_use = if q_stripped.is_empty() { q } else { &q_stripped };
+    let q_use = if q_stripped.is_empty() {
+        q
+    } else {
+        &q_stripped
+    };
     let artist_exact = phrase_tier(&fields(top, q_use).title, q_use) == TIER_EXACT;
     let artist_prominent = top.subscriber_count.unwrap_or(0) >= 10_000;
     let strong_other = pending.iter().flatten().any(|i| {
@@ -992,9 +1026,12 @@ fn strip_featuring(s: &str) -> &str {
 fn is_noise_label(label: &str) -> bool {
     let tokens = words(&normalize(label));
     NOISE_PHRASES.iter().any(|phrase| {
-        tokens
-            .windows(phrase.len())
-            .any(|window| window.iter().zip(phrase.iter()).all(|(token, word)| token == word))
+        tokens.windows(phrase.len()).any(|window| {
+            window
+                .iter()
+                .zip(phrase.iter())
+                .all(|(token, word)| token == word)
+        })
     })
 }
 
@@ -1003,7 +1040,11 @@ fn noise_cut_point(t: &str) -> Option<usize> {
     if t.ends_with(')') || t.ends_with(']') {
         let open = t.rfind(|c: char| c == '(' || c == '[')?;
         let inner = &t[open + 1..t.len() - 1];
-        return if is_noise_label(inner) { Some(open) } else { None };
+        return if is_noise_label(inner) {
+            Some(open)
+        } else {
+            None
+        };
     }
     let p = t.rfind(" - ")?;
     if is_noise_label(&t[p + 3..]) {
@@ -1069,10 +1110,7 @@ fn type_bias(t: &ItemType) -> f32 {
 }
 
 fn tokens_match(a: &[String], b: &[String]) -> bool {
-    a.len() == b.len()
-        && a.iter()
-            .zip(b.iter())
-            .all(|(x, y)| tokens_equivalent(x, y))
+    a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| tokens_equivalent(x, y))
 }
 
 /// Phrase match of `needle` against `hay` (both token lists).
@@ -1382,8 +1420,14 @@ mod tests {
     #[test]
     fn dedup_primary_artist_only() {
         let base = key(ItemType::Track, "Song", "Daft Punk");
-        assert_eq!(key(ItemType::Track, "Song", "Daft Punk, Pharrell Williams"), base);
-        assert_eq!(key(ItemType::Track, "Song", "Daft Punk feat. Pharrell"), base);
+        assert_eq!(
+            key(ItemType::Track, "Song", "Daft Punk, Pharrell Williams"),
+            base
+        );
+        assert_eq!(
+            key(ItemType::Track, "Song", "Daft Punk feat. Pharrell"),
+            base
+        );
         assert_eq!(key(ItemType::Track, "Song", "daft punk"), base);
         assert_eq!(key(ItemType::Track, "Song", "DAFT PUNK & Friends"), base);
     }
@@ -1403,7 +1447,11 @@ mod tests {
     #[test]
     fn dedup_album_deluxe_edition_is_noise() {
         assert_eq!(
-            key(ItemType::Album, "Random Access Memories (Deluxe Edition)", "Daft Punk"),
+            key(
+                ItemType::Album,
+                "Random Access Memories (Deluxe Edition)",
+                "Daft Punk"
+            ),
             key(ItemType::Album, "Random Access Memories", "Daft Punk")
         );
     }
@@ -1433,7 +1481,10 @@ mod tests {
 
     #[test]
     fn dedup_noise_only_title_falls_back_to_raw_words() {
-        assert_eq!(key(ItemType::Track, "(Remastered)", "X"), "track:remastered:x");
+        assert_eq!(
+            key(ItemType::Track, "(Remastered)", "X"),
+            "track:remastered:x"
+        );
     }
 
     // ---- score ----
@@ -1457,7 +1508,10 @@ mod tests {
         let contains = score(&track("Harder Daft Punk Forever", "Someone"), q, 0, 0.0);
         let same_artist_prefix = score(&track("Daft Punk Is Playing", "Daft Punk"), q, 0, 0.0);
         assert!(artist_hit > contains);
-        assert!(artist_hit > same_artist_prefix, "{artist_hit} > {same_artist_prefix}");
+        assert!(
+            artist_hit > same_artist_prefix,
+            "{artist_hit} > {same_artist_prefix}"
+        );
     }
 
     #[test]
@@ -1490,8 +1544,14 @@ mod tests {
     #[test]
     fn score_ignores_feat_clauses_in_title_and_query() {
         let plain = score(&track("Song", "Bar"), "song", 0, 0.0);
-        assert_eq!(score(&track("Song (feat. Foo)", "Bar"), "song", 0, 0.0), plain);
-        assert_eq!(score(&track("Song", "Bar"), "song (feat. Foo)", 0, 0.0), plain);
+        assert_eq!(
+            score(&track("Song (feat. Foo)", "Bar"), "song", 0, 0.0),
+            plain
+        );
+        assert_eq!(
+            score(&track("Song", "Bar"), "song (feat. Foo)", 0, 0.0),
+            plain
+        );
     }
 
     #[test]
@@ -1528,7 +1588,11 @@ mod tests {
             0.0,
         );
         assert!(huge >= base);
-        assert!(huge - base <= 2.0 * POPULARITY_MAX + 1e-3, "delta {}", huge - base);
+        assert!(
+            huge - base <= 2.0 * POPULARITY_MAX + 1e-3,
+            "delta {}",
+            huge - base
+        );
     }
 
     #[test]
@@ -1623,7 +1687,12 @@ mod tests {
         let views = [None, Some(0), Some(u64::MAX)];
         let durations = [None, Some(0), Some(u32::MAX)];
         let biases = [0.0f32, f32::NAN, f32::INFINITY, -5.0];
-        let types = [ItemType::Track, ItemType::Album, ItemType::Artist, ItemType::Unknown];
+        let types = [
+            ItemType::Track,
+            ItemType::Album,
+            ItemType::Artist,
+            ItemType::Unknown,
+        ];
         for t in &types {
             for name in names {
                 for band in bands {
@@ -1755,16 +1824,23 @@ mod tests {
         let out = rank(input, "daft punk");
         assert_eq!(out.len(), 9);
         let head = &out[..5];
-        let tracks = head.iter().filter(|i| i.item_type == ItemType::Track).count();
-        let albums = head.iter().filter(|i| i.item_type == ItemType::Album).count();
+        let tracks = head
+            .iter()
+            .filter(|i| i.item_type == ItemType::Track)
+            .count();
+        let albums = head
+            .iter()
+            .filter(|i| i.item_type == ItemType::Album)
+            .count();
         assert_eq!(tracks, TRACK_SLOTS);
         assert_eq!(albums, ALBUM_SLOTS);
     }
 
     #[test]
     fn rank_never_drops_a_present_type() {
-        let mut input: Vec<SearchSuggestion> =
-            (0..10).map(|i| track(&format!("Song {i}"), "Daft Punk")).collect();
+        let mut input: Vec<SearchSuggestion> = (0..10)
+            .map(|i| track(&format!("Song {i}"), "Daft Punk"))
+            .collect();
         input.push(album("Album", "Daft Punk"));
         let out = rank(input, "daft punk");
         assert!(out.iter().any(|i| i.item_type == ItemType::Album));
@@ -1784,7 +1860,13 @@ mod tests {
         assert_eq!(
             names(&out),
             vec![
-                "Daft Punk", "Song A", "Song B", "Song C", "Song D", "Song E", "Song F"
+                "Daft Punk",
+                "Song A",
+                "Song B",
+                "Song C",
+                "Song D",
+                "Song E",
+                "Song F"
             ]
         );
     }
@@ -1827,10 +1909,7 @@ mod tests {
 
     #[test]
     fn rank_empty_query_keeps_items() {
-        let out = rank(
-            vec![track("A", "X"), track("B", "Y"), artist("C")],
-            "",
-        );
+        let out = rank(vec![track("A", "X"), track("B", "Y"), artist("C")], "");
         assert_eq!(out.len(), 3);
     }
 
@@ -1888,7 +1967,10 @@ mod tests {
             ],
             "daft punk",
         );
-        assert_eq!(names(&out), vec!["Daft Punk", "Daft Punk Tribute", "Unrelated Name"]);
+        assert_eq!(
+            names(&out),
+            vec!["Daft Punk", "Daft Punk Tribute", "Unrelated Name"]
+        );
     }
 
     #[test]
@@ -1955,11 +2037,31 @@ mod tests {
     fn regression_version_suffix_is_not_an_embedded_artist() {
         let band = words(&normalize("Daft Punk"));
         let q = tokenize("around the world");
-        assert!(!embedded_artist_prefix("Around the World - Radio Edit", &band, &q));
-        assert!(!embedded_artist_prefix("Around the World - Remastered 2011", &band, &q));
-        assert!(!embedded_artist_prefix("Around the World - Single Version", &band, &q));
-        assert!(!embedded_artist_prefix("Around the World - Live", &band, &q));
-        assert!(!embedded_artist_prefix("Around the World - Live at Wembley", &band, &q));
+        assert!(!embedded_artist_prefix(
+            "Around the World - Radio Edit",
+            &band,
+            &q
+        ));
+        assert!(!embedded_artist_prefix(
+            "Around the World - Remastered 2011",
+            &band,
+            &q
+        ));
+        assert!(!embedded_artist_prefix(
+            "Around the World - Single Version",
+            &band,
+            &q
+        ));
+        assert!(!embedded_artist_prefix(
+            "Around the World - Live",
+            &band,
+            &q
+        ));
+        assert!(!embedded_artist_prefix(
+            "Around the World - Live at Wembley",
+            &band,
+            &q
+        ));
         // Same title with a version suffix scores exactly like the plain title.
         let plain = track("Around the World", "Daft Punk");
         for name in [
@@ -1978,7 +2080,11 @@ mod tests {
     fn regression_real_word_after_dash_still_counts_as_embedded_artist() {
         let band = words(&normalize("Our New Band"));
         let q = tokenize("boards of canada roygbiv");
-        assert!(embedded_artist_prefix("Boards of Canada - Roygbiv", &band, &q));
+        assert!(embedded_artist_prefix(
+            "Boards of Canada - Roygbiv",
+            &band,
+            &q
+        ));
         // Band equal to the left part is an ordinary title, never embedded.
         let daft = words(&normalize("Daft Punk"));
         assert!(!embedded_artist_prefix(
@@ -2007,7 +2113,12 @@ mod tests {
             ..track("Daft Punk", "Daft Punk Tribute Band")
         };
         let out = rank_flat(
-            vec![embedded_bootleg, title_contains, tribute_title_exact, official],
+            vec![
+                embedded_bootleg,
+                title_contains,
+                tribute_title_exact,
+                official,
+            ],
             "daft punk",
         );
         assert_eq!(out[0].band_name, "Daft Punk");
@@ -2077,7 +2188,12 @@ mod tests {
         );
         // Same for an artist item carrying a real band name: the band is ignored for artists.
         assert_eq!(
-            score(&make(ItemType::Artist, "Something", "Daft Punk"), "daft punk", 0, 0.0),
+            score(
+                &make(ItemType::Artist, "Something", "Daft Punk"),
+                "daft punk",
+                0,
+                0.0
+            ),
             score(&without, "daft punk", 0, 0.0)
         );
     }
@@ -2107,8 +2223,16 @@ mod tests {
 
     #[test]
     fn rank_flat_with_copies_same_album_on_two_platforms_gives_one_item_and_one_copy() {
-        let yt = on(Platform::Youtube, "https://yt/discovery", album("Discovery", "Daft Punk"));
-        let bc = on(Platform::Bandcamp, "https://bc/discovery", album("Discovery", "Daft Punk"));
+        let yt = on(
+            Platform::Youtube,
+            "https://yt/discovery",
+            album("Discovery", "Daft Punk"),
+        );
+        let bc = on(
+            Platform::Bandcamp,
+            "https://bc/discovery",
+            album("Discovery", "Daft Punk"),
+        );
         let (items, copies) = rank_flat_with_copies(vec![yt, bc], "discovery");
         assert_eq!(items.len(), 1);
         assert_eq!(copies.len(), 1);
@@ -2124,8 +2248,16 @@ mod tests {
 
     #[test]
     fn rank_flat_with_copies_two_duplicates_on_the_kept_platform_are_not_copies() {
-        let first = on(Platform::Youtube, "https://yt/a", album("Discovery", "Daft Punk"));
-        let second = on(Platform::Youtube, "https://yt/b", album("Discovery", "Daft Punk"));
+        let first = on(
+            Platform::Youtube,
+            "https://yt/a",
+            album("Discovery", "Daft Punk"),
+        );
+        let second = on(
+            Platform::Youtube,
+            "https://yt/b",
+            album("Discovery", "Daft Punk"),
+        );
         let (items, copies) = rank_flat_with_copies(vec![first, second], "discovery");
         assert_eq!(items.len(), 1);
         assert!(copies.is_empty());
@@ -2197,7 +2329,11 @@ mod tests {
     #[test]
     fn rank_flat_with_copies_unrelated_items_have_no_copies() {
         let a = on(Platform::Youtube, "yt-a", album("Discovery", "Daft Punk"));
-        let b = on(Platform::Bandcamp, "bc-b", album("Random Access", "Someone Else"));
+        let b = on(
+            Platform::Bandcamp,
+            "bc-b",
+            album("Random Access", "Someone Else"),
+        );
         let (items, copies) = rank_flat_with_copies(vec![a, b], "daft punk");
         assert_eq!(items.len(), 2);
         assert!(copies.is_empty());
@@ -2206,8 +2342,16 @@ mod tests {
     #[test]
     fn rank_flat_with_copies_rank_flat_matches_the_items_of_rank_flat_with_copies() {
         let input = vec![
-            on(Platform::Youtube, "yt-1", track("One More Time", "Daft Punk")),
-            on(Platform::Bandcamp, "bc-1", track("One More Time", "Daft Punk")),
+            on(
+                Platform::Youtube,
+                "yt-1",
+                track("One More Time", "Daft Punk"),
+            ),
+            on(
+                Platform::Bandcamp,
+                "bc-1",
+                track("One More Time", "Daft Punk"),
+            ),
             on(Platform::Soundcloud, "sc-1", track("Harder", "Daft Punk")),
             album("Discovery", "Daft Punk"),
         ];

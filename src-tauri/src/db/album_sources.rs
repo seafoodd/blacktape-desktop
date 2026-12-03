@@ -105,7 +105,8 @@ impl Database {
     /// Makes `src` the only source of its library album (`album_artist`, `album`): rows of the same album from
     /// another platform album (an earlier download or link) are removed, then `src` is upserted.
     pub async fn replace_album_source(&self, src: &NewAlbumSource) -> Result<(), sqlx::Error> {
-        let track_urls = serde_json::to_string(&src.track_urls).map_err(|e| sqlx::Error::Encode(Box::new(e)))?;
+        let track_urls =
+            serde_json::to_string(&src.track_urls).map_err(|e| sqlx::Error::Encode(Box::new(e)))?;
         let mut tx = self.pool.begin().await?;
         sqlx::query(
             "DELETE FROM album_sources
@@ -152,27 +153,36 @@ impl Database {
 
     /// `canonical_track_slug` of every library song (the fallback for songs without a source url).
     pub async fn list_track_slugs(&self) -> Result<Vec<String>, sqlx::Error> {
-        let rows: Vec<(String,)> =
-            sqlx::query_as("SELECT canonical_track_slug FROM songs WHERE canonical_track_slug != ''")
-                .fetch_all(&self.pool)
-                .await?;
+        let rows: Vec<(String,)> = sqlx::query_as(
+            "SELECT canonical_track_slug FROM songs WHERE canonical_track_slug != ''",
+        )
+        .fetch_all(&self.pool)
+        .await?;
         Ok(rows.into_iter().map(|r| r.0).collect())
     }
 
     /// (album artist, album, title, canonical slug, track number) of every library song: what a library album owns by name.
     pub async fn list_song_meta(&self) -> Result<Vec<SongMeta>, sqlx::Error> {
-        sqlx::query_as("SELECT album_artist, album, title, canonical_track_slug, track_number FROM songs")
-            .fetch_all(&self.pool)
-            .await
+        sqlx::query_as(
+            "SELECT album_artist, album, title, canonical_track_slug, track_number FROM songs",
+        )
+        .fetch_all(&self.pool)
+        .await
     }
 
     /// (album artist, title) of every library song, for the fuzzy title match.
     pub async fn list_song_artist_titles(&self) -> Result<Vec<(String, String)>, sqlx::Error> {
-        sqlx::query_as("SELECT album_artist, title FROM songs").fetch_all(&self.pool).await
+        sqlx::query_as("SELECT album_artist, title FROM songs")
+            .fetch_all(&self.pool)
+            .await
     }
 
     /// Removes links for the exact album title, with a fallback for an unambiguous legacy spelling.
-    pub async fn delete_album_sources_for(&self, album_artist: &str, album: &str) -> Result<u64, sqlx::Error> {
+    pub async fn delete_album_sources_for(
+        &self,
+        album_artist: &str,
+        album: &str,
+    ) -> Result<u64, sqlx::Error> {
         let done = sqlx::query(
             "WITH matching_titles AS (
                 SELECT DISTINCT album FROM album_sources
@@ -267,7 +277,15 @@ mod tests {
         }
     }
 
-    async fn add_song(db: &Database, path: &str, artist: &str, album: Option<&str>, source: &str, url: Option<&str>, item_id: Option<&str>) {
+    async fn add_song(
+        db: &Database,
+        path: &str,
+        artist: &str,
+        album: Option<&str>,
+        source: &str,
+        url: Option<&str>,
+        item_id: Option<&str>,
+    ) {
         sqlx::query(
             "INSERT INTO songs (path, title, album_artist, album, duration_ms, source, source_url, source_item_id)
              VALUES (?, 't', ?, ?, 1000, ?, ?, ?)",
@@ -286,9 +304,15 @@ mod tests {
     #[tokio::test]
     async fn upsert_then_get_by_key_round_trips() {
         let db = db().await;
-        db.upsert_album_source(&source("a.bandcamp.com/album/x", "Artist", "X")).await.unwrap();
+        db.upsert_album_source(&source("a.bandcamp.com/album/x", "Artist", "X"))
+            .await
+            .unwrap();
 
-        let row = db.get_album_source_by_key("a.bandcamp.com/album/x").await.unwrap().expect("row");
+        let row = db
+            .get_album_source_by_key("a.bandcamp.com/album/x")
+            .await
+            .unwrap()
+            .expect("row");
         assert_eq!(row.platform, "bandcamp");
         assert_eq!(row.album_url, "https://a.bandcamp.com/album/x");
         assert_eq!(row.album_artist, "Artist");
@@ -307,7 +331,10 @@ mod tests {
         db.upsert_album_source(&old).await.unwrap();
         sqlx::query("CREATE TRIGGER reject_new_link BEFORE INSERT ON album_sources WHEN NEW.album_key = 'new' BEGIN SELECT RAISE(ABORT, 'test failure'); END")
             .execute(&db.pool).await.unwrap();
-        assert!(db.replace_album_source(&source("new", "Elysium", "Album")).await.is_err());
+        assert!(db
+            .replace_album_source(&source("new", "Elysium", "Album"))
+            .await
+            .is_err());
         assert!(db.get_album_source_by_key("old").await.unwrap().is_some());
         assert!(db.get_album_source_by_key("new").await.unwrap().is_none());
     }
@@ -321,7 +348,9 @@ mod tests {
     #[tokio::test]
     async fn upsert_replaces_all_columns_of_the_same_key() {
         let db = db().await;
-        db.upsert_album_source(&source("k", "Artist", "X")).await.unwrap();
+        db.upsert_album_source(&source("k", "Artist", "X"))
+            .await
+            .unwrap();
         let mut newer = source("k", "Other Artist", "X (Deluxe)");
         newer.platform = "soundcloud".to_string();
         newer.album_url = "https://sc/other".to_string();
@@ -332,7 +361,10 @@ mod tests {
         newer.fetched_at = 999;
         db.upsert_album_source(&newer).await.unwrap();
 
-        let rows = db.list_album_sources_for_artist("Other Artist").await.unwrap();
+        let rows = db
+            .list_album_sources_for_artist("Other Artist")
+            .await
+            .unwrap();
         assert_eq!(rows.len(), 1, "same key must not create a second row");
         let row = &rows[0];
         assert_eq!(row.platform, "soundcloud");
@@ -343,35 +375,68 @@ mod tests {
         assert_eq!(row.track_urls, r#"["https://a/9"]"#);
         assert_eq!(row.tracks_json, None);
         assert_eq!(row.fetched_at, 999);
-        assert!(db.list_album_sources_for_artist("Artist").await.unwrap().is_empty());
+        assert!(db
+            .list_album_sources_for_artist("Artist")
+            .await
+            .unwrap()
+            .is_empty());
     }
 
     #[tokio::test]
     async fn upsert_keeps_the_row_id() {
         let db = db().await;
-        db.upsert_album_source(&source("k", "A", "X")).await.unwrap();
+        db.upsert_album_source(&source("k", "A", "X"))
+            .await
+            .unwrap();
         let first = db.get_album_source_by_key("k").await.unwrap().unwrap().id;
-        db.upsert_album_source(&source("k", "A", "X")).await.unwrap();
-        assert_eq!(db.get_album_source_by_key("k").await.unwrap().unwrap().id, first);
+        db.upsert_album_source(&source("k", "A", "X"))
+            .await
+            .unwrap();
+        assert_eq!(
+            db.get_album_source_by_key("k").await.unwrap().unwrap().id,
+            first
+        );
     }
 
     #[tokio::test]
     async fn list_for_artist_is_case_insensitive_and_exact() {
         let db = db().await;
-        db.upsert_album_source(&source("k1", "The Artist", "One")).await.unwrap();
-        db.upsert_album_source(&source("k2", "the artist", "Two")).await.unwrap();
-        db.upsert_album_source(&source("k3", "The Artist Band", "Three")).await.unwrap();
+        db.upsert_album_source(&source("k1", "The Artist", "One"))
+            .await
+            .unwrap();
+        db.upsert_album_source(&source("k2", "the artist", "Two"))
+            .await
+            .unwrap();
+        db.upsert_album_source(&source("k3", "The Artist Band", "Three"))
+            .await
+            .unwrap();
 
-        let rows = db.list_album_sources_for_artist("THE ARTIST").await.unwrap();
+        let rows = db
+            .list_album_sources_for_artist("THE ARTIST")
+            .await
+            .unwrap();
         let albums: Vec<&str> = rows.iter().map(|r| r.album.as_str()).collect();
         assert_eq!(albums, vec!["One", "Two"]);
-        assert!(db.list_album_sources_for_artist("nobody").await.unwrap().is_empty());
+        assert!(db
+            .list_album_sources_for_artist("nobody")
+            .await
+            .unwrap()
+            .is_empty());
     }
 
     #[tokio::test]
     async fn song_source_refs_only_contain_songs_with_a_reference() {
         let db = db().await;
-        add_song(&db, "p1", "A", Some("X"), "bandcamp", Some("https://a/1"), None).await;
+        add_song(
+            &db,
+            "p1",
+            "A",
+            Some("X"),
+            "bandcamp",
+            Some("https://a/1"),
+            None,
+        )
+        .await;
         add_song(&db, "p2", "A", Some("X"), "youtube", None, Some("vid")).await;
         add_song(&db, "p3", "A", Some("X"), "local", None, None).await;
         add_song(&db, "p4", "A", Some("X"), "local", Some(""), Some("")).await;
@@ -394,12 +459,42 @@ mod tests {
     #[tokio::test]
     async fn album_song_refs_filter_by_artist_and_album_case_insensitively() {
         let db = db().await;
-        add_song(&db, "p1", "Artist", Some("Album"), "bandcamp", Some("https://a/1"), None).await;
-        add_song(&db, "p2", "Artist", Some("Other"), "bandcamp", Some("https://a/2"), None).await;
-        add_song(&db, "p3", "Someone", Some("Album"), "bandcamp", Some("https://a/3"), None).await;
+        add_song(
+            &db,
+            "p1",
+            "Artist",
+            Some("Album"),
+            "bandcamp",
+            Some("https://a/1"),
+            None,
+        )
+        .await;
+        add_song(
+            &db,
+            "p2",
+            "Artist",
+            Some("Other"),
+            "bandcamp",
+            Some("https://a/2"),
+            None,
+        )
+        .await;
+        add_song(
+            &db,
+            "p3",
+            "Someone",
+            Some("Album"),
+            "bandcamp",
+            Some("https://a/3"),
+            None,
+        )
+        .await;
         add_song(&db, "p4", "Artist", Some("Album"), "local", None, None).await;
 
-        let refs = db.list_album_song_source_refs("ARTIST", "album").await.unwrap();
+        let refs = db
+            .list_album_song_source_refs("ARTIST", "album")
+            .await
+            .unwrap();
         assert_eq!(refs.len(), 1);
         assert_eq!(refs[0].source_url.as_deref(), Some("https://a/1"));
     }
@@ -407,9 +502,36 @@ mod tests {
     #[tokio::test]
     async fn artist_song_refs_carry_the_album_and_use_empty_for_null() {
         let db = db().await;
-        add_song(&db, "p1", "Artist", Some("Album"), "bandcamp", Some("https://a/1"), None).await;
-        add_song(&db, "p2", "Artist", None, "bandcamp", Some("https://a/2"), None).await;
-        add_song(&db, "p3", "Other", Some("Album"), "bandcamp", Some("https://a/3"), None).await;
+        add_song(
+            &db,
+            "p1",
+            "Artist",
+            Some("Album"),
+            "bandcamp",
+            Some("https://a/1"),
+            None,
+        )
+        .await;
+        add_song(
+            &db,
+            "p2",
+            "Artist",
+            None,
+            "bandcamp",
+            Some("https://a/2"),
+            None,
+        )
+        .await;
+        add_song(
+            &db,
+            "p3",
+            "Other",
+            Some("Album"),
+            "bandcamp",
+            Some("https://a/3"),
+            None,
+        )
+        .await;
 
         let mut refs = db.list_artist_song_source_refs("artist").await.unwrap();
         refs.sort_by(|a, b| a.album.cmp(&b.album));
@@ -421,13 +543,34 @@ mod tests {
     #[tokio::test]
     async fn artist_song_refs_include_songs_without_a_remote_reference() {
         let db = db().await;
-        add_song(&db, "p1", "Artist", Some("Local Album"), "local", None, None).await;
-        add_song(&db, "p2", "Artist", Some("Local Album"), "bandcamp", Some("https://a/1"), None).await;
+        add_song(
+            &db,
+            "p1",
+            "Artist",
+            Some("Local Album"),
+            "local",
+            None,
+            None,
+        )
+        .await;
+        add_song(
+            &db,
+            "p2",
+            "Artist",
+            Some("Local Album"),
+            "bandcamp",
+            Some("https://a/1"),
+            None,
+        )
+        .await;
         add_song(&db, "p3", "Other", Some("Local Album"), "local", None, None).await;
 
         let refs = db.list_artist_song_source_refs("ARTIST").await.unwrap();
         assert_eq!(refs.len(), 2, "the other artist's song is left out");
-        let local = refs.iter().find(|r| r.source == "local").expect("local song is listed");
+        let local = refs
+            .iter()
+            .find(|r| r.source == "local")
+            .expect("local song is listed");
         assert_eq!(local.album, "Local Album");
         assert_eq!(local.source_url, None);
         assert_eq!(local.source_item_id, None);
@@ -436,26 +579,62 @@ mod tests {
     #[tokio::test]
     async fn replace_album_source_preserves_other_exact_case_album_identities() {
         let db = db().await;
-        db.upsert_album_source(&source("k1", "Artist", "Album")).await.unwrap();
-        db.upsert_album_source(&source("k2", "artist", "ALBUM")).await.unwrap();
-        db.upsert_album_source(&source("k3", "Artist", "Other")).await.unwrap();
-        db.upsert_album_source(&source("k4", "Other Artist", "Album")).await.unwrap();
+        db.upsert_album_source(&source("k1", "Artist", "Album"))
+            .await
+            .unwrap();
+        db.upsert_album_source(&source("k2", "artist", "ALBUM"))
+            .await
+            .unwrap();
+        db.upsert_album_source(&source("k3", "Artist", "Other"))
+            .await
+            .unwrap();
+        db.upsert_album_source(&source("k4", "Other Artist", "Album"))
+            .await
+            .unwrap();
 
-        db.replace_album_source(&source("k5", "Artist", "Album")).await.unwrap();
+        db.replace_album_source(&source("k5", "Artist", "Album"))
+            .await
+            .unwrap();
 
         assert!(db.get_album_source_by_key("k1").await.unwrap().is_none());
-        assert!(db.get_album_source_by_key("k2").await.unwrap().is_some(), "a distinct library title keeps its link");
-        assert!(db.get_album_source_by_key("k3").await.unwrap().is_some(), "another album of the artist is kept");
-        assert!(db.get_album_source_by_key("k4").await.unwrap().is_some(), "another artist is kept");
-        assert_eq!(db.get_album_source_by_key("k5").await.unwrap().expect("new row").album, "Album");
-        assert_eq!(db.list_album_sources_for_artist("Artist").await.unwrap().len(), 3);
+        assert!(
+            db.get_album_source_by_key("k2").await.unwrap().is_some(),
+            "a distinct library title keeps its link"
+        );
+        assert!(
+            db.get_album_source_by_key("k3").await.unwrap().is_some(),
+            "another album of the artist is kept"
+        );
+        assert!(
+            db.get_album_source_by_key("k4").await.unwrap().is_some(),
+            "another artist is kept"
+        );
+        assert_eq!(
+            db.get_album_source_by_key("k5")
+                .await
+                .unwrap()
+                .expect("new row")
+                .album,
+            "Album"
+        );
+        assert_eq!(
+            db.list_album_sources_for_artist("Artist")
+                .await
+                .unwrap()
+                .len(),
+            3
+        );
     }
 
     #[tokio::test]
     async fn replace_album_source_trims_the_album_of_the_new_source() {
         let db = db().await;
-        db.upsert_album_source(&source("k1", "Artist", "Album")).await.unwrap();
-        db.replace_album_source(&source("k2", "  Artist ", " Album ")).await.unwrap();
+        db.upsert_album_source(&source("k1", "Artist", "Album"))
+            .await
+            .unwrap();
+        db.replace_album_source(&source("k2", "  Artist ", " Album "))
+            .await
+            .unwrap();
         assert!(db.get_album_source_by_key("k1").await.unwrap().is_none());
         assert!(db.get_album_source_by_key("k2").await.unwrap().is_some());
     }
@@ -463,7 +642,9 @@ mod tests {
     #[tokio::test]
     async fn replace_album_source_updates_the_row_of_the_same_key_in_place() {
         let db = db().await;
-        db.upsert_album_source(&source("k1", "Artist", "Album")).await.unwrap();
+        db.upsert_album_source(&source("k1", "Artist", "Album"))
+            .await
+            .unwrap();
         let mut newer = source("k1", "Artist", "Album");
         newer.album_url = "https://new/url".to_string();
         db.replace_album_source(&newer).await.unwrap();
@@ -476,14 +657,18 @@ mod tests {
     #[tokio::test]
     async fn replace_album_source_inserts_when_nothing_is_stored() {
         let db = db().await;
-        db.replace_album_source(&source("k1", "Artist", "Album")).await.unwrap();
+        db.replace_album_source(&source("k1", "Artist", "Album"))
+            .await
+            .unwrap();
         assert!(db.get_album_source_by_key("k1").await.unwrap().is_some());
     }
 
     #[tokio::test]
     async fn ensure_schema_is_idempotent() {
         let db = db().await;
-        db.upsert_album_source(&source("k", "A", "X")).await.unwrap();
+        db.upsert_album_source(&source("k", "A", "X"))
+            .await
+            .unwrap();
         db.ensure_album_sources_schema().await.unwrap();
         assert!(db.get_album_source_by_key("k").await.unwrap().is_some());
     }
@@ -491,12 +676,23 @@ mod tests {
     #[tokio::test]
     async fn delete_album_sources_preserves_case_distinct_links() {
         let db = db().await;
-        db.upsert_album_source(&source("k1", "Artist", "Album")).await.unwrap();
-        db.upsert_album_source(&source("k2", "artist", "ALBUM")).await.unwrap();
-        db.upsert_album_source(&source("k3", "Artist", "Other")).await.unwrap();
-        db.upsert_album_source(&source("k4", "Other Artist", "Album")).await.unwrap();
+        db.upsert_album_source(&source("k1", "Artist", "Album"))
+            .await
+            .unwrap();
+        db.upsert_album_source(&source("k2", "artist", "ALBUM"))
+            .await
+            .unwrap();
+        db.upsert_album_source(&source("k3", "Artist", "Other"))
+            .await
+            .unwrap();
+        db.upsert_album_source(&source("k4", "Other Artist", "Album"))
+            .await
+            .unwrap();
 
-        let deleted = db.delete_album_sources_for("  ARTIST ", " Album ").await.unwrap();
+        let deleted = db
+            .delete_album_sources_for("  ARTIST ", " Album ")
+            .await
+            .unwrap();
         assert_eq!(deleted, 1);
         assert!(db.get_album_source_by_key("k1").await.unwrap().is_none());
         assert!(db.get_album_source_by_key("k2").await.unwrap().is_some());
@@ -507,8 +703,15 @@ mod tests {
     #[tokio::test]
     async fn delete_album_sources_accepts_an_unambiguous_legacy_title() {
         let db = db().await;
-        db.upsert_album_source(&source("k1", "Artist", "ALBUM")).await.unwrap();
-        assert_eq!(db.delete_album_sources_for("Artist", "Album").await.unwrap(), 1);
+        db.upsert_album_source(&source("k1", "Artist", "ALBUM"))
+            .await
+            .unwrap();
+        assert_eq!(
+            db.delete_album_sources_for("Artist", "Album")
+                .await
+                .unwrap(),
+            1
+        );
         assert!(db.get_album_source_by_key("k1").await.unwrap().is_none());
     }
 
@@ -523,18 +726,37 @@ mod tests {
         .execute(&db.pool)
         .await
         .unwrap();
-        db.upsert_album_source(&source("k1", "Artist", "ALBUM")).await.unwrap();
+        db.upsert_album_source(&source("k1", "Artist", "ALBUM"))
+            .await
+            .unwrap();
 
-        assert_eq!(db.delete_album_sources_for("Artist", "Album").await.unwrap(), 0);
+        assert_eq!(
+            db.delete_album_sources_for("Artist", "Album")
+                .await
+                .unwrap(),
+            0
+        );
         assert!(db.get_album_source_by_key("k1").await.unwrap().is_some());
     }
 
     #[tokio::test]
     async fn delete_album_sources_returns_zero_when_nothing_matches() {
         let db = db().await;
-        db.upsert_album_source(&source("k1", "Artist", "Album")).await.unwrap();
-        assert_eq!(db.delete_album_sources_for("Artist", "Missing").await.unwrap(), 0);
-        assert_eq!(db.delete_album_sources_for("Nobody", "Album").await.unwrap(), 0);
+        db.upsert_album_source(&source("k1", "Artist", "Album"))
+            .await
+            .unwrap();
+        assert_eq!(
+            db.delete_album_sources_for("Artist", "Missing")
+                .await
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            db.delete_album_sources_for("Nobody", "Album")
+                .await
+                .unwrap(),
+            0
+        );
         assert!(db.get_album_source_by_key("k1").await.unwrap().is_some());
     }
 

@@ -119,7 +119,10 @@ export interface Batcher {
  * The entries of `record` whose key is in `keep`. Used on invalidate: answers of urls nobody asks about any
  * more are dropped, the others stay visible until the refetch overwrites them.
  */
-export function keepKeys<V>(record: Record<string, V>, keep: ReadonlySet<string>): Record<string, V> {
+export function keepKeys<V>(
+  record: Record<string, V>,
+  keep: ReadonlySet<string>,
+): Record<string, V> {
   const out: Record<string, V> = {};
   for (const key of Object.keys(record)) {
     if (keep.has(key)) out[key] = record[key];
@@ -202,7 +205,9 @@ const trackBatcher = createBatcher<DownloadState>({
   fetch: getDownloadStatus,
   fallback: "none",
   apply: (values) =>
-    useLibraryIndexStore.setState((s) => ({ tracks: { ...s.tracks, ...values } })),
+    useLibraryIndexStore.setState((s) => ({
+      tracks: { ...s.tracks, ...values },
+    })),
   isCached: (key) => hasOwn(useLibraryIndexStore.getState().tracks, key),
 });
 
@@ -212,7 +217,9 @@ const albumBatcher = createBatcher<AlbumStatus>({
   fetch: getAlbumStatus,
   fallback: NO_ALBUM,
   apply: (values) =>
-    useLibraryIndexStore.setState((s) => ({ albums: { ...s.albums, ...values } })),
+    useLibraryIndexStore.setState((s) => ({
+      albums: { ...s.albums, ...values },
+    })),
   isCached: (key) => hasOwn(useLibraryIndexStore.getState().albums, key),
 });
 

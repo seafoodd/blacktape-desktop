@@ -15,12 +15,23 @@ const { searchPlatformsMock, listenMock, listeners } = vi.hoisted(() => {
   return { searchPlatformsMock: vi.fn(), listenMock, listeners };
 });
 
-vi.mock("@/shared/lib/search/search.ts", () => ({ searchPlatforms: searchPlatformsMock }));
-vi.mock("@/shared/lib/audio.ts", () => ({ getArtistAlbums: vi.fn(), getArtists: vi.fn() }));
+vi.mock("@/shared/lib/search/search.ts", () => ({
+  searchPlatforms: searchPlatformsMock,
+}));
+vi.mock("@/shared/lib/audio.ts", () => ({
+  getArtistAlbums: vi.fn(),
+  getArtists: vi.fn(),
+}));
 vi.mock("@tauri-apps/api/event", () => ({ listen: listenMock }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), convertFileSrc: (path: string) => path }));
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn(),
+  convertFileSrc: (path: string) => path,
+}));
 
-const item = (name: string, platform: "bandcamp" | "soundcloud"): SearchSuggestion => ({
+const item = (
+  name: string,
+  platform: "bandcamp" | "soundcloud",
+): SearchSuggestion => ({
   item_type: "Track" as SearchSuggestion["item_type"],
   name,
   band_name: "Artist",
@@ -29,9 +40,18 @@ const item = (name: string, platform: "bandcamp" | "soundcloud"): SearchSuggesti
   platform,
 });
 
-function emit(requestId: number, source: "bandcamp" | "soundcloud", state: string) {
+function emit(
+  requestId: number,
+  source: "bandcamp" | "soundcloud",
+  state: string,
+) {
   for (const handler of [...(listeners.get("search-progress") ?? [])]) {
-    handler({ payload: { requestId, progress: { source, state, elapsedMs: 1, count: 1 } } });
+    handler({
+      payload: {
+        requestId,
+        progress: { source, state, elapsedMs: 1, count: 1 },
+      },
+    });
   }
 }
 
@@ -62,9 +82,13 @@ describe("library source retry", () => {
   it("retries only the failed source and merges its rows with healthy results", async () => {
     const initial = deferred<SearchSuggestion[]>();
     const retry = deferred<SearchSuggestion[]>();
-    searchPlatformsMock.mockReturnValueOnce(initial.promise).mockReturnValueOnce(retry.promise);
+    searchPlatformsMock
+      .mockReturnValueOnce(initial.promise)
+      .mockReturnValueOnce(retry.promise);
     const firstRun = useLibraryStore.getState().executeSearch("Radiohead");
-    await vi.waitFor(() => expect(searchPlatformsMock).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(searchPlatformsMock).toHaveBeenCalledTimes(1),
+    );
     const firstId = searchPlatformsMock.mock.calls[0][2];
     emit(firstId, "bandcamp", "done");
     emit(firstId, "soundcloud", "failed");
@@ -72,31 +96,42 @@ describe("library source retry", () => {
     await firstRun;
 
     const retryRun = useLibraryStore.getState().retrySearchSource("soundcloud");
-    await vi.waitFor(() => expect(searchPlatformsMock).toHaveBeenCalledTimes(2));
-    const [query, _platforms, retryId, sources] = searchPlatformsMock.mock.calls[1];
+    await vi.waitFor(() =>
+      expect(searchPlatformsMock).toHaveBeenCalledTimes(2),
+    );
+    const [query, _platforms, retryId, sources] =
+      searchPlatformsMock.mock.calls[1];
     expect(query).toBe("radiohead");
     expect(sources).toEqual(["soundcloud"]);
-    expect(useLibraryStore.getState().searchResults).toEqual([item("Bandcamp result", "bandcamp")]);
+    expect(useLibraryStore.getState().searchResults).toEqual([
+      item("Bandcamp result", "bandcamp"),
+    ]);
 
     emit(retryId, "soundcloud", "done");
     retry.resolve([item("SoundCloud result", "soundcloud")]);
     await retryRun;
 
-    expect(useLibraryStore.getState().searchResults.map((result) => result.name).sort()).toEqual([
-      "Bandcamp result",
-      "SoundCloud result",
-    ]);
-    expect(useLibraryStore.getState().searchRun?.sources).toEqual(expect.arrayContaining([
-      expect.objectContaining({ source: "bandcamp", state: "done" }),
-      expect.objectContaining({ source: "soundcloud", state: "done" }),
-    ]));
+    expect(
+      useLibraryStore
+        .getState()
+        .searchResults.map((result) => result.name)
+        .sort(),
+    ).toEqual(["Bandcamp result", "SoundCloud result"]);
+    expect(useLibraryStore.getState().searchRun?.sources).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ source: "bandcamp", state: "done" }),
+        expect.objectContaining({ source: "soundcloud", state: "done" }),
+      ]),
+    );
   });
 
   it("ignores retries while a source request is active or after it is healthy", async () => {
     const initial = deferred<SearchSuggestion[]>();
     searchPlatformsMock.mockReturnValueOnce(initial.promise);
     const firstRun = useLibraryStore.getState().executeSearch("Radiohead");
-    await vi.waitFor(() => expect(searchPlatformsMock).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(searchPlatformsMock).toHaveBeenCalledTimes(1),
+    );
     const firstId = searchPlatformsMock.mock.calls[0][2];
     emit(firstId, "bandcamp", "done");
     emit(firstId, "soundcloud", "failed");
@@ -105,8 +140,12 @@ describe("library source retry", () => {
 
     const retry = deferred<SearchSuggestion[]>();
     searchPlatformsMock.mockReturnValueOnce(retry.promise);
-    const activeRetry = useLibraryStore.getState().retrySearchSource("soundcloud");
-    await vi.waitFor(() => expect(searchPlatformsMock).toHaveBeenCalledTimes(2));
+    const activeRetry = useLibraryStore
+      .getState()
+      .retrySearchSource("soundcloud");
+    await vi.waitFor(() =>
+      expect(searchPlatformsMock).toHaveBeenCalledTimes(2),
+    );
     await useLibraryStore.getState().retrySearchSource("soundcloud");
     await useLibraryStore.getState().retrySearchSource("bandcamp");
     expect(searchPlatformsMock).toHaveBeenCalledTimes(2);

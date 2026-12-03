@@ -126,9 +126,18 @@ pub async fn search_page(
     query: &str,
     kind: SearchKind,
 ) -> Result<Vec<SearchSuggestion>, Box<dyn Error + Send + Sync>> {
-    let body = crate::platforms::http::post_page_json(SEARCH_URL, &build_request_body(query, kind)).await?;
-    if serde_json::from_str::<Value>(&body).ok()
-        .and_then(|value| value.pointer("/auto/results").and_then(Value::as_array).map(Vec::len)).is_none() {
+    let body = crate::platforms::http::post_page_json(SEARCH_URL, &build_request_body(query, kind))
+        .await?;
+    if serde_json::from_str::<Value>(&body)
+        .ok()
+        .and_then(|value| {
+            value
+                .pointer("/auto/results")
+                .and_then(Value::as_array)
+                .map(Vec::len)
+        })
+        .is_none()
+    {
         return Err("Unexpected Bandcamp search response".into());
     }
     Ok(parse_results(&body, kind))
@@ -224,7 +233,11 @@ pub fn parse_artist_page(html: &str, base_url: &str) -> ArtistProfile {
             .map(|m| decode(m.as_str()))
             .unwrap_or_default();
         let item = SearchSuggestion {
-            item_type: if is_album { ItemType::Album } else { ItemType::Track },
+            item_type: if is_album {
+                ItemType::Album
+            } else {
+                ItemType::Track
+            },
             name: title,
             band_name: name.clone(),
             album_name: None,
@@ -246,7 +259,9 @@ pub fn parse_artist_page(html: &str, base_url: &str) -> ArtistProfile {
     }
 
     // Like YouTube's "Top songs": the first standalone tracks; the rest stay in `singles`.
-    let top_songs: Vec<SearchSuggestion> = singles.drain(..singles.len().min(TOP_SONGS_LIMIT)).collect();
+    let top_songs: Vec<SearchSuggestion> = singles
+        .drain(..singles.len().min(TOP_SONGS_LIMIT))
+        .collect();
 
     ArtistProfile {
         platform: Some(Platform::Bandcamp),
@@ -329,7 +344,8 @@ mod tests {
     const RESULTS_TRACKS: &str = include_str!("fixtures/bc_search_filter_t_daft_punk.json");
     const RESULTS_ARTISTS: &str = include_str!("fixtures/bc_search_filter_b_daft_punk.json");
     const ARTIST_PAGE: &str = include_str!("fixtures/bc_artist_page_shitty_daft_punk.html");
-    const UNEXPECTED_PARAM: &str = r#"{"__api_special__":"exception","error_type":"Endpoints::UnexpectedParamError"}"#;
+    const UNEXPECTED_PARAM: &str =
+        r#"{"__api_special__":"exception","error_type":"Endpoints::UnexpectedParamError"}"#;
 
     const ALL_KINDS: [SearchKind; 3] = [SearchKind::Track, SearchKind::Album, SearchKind::Artist];
 
@@ -386,7 +402,10 @@ mod tests {
         assert_eq!(first.item_type, ItemType::Album);
         assert_eq!(first.name, "DAFT PUNK REMIXES (2012)");
         assert_eq!(first.band_name, "Daft Punk");
-        assert_eq!(first.item_url_path, "https://devon-wells.bandcamp.com/album/daft-punk-remixes-2012");
+        assert_eq!(
+            first.item_url_path,
+            "https://devon-wells.bandcamp.com/album/daft-punk-remixes-2012"
+        );
         assert_eq!(first.img, "https://f4.bcbits.com/img/a1857672052_3.jpg");
         assert_eq!(first.platform, Platform::Bandcamp);
         assert_eq!(first.year, None);
@@ -406,7 +425,10 @@ mod tests {
         assert_eq!(first.item_type, ItemType::Track);
         assert_eq!(first.name, "Daft Punk (Freejak's Tribute Mix)");
         assert_eq!(first.band_name, "Daft Punk");
-        assert_eq!(first.item_url_path, "https://freejak.bandcamp.com/track/daft-punk-freejaks-tribute-mix");
+        assert_eq!(
+            first.item_url_path,
+            "https://freejak.bandcamp.com/track/daft-punk-freejaks-tribute-mix"
+        );
         assert_eq!(first.img, "https://f4.bcbits.com/img/a1024491655_3.jpg");
         assert!(items.iter().all(|i| i.item_type == ItemType::Track));
     }
@@ -418,7 +440,10 @@ mod tests {
         let first = &items[0];
         assert_eq!(first.item_type, ItemType::Artist);
         assert_eq!(first.name, "Shitty Daft Punk");
-        assert_eq!(first.band_name, "Shitty Daft Punk", "artists have no band_name: falls back to name");
+        assert_eq!(
+            first.band_name, "Shitty Daft Punk",
+            "artists have no band_name: falls back to name"
+        );
         assert_eq!(first.item_url_path, "https://shittydaftpunk.bandcamp.com");
         assert_eq!(first.img, "https://f4.bcbits.com/img/0015565665_23.jpg");
     }
@@ -523,7 +548,14 @@ mod tests {
 
     #[test]
     fn site_root_rejects_other_input() {
-        for url in ["", "http://x.bandcamp.com", "ftp://x", "javascript:alert(1)", "not a url", "https://"] {
+        for url in [
+            "",
+            "http://x.bandcamp.com",
+            "ftp://x",
+            "javascript:alert(1)",
+            "not a url",
+            "https://",
+        ] {
             assert_eq!(site_root(url), None, "url {url:?}");
         }
     }
@@ -598,7 +630,9 @@ mod tests {
 
     #[test]
     fn artist_page_first_tracks_become_top_songs() {
-        let mut html = String::from(r#"<p id="band-name-location"><span class="title">Band</span></p><div id="music-grid">"#);
+        let mut html = String::from(
+            r#"<p id="band-name-location"><span class="title">Band</span></p><div id="music-grid">"#,
+        );
         for i in 1..=7 {
             html.push_str(&format!(
                 r#"<li data-item-id="track-{i}" class="x"><a href="/track/t{i}"><div class="art"><img src="https://f4.bcbits.com/img/a{i}.jpg" /></div><p class="title">Song {i}</p></a></li>"#
@@ -627,7 +661,10 @@ mod tests {
         let html = r#"<meta property="og:title" content="Fallback &amp; Co"><meta property="og:image" content="https://f4.bcbits.com/img/9_23.jpg">"#;
         let profile = parse_artist_page(html, "https://fallback.bandcamp.com");
         assert_eq!(profile.name, "Fallback & Co");
-        assert_eq!(profile.avatar.as_deref(), Some("https://f4.bcbits.com/img/9_23.jpg"));
+        assert_eq!(
+            profile.avatar.as_deref(),
+            Some("https://f4.bcbits.com/img/9_23.jpg")
+        );
     }
 
     #[test]
@@ -640,7 +677,10 @@ mod tests {
         </ol>"#;
         let profile = parse_artist_page(html, "https://a.bandcamp.com");
         assert_eq!(profile.albums.len(), 1);
-        assert_eq!(profile.albums[0].item_url_path, "https://other.bandcamp.com/album/x");
+        assert_eq!(
+            profile.albums[0].item_url_path,
+            "https://other.bandcamp.com/album/x"
+        );
         assert_eq!(profile.albums[0].img, "https://f4.bcbits.com/img/a1_16.jpg");
     }
 
@@ -670,12 +710,20 @@ mod tests {
     fn artist_page_bio_paragraphs_are_joined() {
         let html = r#"<div id="bio-container"><h3 class="title">about</h3><p>Line one.</p><p>Line &amp; <b>two</b>.</p></div><ol id="music-grid"></ol>"#;
         let profile = parse_artist_page(html, "https://a.bandcamp.com");
-        assert_eq!(profile.description.as_deref(), Some("Line one.\n\nLine & two ."));
+        assert_eq!(
+            profile.description.as_deref(),
+            Some("Line one.\n\nLine & two .")
+        );
     }
 
     #[test]
     fn artist_page_garbage_gives_empty_profile() {
-        for html in ["", "<html></html>", "<li data-item-id=\"album-1\"", "\u{0}\u{1}\u{2}"] {
+        for html in [
+            "",
+            "<html></html>",
+            "<li data-item-id=\"album-1\"",
+            "\u{0}\u{1}\u{2}",
+        ] {
             let profile = parse_artist_page(html, "https://a.bandcamp.com");
             assert_eq!(profile.name, "");
             assert_eq!(profile.location, None);

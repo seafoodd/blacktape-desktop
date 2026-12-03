@@ -7,11 +7,15 @@ import type { AlbumTrackInfo } from "@/shared/lib/remote/albumPreview.ts";
 const ACTIVE_STATUSES = new Set(["downloading", "idle", "processing"]);
 
 /** Rendering uses exact database identity, never a case-folded/fuzzy matching key. */
-export function libraryAlbumRenderKey(album: Pick<Album, "album_artist" | "title">): string {
+export function libraryAlbumRenderKey(
+  album: Pick<Album, "album_artist" | "title">,
+): string {
   return JSON.stringify([album.album_artist, album.title]);
 }
 
-export function groupMissingSelection<T extends { album: string; track: { url: string } }>(
+export function groupMissingSelection<
+  T extends { album: string; track: { url: string } },
+>(
   tracks: readonly T[],
   canDownload: (url: string) => boolean,
 ): Map<string, T[]> {
@@ -25,7 +29,9 @@ export function groupMissingSelection<T extends { album: string; track: { url: s
   return groups;
 }
 
-export function isActiveLibraryDownload(d: Pick<DownloadProgress, "status" | "url">): boolean {
+export function isActiveLibraryDownload(
+  d: Pick<DownloadProgress, "status" | "url">,
+): boolean {
   return ACTIVE_STATUSES.has(d.status) && !d.url.startsWith("resolve:");
 }
 
@@ -36,29 +42,62 @@ export function findMissingTrackDownload(
 ): DownloadProgress | undefined {
   const title = normalizeAlbumTitle(track.title);
   const disc = track.disc_number ?? 1;
-  const metadataScore = (candidateTitle: string, candidateDisc?: number | null, candidateNumber?: number | null): number => {
+  const metadataScore = (
+    candidateTitle: string,
+    candidateDisc?: number | null,
+    candidateNumber?: number | null,
+  ): number => {
     if (!title || normalizeAlbumTitle(candidateTitle) !== title) return 0;
     if (candidateDisc != null && candidateDisc !== disc) return 0;
-    if (candidateNumber != null && track.track_number != null && candidateNumber !== track.track_number) return 0;
+    if (
+      candidateNumber != null &&
+      track.track_number != null &&
+      candidateNumber !== track.track_number
+    )
+      return 0;
     return candidateDisc != null ? 2 : 1;
   };
   let bestScore = 0;
   let matches: DownloadProgress[] = [];
   for (const download of downloads) {
     if (!isActiveLibraryDownload(download)) continue;
-    const progress = download.placement || download.itemType === "Track"
-      ? download.tracks.slice(0, 1)
-      : download.tracks.filter((item) => metadataScore(item.title, item.discNumber, item.trackNumber) > 0);
-    if (progress.length > 0 && progress.every((item) => item.status === "completed" || item.status === "failed")) continue;
+    const progress =
+      download.placement || download.itemType === "Track"
+        ? download.tracks.slice(0, 1)
+        : download.tracks.filter(
+            (item) =>
+              metadataScore(item.title, item.discNumber, item.trackNumber) > 0,
+          );
+    if (
+      progress.length > 0 &&
+      progress.every(
+        (item) => item.status === "completed" || item.status === "failed",
+      )
+    )
+      continue;
     let score: number;
     if (download.trackUrls?.length) {
-      score = track.url && download.trackUrls.some((url) => sameUrl(url, track.url)) ? 3 : 0;
+      score =
+        track.url && download.trackUrls.some((url) => sameUrl(url, track.url))
+          ? 3
+          : 0;
     } else if (track.url && sameUrl(download.url, track.url)) {
       score = 3;
     } else if (download.placement) {
-      score = metadataScore(download.placement.title, download.placement.disc_number, download.placement.track_number);
+      score = metadataScore(
+        download.placement.title,
+        download.placement.disc_number,
+        download.placement.track_number,
+      );
     } else {
-      score = download.tracks.reduce((best, item) => Math.max(best, metadataScore(item.title, item.discNumber, item.trackNumber)), 0);
+      score = download.tracks.reduce(
+        (best, item) =>
+          Math.max(
+            best,
+            metadataScore(item.title, item.discNumber, item.trackNumber),
+          ),
+        0,
+      );
     }
     if (score > bestScore) {
       bestScore = score;
@@ -85,17 +124,29 @@ export async function prepareAlbumDeletion(
   const songIds = new Set(album.songs.map((song) => song.id));
   const matching = downloads.filter((task) => {
     if (!ACTIVE_STATUSES.has(task.status)) return false;
-    if (task.replaceSongId !== undefined && songIds.has(task.replaceSongId)) return true;
-    if ([task.url, ...(task.trackUrls ?? [])].some((url) => {
-      const match = /^resolve:song:(\d+)$/.exec(url);
-      return match && songIds.has(Number(match[1]));
-    })) return true;
+    if (task.replaceSongId !== undefined && songIds.has(task.replaceSongId))
+      return true;
+    if (
+      [task.url, ...(task.trackUrls ?? [])].some((url) => {
+        const match = /^resolve:song:(\d+)$/.exec(url);
+        return match && songIds.has(Number(match[1]));
+      })
+    )
+      return true;
     if (linkedSource && sameUrl(task.url, linkedSource)) return true;
-    return unifiedAlbumKey(task.artistName, task.albumTitle) === unifiedAlbumKey(artist, album.title);
+    return (
+      unifiedAlbumKey(task.artistName, task.albumTitle) ===
+      unifiedAlbumKey(artist, album.title)
+    );
   });
   await Promise.all(matching.map((task) => cancel(task.id)));
   const albums = await fetchAlbums(artist);
-  return albums.find((item) => normalizeAlbumTitle(item.title) === normalizeAlbumTitle(album.title))?.songs ?? [];
+  return (
+    albums.find(
+      (item) =>
+        normalizeAlbumTitle(item.title) === normalizeAlbumTitle(album.title),
+    )?.songs ?? []
+  );
 }
 
 /** Finds the library album title an active download belongs to (by linked source URL first, then normalized album title). */
@@ -128,7 +179,8 @@ export interface IntegratedDownloadingTrack {
   trackNumber: number;
   discNumber: number;
   percent: number;
-  status: "pending" | "idle" | "downloading" | "completed" | "failed" | "cancelled";
+  status:
+    "pending" | "idle" | "downloading" | "completed" | "failed" | "cancelled";
   url?: string;
   platform: DownloadProgress["platform"];
   albumUrl: string;
@@ -160,7 +212,8 @@ export function extraDownloadingTracksForAlbum(
 ): IntegratedDownloadingTrack[] {
   const existingTitles = new Set<string>();
   for (const s of albumSongs) existingTitles.add(normalizeAlbumTitle(s.title));
-  for (const t of missingTrackTitles) existingTitles.add(normalizeAlbumTitle(t));
+  for (const t of missingTrackTitles)
+    existingTitles.add(normalizeAlbumTitle(t));
 
   const out: IntegratedDownloadingTrack[] = [];
   const seenDownloading = new Set<string>();
@@ -211,6 +264,8 @@ export function extraDownloadingTracksForAlbum(
     }
   }
 
-  out.sort((a, b) => a.discNumber - b.discNumber || a.trackNumber - b.trackNumber);
+  out.sort(
+    (a, b) => a.discNumber - b.discNumber || a.trackNumber - b.trackNumber,
+  );
   return out;
 }

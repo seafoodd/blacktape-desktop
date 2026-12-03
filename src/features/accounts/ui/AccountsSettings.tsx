@@ -2,7 +2,11 @@ import { useEffect, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { FaYoutube } from "react-icons/fa";
-import { MdCheckCircle, MdErrorOutline, MdRemoveCircleOutline } from "react-icons/md";
+import {
+  MdCheckCircle,
+  MdErrorOutline,
+  MdRemoveCircleOutline,
+} from "react-icons/md";
 import {
   EMPTY_ACCOUNT,
   describeAccount,
@@ -20,7 +24,10 @@ interface Props {
   buttonClassName: string;
 }
 
-const AccountRow = ({ info, buttonClassName }: { info: AccountProviderInfo } & Props) => {
+const AccountRow = ({
+  info,
+  buttonClassName,
+}: { info: AccountProviderInfo } & Props) => {
   const account = useAccountsStore((s) => s.accounts[info.id]) ?? EMPTY_ACCOUNT;
   const { check, connect, disconnect } = useAccountsStore();
   const busy = account.action !== null;
@@ -51,7 +58,8 @@ const AccountRow = ({ info, buttonClassName }: { info: AccountProviderInfo } & P
           {account.checkedAt && !busy && (
             <span className={styles.time}>
               {" "}
-              · {new Date(account.checkedAt).toLocaleTimeString([], {
+              ·{" "}
+              {new Date(account.checkedAt).toLocaleTimeString([], {
                 hour: "2-digit",
                 minute: "2-digit",
               })}
@@ -62,16 +70,28 @@ const AccountRow = ({ info, buttonClassName }: { info: AccountProviderInfo } & P
       <div className={styles.actions}>
         {/* Nothing to verify while signed out: Sign in is the only useful action. */}
         {account.status?.state !== "disconnected" && (
-          <button className={buttonClassName} onClick={() => check(info.id)} disabled={busy}>
+          <button
+            className={buttonClassName}
+            onClick={() => check(info.id)}
+            disabled={busy}
+          >
             Check
           </button>
         )}
         {state === "connected" ? (
-          <button className={buttonClassName} onClick={handleSignOut} disabled={busy}>
+          <button
+            className={buttonClassName}
+            onClick={handleSignOut}
+            disabled={busy}
+          >
             Sign out
           </button>
         ) : (
-          <button className={buttonClassName} onClick={() => connect(info.id)} disabled={busy}>
+          <button
+            className={buttonClassName}
+            onClick={() => connect(info.id)}
+            disabled={busy}
+          >
             Sign in
           </button>
         )}
@@ -98,7 +118,11 @@ export const AccountsSettings = ({ buttonClassName }: Props) => {
   return (
     <>
       {ACCOUNT_PROVIDERS.map((info) => (
-        <AccountRow key={info.id} info={info} buttonClassName={buttonClassName} />
+        <AccountRow
+          key={info.id}
+          info={info}
+          buttonClassName={buttonClassName}
+        />
       ))}
     </>
   );

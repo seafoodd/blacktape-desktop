@@ -7,7 +7,10 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useTrackStatus } from "@/shared/hooks/useDownloadStatus.ts";
 import { ContextMenu } from "@/shared/ui/context-menu";
 import { useStreamStore } from "@/features/preview/model/streamStore.ts";
-import { remoteTrackToStreamItem, type RemoteTrack } from "@/shared/lib/remote/remoteTrack.ts";
+import {
+  remoteTrackToStreamItem,
+  type RemoteTrack,
+} from "@/shared/lib/remote/remoteTrack.ts";
 import { openQualityMenu } from "@/features/download-quality/ui/QualityModal.tsx";
 import {
   buildRemoteTrackMenu,
@@ -31,7 +34,9 @@ const actions: RemoteTrackMenuActions = {
     void useStreamStore.getState().enqueue([remoteTrackToStreamItem(track)]);
   },
   playNext: (track) => {
-    void useStreamStore.getState().enqueue([remoteTrackToStreamItem(track)], { playNext: true });
+    void useStreamStore
+      .getState()
+      .enqueue([remoteTrackToStreamItem(track)], { playNext: true });
   },
   copyLink: (url) => {
     navigator.clipboard
@@ -65,7 +70,11 @@ const OpenMenu = ({ track, options, position, onClose }: OpenMenuProps) => {
     <ContextMenu
       position={position}
       onClose={onClose}
-      items={buildRemoteTrackMenu(track, { ...options, downloadState }, actions)}
+      items={buildRemoteTrackMenu(
+        track,
+        { ...options, downloadState },
+        actions,
+      )}
     />
   );
 };

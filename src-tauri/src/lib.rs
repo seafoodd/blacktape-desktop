@@ -9,8 +9,8 @@ pub mod favorites;
 pub mod library_index;
 mod lyrics;
 pub mod metadata;
-mod playlists;
 pub mod platforms;
+mod playlists;
 mod preview;
 pub mod resolver;
 pub mod scan;
@@ -35,12 +35,10 @@ use crate::audio::commands::{
 use crate::audio::media_controls::MediaControls;
 use crate::auth::youtube::{cookies_are_ready, launch_youtube_login};
 use crate::db::db::{Database, LIBRARY_DIR_KEY};
-use crate::utils::resolve_library_dir;
 use crate::db::schema::db_file_path;
 use crate::download::{DownloadPayload, DownloadQueue, DownloadTask, TaskRegistry};
 use crate::favorites::commands::{
-    add_favorites, get_favorite_ids, get_favorite_songs, remove_favorites,
-    toggle_favorite,
+    add_favorites, get_favorite_ids, get_favorite_songs, remove_favorites, toggle_favorite,
 };
 use crate::lyrics::{fetch_lyrics, fetch_lyrics_from_provider, LyricsSource};
 use crate::playlists::commands::{
@@ -51,6 +49,7 @@ use crate::playlists::commands::{
 use crate::search::full::{ArtistProfile, FullSearchPage, SearchCursor, SearchKind};
 use crate::search::SearchSuggestion;
 use crate::types::{Album, ArtistSummary, DownloadType, Platform};
+use crate::utils::resolve_library_dir;
 use audio::player::{lock_player, AudioPlayer, MAX_IN_MEMORY_BYTES};
 use std::error::Error;
 use std::sync::Mutex;
@@ -96,16 +95,17 @@ async fn scan_music(
     }
 
     let app_clone = app.clone();
-    let songs = scan::scan_music_dir_with_progress(dir.clone(), &covers_path, move |scanned, total| {
-        let _ = app_clone.emit(
-            "scan-progress",
-            serde_json::json!({
-                "phase": "scanning",
-                "scanned": scanned,
-                "total": total,
-            }),
-        );
-    });
+    let songs =
+        scan::scan_music_dir_with_progress(dir.clone(), &covers_path, move |scanned, total| {
+            let _ = app_clone.emit(
+                "scan-progress",
+                serde_json::json!({
+                    "phase": "scanning",
+                    "scanned": scanned,
+                    "total": total,
+                }),
+            );
+        });
     db.insert_songs(songs.clone())
         .await
         .map_err(|e| e.to_string())?;
@@ -155,8 +155,7 @@ async fn get_artist_albums(
         .map_err(|e| e.to_string())
 }
 
-static LATEST_SUGGESTION_SEQ: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(0);
+static LATEST_SUGGESTION_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// MusicBrainz is asked only once the query has stayed unchanged this long.
 const MUSICBRAINZ_TYPING_PAUSE: std::time::Duration = std::time::Duration::from_millis(500);
 
@@ -174,8 +173,13 @@ async fn get_search_suggestions(
     let mut tasks: JoinSet<Result<Vec<SearchSuggestion>, Box<dyn Error + Send + Sync>>> =
         JoinSet::new();
 
-    let enabled = |source| sources.as_ref().is_none_or(|sources| sources.contains(&source));
-    let want_canonical = enabled(search::progress::Source::Musicbrainz) && (platforms.contains(&Platform::Youtube) || platforms.len() > 1)
+    let enabled = |source| {
+        sources
+            .as_ref()
+            .is_none_or(|sources| sources.contains(&source))
+    };
+    let want_canonical = enabled(search::progress::Source::Musicbrainz)
+        && (platforms.contains(&Platform::Youtube) || platforms.len() > 1)
         && search::is_long_enough_for_musicbrainz(&query);
     let report = search_progress_events(app.clone(), "search-progress", request_id);
     for platform in platforms {
@@ -185,13 +189,20 @@ async fn get_search_suggestions(
             Platform::Soundcloud => search::progress::Source::Soundcloud,
             Platform::Local => continue,
         };
-        if !enabled(source) { continue; }
+        if !enabled(source) {
+            continue;
+        }
         let q = query.clone();
         let report = report.clone();
         tasks.spawn(async move {
-            use search::progress::{with_deadline, dropdown_deadline};
-            let request = with_deadline(dropdown_deadline(source), crate::platforms::search_dropdown(platform, &q));
-            search::cache::source_results(source, &q, &report, request).await.map_err(Into::into)
+            use search::progress::{dropdown_deadline, with_deadline};
+            let request = with_deadline(
+                dropdown_deadline(source),
+                crate::platforms::search_dropdown(platform, &q),
+            );
+            search::cache::source_results(source, &q, &report, request)
+                .await
+                .map_err(Into::into)
         });
     }
 
@@ -215,15 +226,26 @@ async fn get_search_suggestions(
                     std::time::Duration::from_millis(6000),
                 );
                 let request = search::progress::with_deadline(
-                    search::progress::dropdown_deadline(search::progress::Source::Musicbrainz), request);
+                    search::progress::dropdown_deadline(search::progress::Source::Musicbrainz),
+                    request,
+                );
                 let request = async { request.await.map(search::SourceResults::complete) };
-                search::cache::source_results(search::progress::Source::Musicbrainz, &q_mb, &report, request).await
+                search::cache::source_results(
+                    search::progress::Source::Musicbrainz,
+                    &q_mb,
+                    &report,
+                    request,
+                )
+                .await
             } else {
                 Err("The search was replaced by a newer one.".to_string())
             };
             answer.unwrap_or_else(|message| {
                 // Also sent for a replaced search, so that its incomplete results are not cached.
-                let _ = app_for_mb.emit("search-mb-warning", serde_json::json!({ "requestId": request_id, "message": message }));
+                let _ = app_for_mb.emit(
+                    "search-mb-warning",
+                    serde_json::json!({ "requestId": request_id, "message": message }),
+                );
                 Vec::new()
             })
         });
@@ -240,7 +262,10 @@ async fn get_search_suggestions(
     };
     let found = search::collect_suggestions(tasks, musicbrainz, |partial| {
         if LATEST_SUGGESTION_SEQ.load(Ordering::SeqCst) == seq {
-            let _ = app.emit("search-partial", serde_json::json!({ "requestId": request_id, "results": rank(partial.to_vec()) }));
+            let _ = app.emit(
+                "search-partial",
+                serde_json::json!({ "requestId": request_id, "results": rank(partial.to_vec()) }),
+            );
         }
     })
     .await;
@@ -254,7 +279,10 @@ fn search_progress_events(
     request_id: u64,
 ) -> search::progress::Report {
     std::sync::Arc::new(move |progress| {
-        let _ = app.emit(event, serde_json::json!({ "requestId": request_id, "progress": progress }));
+        let _ = app.emit(
+            event,
+            serde_json::json!({ "requestId": request_id, "progress": progress }),
+        );
     })
 }
 
@@ -276,12 +304,25 @@ async fn search_full(
     };
     let partial = |page: FullSearchPage| {
         if let Some(request_id) = request_id {
-            let _ = app.emit("search-full-partial", serde_json::json!({
-                "requestId": request_id, "kind": kind, "page": page,
-            }));
+            let _ = app.emit(
+                "search-full-partial",
+                serde_json::json!({
+                    "requestId": request_id, "kind": kind, "page": page,
+                }),
+            );
         }
     };
-    search::full::search_full_scoped(&query, kind, &platforms, cursor, cache_dir, &report, &partial, sources.as_deref()).await
+    search::full::search_full_scoped(
+        &query,
+        kind,
+        &platforms,
+        cursor,
+        cache_dir,
+        &report,
+        &partial,
+        sources.as_deref(),
+    )
+    .await
 }
 
 #[command]
@@ -743,7 +784,8 @@ async fn download(
                 title: initial_title,
                 track_number: Some(1),
                 disc_number: None,
-                url: (url.starts_with("http://") || url.starts_with("https://")).then(|| url.clone()),
+                url: (url.starts_with("http://") || url.starts_with("https://"))
+                    .then(|| url.clone()),
                 percent: 0,
                 status: "downloading".to_string(),
             }]
@@ -752,7 +794,9 @@ async fn download(
         },
     };
 
-    let automatic_quality = format.as_deref().is_none_or(|value| value.trim().is_empty());
+    let automatic_quality = format
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty());
     let resolved_format = match format {
         Some(f) if !f.trim().is_empty() => Some(f),
         _ => db_default_quality,
@@ -760,9 +804,13 @@ async fn download(
 
     task_registry.register_task(initial_state).await;
     task_registry.set_format(&id, resolved_format).await;
-    task_registry.set_automatic_quality(&id, automatic_quality).await;
+    task_registry
+        .set_automatic_quality(&id, automatic_quality)
+        .await;
     task_registry.set_overrides(&id, overrides).await;
-    task_registry.set_replace_song_id(&id, replace_song_id).await;
+    task_registry
+        .set_replace_song_id(&id, replace_song_id)
+        .await;
 
     let payload = match download_type {
         DownloadType::Album => match track_urls {
@@ -825,18 +873,29 @@ async fn get_album_preview(
                         if mb_release.cover_url.is_none() {
                             mb_release.cover_url = raw.cover_url.clone();
                         }
-                        crate::platforms::musicbrainz::seed_candidates_from_preview(&mut mb_release, &raw);
+                        crate::platforms::musicbrainz::seed_candidates_from_preview(
+                            &mut mb_release,
+                            &raw,
+                        );
                         upgraded = Some(mb_release);
                     }
                 }
-                upgraded.unwrap_or_else(|| crate::metadata::fallback::synthesize_canonical_from_preview(raw))
+                upgraded.unwrap_or_else(|| {
+                    crate::metadata::fallback::synthesize_canonical_from_preview(raw)
+                })
             }
             Err(err) => {
                 let mut recovered: Option<crate::metadata::types::CanonicalRelease> = None;
                 if !skip_mb_upgrade.unwrap_or(false) {
                     if let (Some(artist), Some(title)) = (
-                        fallback_artist.as_deref().map(str::trim).filter(|s| !s.is_empty()),
-                        fallback_title.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+                        fallback_artist
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty()),
+                        fallback_title
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty()),
                     ) {
                         tracing::warn!(
                             platform = ?detected_platform,
@@ -844,10 +903,16 @@ async fn get_album_preview(
                             error = %err,
                             "Platform album preview failed; falling back to MusicBrainz canonical lookup"
                         );
-                        if let Some(mb_release) = client.try_cached_canonical_for_album(artist, title).await {
+                        if let Some(mb_release) =
+                            client.try_cached_canonical_for_album(artist, title).await
+                        {
                             recovered = Some(mb_release);
-                        } else if let Some(rg_id) = client.find_matching_release_group_id(artist, title).await {
-                            if let Ok(mb_release) = client.fetch_canonical_release(&format!("rg:{rg_id}")).await {
+                        } else if let Some(rg_id) =
+                            client.find_matching_release_group_id(artist, title).await
+                        {
+                            if let Ok(mb_release) =
+                                client.fetch_canonical_release(&format!("rg:{rg_id}")).await
+                            {
                                 recovered = Some(mb_release);
                             }
                         }
@@ -881,9 +946,8 @@ async fn get_album_preview(
                 if cached_release.release_group_id.is_none() {
                     cached_release.release_group_id = canonical.release_group_id.clone();
                 }
-                let mut preview = crate::download::album_preview::canonical_release_to_preview(
-                    cached_release,
-                );
+                let mut preview =
+                    crate::download::album_preview::canonical_release_to_preview(cached_release);
                 preview.candidates_resolved = true;
                 return Ok(preview);
             }
@@ -900,8 +964,12 @@ async fn get_album_preview(
     let app_handle = app.clone();
     let album_url = initial_preview.url.clone();
     tokio::spawn(async move {
-        let complete = crate::resolver::resolve_release_candidates(&mut canonical, Some(&app_handle), &album_url)
-            .await;
+        let complete = crate::resolver::resolve_release_candidates(
+            &mut canonical,
+            Some(&app_handle),
+            &album_url,
+        )
+        .await;
         let client = crate::metadata::MusicBrainzClient::new(cache_dir);
         crate::resolver::persist_complete_release(&client, &canonical, complete).await;
         let _ = app_handle.emit(
@@ -1117,7 +1185,11 @@ pub fn run() {
 
     // Register native telemetry and scope the JavaScript bridge to Blacktape pages.
     if let Some(ref client) = _sentry_guard {
-        let dev_url = if tauri::is_dev() { context.config().build.dev_url.as_ref() } else { None };
+        let dev_url = if tauri::is_dev() {
+            context.config().build.dev_url.as_ref()
+        } else {
+            None
+        };
         builder = builder
             .plugin(tauri_plugin_sentry::init_with_no_injection(client))
             .plugin(telemetry::webview_bridge(dev_url));

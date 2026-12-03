@@ -31,7 +31,8 @@ pub const ALBUMS_FILTER_PARAMS: &str = "EgWKAQIYAWoKEAkQBRAKEAMQBA==";
 
 const SEARCH_URL: &str = "https://music.youtube.com/youtubei/v1/search?prettyPrint=false";
 const ORIGIN: &str = "https://music.youtube.com";
-const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0";
+const USER_AGENT: &str =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0";
 const CONSENT_COOKIE: &str = "SOCS=CAI";
 const WATCH_URL_PREFIX: &str = "https://youtube.com/watch?v=";
 const ARTIST_URL_PREFIX: &str = "https://youtube.com/browse/";
@@ -526,7 +527,8 @@ fn entry_to_suggestion(entry: Entry<'_>, shelf: bool) -> Option<SearchSuggestion
         }
         Kind::Artist => {
             let browse_id = browse_id?;
-            let (subscriber_count, audience_kind) = audience_from_segments(rest.iter().map(|s| s.text.as_str()));
+            let (subscriber_count, audience_kind) =
+                audience_from_segments(rest.iter().map(|s| s.text.as_str()));
 
             Some(SearchSuggestion {
                 item_type: ItemType::Artist,
@@ -648,8 +650,8 @@ fn best_thumbnail(container: Option<&Value>) -> String {
 
 /// Rewrites `...=w60-h60<rest>` to `...=w544-h544<rest>` for Google image hosts. Other urls unchanged.
 fn upscale_img(url: &str) -> String {
-    let is_google_img = url.contains("lh3.googleusercontent.com")
-        || url.contains("yt3.googleusercontent.com");
+    let is_google_img =
+        url.contains("lh3.googleusercontent.com") || url.contains("yt3.googleusercontent.com");
     if !is_google_img {
         return url.to_string();
     }
@@ -1023,7 +1025,8 @@ mod tests {
     fn card_rows_under_artist_card_take_the_card_artist() {
         // "Instant Crush" has no artist in its subtitle ("Song • 5:38"); the Daft Punk artist card fills it in.
         let items = parse_search_response(&fixture(UNFILTERED_DAFT_PUNK));
-        let crush = find_named(&items, "Instant Crush (feat. Julian Casablancas)").expect("row present");
+        let crush =
+            find_named(&items, "Instant Crush (feat. Julian Casablancas)").expect("row present");
         assert_eq!(crush.band_name, "Daft Punk");
         assert_eq!(crush.duration, Some(338));
     }
@@ -1104,7 +1107,10 @@ mod tests {
         assert_eq!(first.name, "...Baby One More Time");
         assert_eq!(first.band_name, "Britney Spears");
         assert_eq!(first.duration, Some(212));
-        assert_eq!(first.item_url_path, "https://youtube.com/watch?v=91Niv2q4gvc");
+        assert_eq!(
+            first.item_url_path,
+            "https://youtube.com/watch?v=91Niv2q4gvc"
+        );
     }
 
     #[test]
@@ -1114,7 +1120,10 @@ mod tests {
         assert!(is_track(radio));
         assert_eq!(radio.band_name, "Daft Punk");
         assert_eq!(radio.view_count, Some(857_000_000));
-        assert_eq!(radio.item_url_path, "https://youtube.com/watch?v=wU26xVT_vBU");
+        assert_eq!(
+            radio.item_url_path,
+            "https://youtube.com/watch?v=wU26xVT_vBU"
+        );
 
         let single = items
             .iter()
@@ -1198,7 +1207,10 @@ mod tests {
             json!("not a row"),
             json!({"unrelated": true}),
         ];
-        let resp = envelope(vec![shelf(rows.clone()), json!({"itemSectionRenderer": {"contents": rows}})]);
+        let resp = envelope(vec![
+            shelf(rows.clone()),
+            json!({"itemSectionRenderer": {"contents": rows}}),
+        ]);
         assert!(parse_search_response(&resp).is_empty());
     }
 
@@ -1223,14 +1235,26 @@ mod tests {
             list_row(
                 "Vid",
                 Some(watch("vidV")),
-                vec![text("Video"), bullet(), text("Artist X"), bullet(), text("5M views")],
+                vec![
+                    text("Video"),
+                    bullet(),
+                    text("Artist X"),
+                    bullet(),
+                    text("5M views"),
+                ],
                 None,
                 None,
             ),
             list_row(
                 "Album B",
                 Some(browse("MPREb_bbb")),
-                vec![text("Album"), bullet(), text("Artist X"), bullet(), text("2011")],
+                vec![
+                    text("Album"),
+                    bullet(),
+                    text("Artist X"),
+                    bullet(),
+                    text("2011"),
+                ],
                 None,
                 None,
             ),
@@ -1263,7 +1287,10 @@ mod tests {
         assert!(is_album(album));
         assert_eq!(album.year, Some(2011));
         assert_eq!(album.band_name, "Artist X");
-        assert_eq!(album.item_url_path, "https://music.youtube.com/browse/MPREb_bbb");
+        assert_eq!(
+            album.item_url_path,
+            "https://music.youtube.com/browse/MPREb_bbb"
+        );
 
         let artist = &items[2];
         assert!(is_artist(artist));
@@ -1318,7 +1345,10 @@ mod tests {
         assert_eq!(track.duration, Some(201));
         assert_eq!(track.view_count, Some(1_000_000));
         assert_eq!(track.item_url_path, "https://youtube.com/watch?v=vid1");
-        assert_eq!(track.img, "https://lh3.googleusercontent.com/abc=w544-h544-p-l90-rj");
+        assert_eq!(
+            track.img,
+            "https://lh3.googleusercontent.com/abc=w544-h544-p-l90-rj"
+        );
     }
 
     #[test]
@@ -1375,7 +1405,11 @@ mod tests {
         let unfiltered = vec![
             sugg(ItemType::Artist, "Ar", "https://youtube.com/browse/UC1"),
             sugg(ItemType::Track, "t1", "https://youtube.com/watch?v=vid1"),
-            sugg(ItemType::Album, "Al", "https://music.youtube.com/browse/MPREb_1"),
+            sugg(
+                ItemType::Album,
+                "Al",
+                "https://music.youtube.com/browse/MPREb_1",
+            ),
             sugg(ItemType::Track, "t2", "https://youtube.com/watch?v=vid2"),
         ];
         let merged = merge_results(unfiltered, Vec::new());
@@ -1387,7 +1421,11 @@ mod tests {
         let unfiltered = vec![
             sugg(ItemType::Artist, "Ar", "https://youtube.com/browse/UC1"),
             sugg(ItemType::Track, "t1", "https://youtube.com/watch?v=vid1"),
-            sugg(ItemType::Album, "Al", "https://music.youtube.com/browse/MPREb_1"),
+            sugg(
+                ItemType::Album,
+                "Al",
+                "https://music.youtube.com/browse/MPREb_1",
+            ),
             sugg(ItemType::Track, "t2", "https://youtube.com/watch?v=vid2"),
             sugg(ItemType::Track, "t3", "https://youtube.com/watch?v=vid3"),
         ];
@@ -1406,21 +1444,39 @@ mod tests {
             sugg(ItemType::Artist, "Ar", "https://youtube.com/browse/UC1"),
         ];
         // Songs list with no tracks at all changes nothing.
-        let only_album = vec![sugg(ItemType::Album, "x", "https://music.youtube.com/browse/MPREb_x")];
-        assert_eq!(names(&merge_results(unfiltered.clone(), only_album)), ["t1", "Ar"]);
+        let only_album = vec![sugg(
+            ItemType::Album,
+            "x",
+            "https://music.youtube.com/browse/MPREb_x",
+        )];
+        assert_eq!(
+            names(&merge_results(unfiltered.clone(), only_album)),
+            ["t1", "Ar"]
+        );
 
         // Non-track entries in a songs list that does have tracks are dropped.
         let mixed_songs = vec![
-            sugg(ItemType::Album, "x", "https://music.youtube.com/browse/MPREb_x"),
+            sugg(
+                ItemType::Album,
+                "x",
+                "https://music.youtube.com/browse/MPREb_x",
+            ),
             sugg(ItemType::Track, "s1", "https://youtube.com/watch?v=vid5"),
         ];
-        assert_eq!(names(&merge_results(unfiltered, mixed_songs)), ["Ar", "s1", "t1"]);
+        assert_eq!(
+            names(&merge_results(unfiltered, mixed_songs)),
+            ["Ar", "s1", "t1"]
+        );
     }
 
     #[test]
     fn merge_keeps_track_with_unparseable_url_as_leftover() {
         let unfiltered = vec![sugg(ItemType::Track, "odd", "https://example.com/x")];
-        let songs = vec![sugg(ItemType::Track, "s1", "https://youtube.com/watch?v=vid5")];
+        let songs = vec![sugg(
+            ItemType::Track,
+            "s1",
+            "https://youtube.com/watch?v=vid5",
+        )];
         assert_eq!(names(&merge_results(unfiltered, songs)), ["s1", "odd"]);
     }
 
@@ -1433,16 +1489,22 @@ mod tests {
 
     #[test]
     fn unfiltered_error_is_an_error_even_if_songs_succeed() {
-        let songs: Result<Vec<SearchSuggestion>, String> =
-            Ok(vec![sugg(ItemType::Track, "s", "https://youtube.com/watch?v=v")]);
+        let songs: Result<Vec<SearchSuggestion>, String> = Ok(vec![sugg(
+            ItemType::Track,
+            "s",
+            "https://youtube.com/watch?v=v",
+        )]);
         let result = combine_outcomes(Err("boom".to_string()), songs);
         assert_eq!(result.unwrap_err(), "boom");
     }
 
     #[test]
     fn songs_error_is_ignored() {
-        let unfiltered: Result<Vec<SearchSuggestion>, String> =
-            Ok(vec![sugg(ItemType::Artist, "Ar", "https://youtube.com/browse/UC1")]);
+        let unfiltered: Result<Vec<SearchSuggestion>, String> = Ok(vec![sugg(
+            ItemType::Artist,
+            "Ar",
+            "https://youtube.com/browse/UC1",
+        )]);
         let songs: Result<Vec<SearchSuggestion>, String> = Err("timeout".to_string());
         let merged = combine_outcomes(unfiltered, songs).expect("unfiltered succeeded");
         assert_eq!(names(&merged), ["Ar"]);
@@ -1452,10 +1514,17 @@ mod tests {
     fn both_ok_are_merged() {
         let unfiltered: Result<Vec<SearchSuggestion>, String> = Ok(vec![
             sugg(ItemType::Track, "t1", "https://youtube.com/watch?v=vid1"),
-            sugg(ItemType::Album, "Al", "https://music.youtube.com/browse/MPREb_1"),
+            sugg(
+                ItemType::Album,
+                "Al",
+                "https://music.youtube.com/browse/MPREb_1",
+            ),
         ]);
-        let songs: Result<Vec<SearchSuggestion>, String> =
-            Ok(vec![sugg(ItemType::Track, "s1", "https://youtube.com/watch?v=vid1")]);
+        let songs: Result<Vec<SearchSuggestion>, String> = Ok(vec![sugg(
+            ItemType::Track,
+            "s1",
+            "https://youtube.com/watch?v=vid1",
+        )]);
         let merged = combine_outcomes(unfiltered, songs).expect("ok");
         assert_eq!(names(&merged), ["Al", "s1"]);
     }
@@ -1493,7 +1562,10 @@ mod tests {
             audience_from_segments(["1.7K subscribers"].into_iter()),
             (Some(1_700), Some("subscribers"))
         );
-        assert_eq!(audience_from_segments(["5K"].into_iter()), (Some(5_000), None));
+        assert_eq!(
+            audience_from_segments(["5K"].into_iter()),
+            (Some(5_000), None)
+        );
         assert_eq!(audience_from_segments(["Artist"].into_iter()), (None, None));
     }
 }

@@ -1,5 +1,7 @@
 use crate::download::types::TrackDownload;
-use librqbit::{AddTorrent, AddTorrentOptions, AddTorrentResponse, ManagedTorrent, Session, SessionOptions};
+use librqbit::{
+    AddTorrent, AddTorrentOptions, AddTorrentResponse, ManagedTorrent, Session, SessionOptions,
+};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
@@ -195,7 +197,9 @@ impl SwarmWatch {
 
     fn waiting_message(&self, now: Instant) -> String {
         let idle = now.saturating_duration_since(self.last_data).as_secs();
-        let SwarmSample { found, connected, .. } = self.seen;
+        let SwarmSample {
+            found, connected, ..
+        } = self.seen;
         if self.has_data() {
             format!("Waiting for torrent data ({idle}s, connected peers: {connected})...")
         } else {
@@ -236,8 +240,12 @@ impl TorrentStagingCleanup {
 impl Drop for TorrentStagingCleanup {
     fn drop(&mut self) {
         let dir = std::mem::take(&mut self.0);
-        if dir.as_os_str().is_empty() { return; }
-        tokio::spawn(async move { remove_torrent_directory(&dir).await; });
+        if dir.as_os_str().is_empty() {
+            return;
+        }
+        tokio::spawn(async move {
+            remove_torrent_directory(&dir).await;
+        });
     }
 }
 
@@ -253,14 +261,18 @@ impl TorrentJob {
 
 impl Drop for TorrentJob {
     fn drop(&mut self) {
-        if self.cleaned { return; }
+        if self.cleaned {
+            return;
+        }
         let mut cleanup = Self {
             dir: self.dir.clone(),
             torrent: self.torrent.take(),
             cleaned: false,
         };
         self.cleaned = true;
-        tokio::spawn(async move { cleanup.clean().await; });
+        tokio::spawn(async move {
+            cleanup.clean().await;
+        });
     }
 }
 
@@ -284,7 +296,11 @@ where
 
 /// Runs the patient request once and repeats the quick one beside it while that finds nothing. The first
 /// finished download wins; a request that fails without data leaves the other one to finish.
-async fn race_lanes<T, P, Q, QuickFut>(winner: &Winner, patient: P, mut quick: Q) -> Result<T, String>
+async fn race_lanes<T, P, Q, QuickFut>(
+    winner: &Winner,
+    patient: P,
+    mut quick: Q,
+) -> Result<T, String>
 where
     P: std::future::Future<Output = Result<T, TransferError>>,
     Q: FnMut() -> QuickFut,
@@ -354,7 +370,10 @@ async fn reset_dht_session() {
     sessions.retain(|config, _| config.disable_dht);
 }
 
-async fn get_or_init_session(cache_root: PathBuf, disable_dht: bool) -> Result<Arc<Session>, String> {
+async fn get_or_init_session(
+    cache_root: PathBuf,
+    disable_dht: bool,
+) -> Result<Arc<Session>, String> {
     let desired = SessionConfig {
         cache_root: cache_root.clone(),
         disable_dht,
@@ -452,20 +471,39 @@ pub async fn download_torrent_files(
             let race_winner = Arc::clone(&race_winner);
             async move {
                 download_one_torrent(
-                    &app, &task_id, &library_dir, &source, &reqs, total_task_tracks,
-                    completed_counter, track_sender, Some((idx, race_winner)),
-                ).await
+                    &app,
+                    &task_id,
+                    &library_dir,
+                    &source,
+                    &reqs,
+                    total_task_tracks,
+                    completed_counter,
+                    track_sender,
+                    Some((idx, race_winner)),
+                )
+                .await
             }
-        }).await;
+        })
+        .await;
         match race_result {
-            Ok(result) if result.failed_tracks.is_empty() && result.failure.is_none() => return Ok(result),
+            Ok(result) if result.failed_tracks.is_empty() && result.failure.is_none() => {
+                return Ok(result)
+            }
             Ok(result) => {
                 let mut completed = result.completed;
-                let failed: HashSet<_> = result.failed_tracks.iter().map(|(index, _)| *index).collect();
+                let failed: HashSet<_> = result
+                    .failed_tracks
+                    .iter()
+                    .map(|(index, _)| *index)
+                    .collect();
                 let mut pending = requests.to_vec();
                 pending.retain(|request| failed.contains(&request.track_index));
                 if pending.is_empty() {
-                    return Ok(TorrentTransferResult { completed, failed_tracks: Vec::new(), failure: None });
+                    return Ok(TorrentTransferResult {
+                        completed,
+                        failed_tracks: Vec::new(),
+                        failure: None,
+                    });
                 }
                 if let Some((next, mapped)) = common_alternate(&pending, &attempted) {
                     let tail = download_with_alternates(&next, &mapped, |source, reqs, retry| {
@@ -493,7 +531,10 @@ pub async fn download_torrent_files(
                 return Ok(TorrentTransferResult {
                     completed,
                     failure: result.failure,
-                    failed_tracks: pending.into_iter().map(|req| (req.track_index, req.track)).collect(),
+                    failed_tracks: pending
+                        .into_iter()
+                        .map(|req| (req.track_index, req.track))
+                        .collect(),
                 });
             }
             Err(error) if error == "Task cancelled" => return Err(error),
@@ -504,11 +545,20 @@ pub async fn download_torrent_files(
                         let track_sender = track_sender.clone();
                         async move {
                             download_one_torrent(
-                                app, task_id, library_dir, &source, &reqs, total_task_tracks,
-                                completed_counter, track_sender, None,
-                            ).await
+                                app,
+                                task_id,
+                                library_dir,
+                                &source,
+                                &reqs,
+                                total_task_tracks,
+                                completed_counter,
+                                track_sender,
+                                None,
+                            )
+                            .await
                         }
-                    }).await;
+                    })
+                    .await;
                 }
                 return Err(primary_err);
             }
@@ -521,16 +571,29 @@ pub async fn download_torrent_files(
         async move {
             if retry {
                 emit_task_progress(
-                    Some(app), task_id, completed_counter.load(std::sync::atomic::Ordering::SeqCst),
-                    total_task_tracks, "Retrying torrent with another release at the selected quality…",
-                ).await;
+                    Some(app),
+                    task_id,
+                    completed_counter.load(std::sync::atomic::Ordering::SeqCst),
+                    total_task_tracks,
+                    "Retrying torrent with another release at the selected quality…",
+                )
+                .await;
             }
             download_one_torrent(
-                app, task_id, library_dir, &source, &pending, total_task_tracks,
-                completed_counter, track_sender, None,
-            ).await
+                app,
+                task_id,
+                library_dir,
+                &source,
+                &pending,
+                total_task_tracks,
+                completed_counter,
+                track_sender,
+                None,
+            )
+            .await
         }
-    }).await
+    })
+    .await
 }
 
 async fn race_candidate_torrents<F, Fut>(
@@ -620,7 +683,11 @@ where
         let failure = match result {
             Ok(result) => {
                 completed.extend(result.completed);
-                let failed: HashSet<_> = result.failed_tracks.iter().map(|(index, _)| *index).collect();
+                let failed: HashSet<_> = result
+                    .failed_tracks
+                    .iter()
+                    .map(|(index, _)| *index)
+                    .collect();
                 pending.retain(|request| failed.contains(&request.track_index));
                 result.failure
             }
@@ -628,7 +695,11 @@ where
             Err(error) => Some(error),
         };
         if pending.is_empty() {
-            return Ok(TorrentTransferResult { completed, failed_tracks: Vec::new(), failure: None });
+            return Ok(TorrentTransferResult {
+                completed,
+                failed_tracks: Vec::new(),
+                failure: None,
+            });
         }
         if retry < 5 {
             if let Some((next, requests)) = common_alternate(&pending, &attempted) {
@@ -644,8 +715,12 @@ where
             }
         }
         return Ok(TorrentTransferResult {
-            completed, failure,
-            failed_tracks: pending.into_iter().map(|request| (request.track_index, request.track)).collect(),
+            completed,
+            failure,
+            failed_tracks: pending
+                .into_iter()
+                .map(|request| (request.track_index, request.track))
+                .collect(),
         });
     }
     unreachable!("the last bounded attempt returns")
@@ -657,23 +732,27 @@ fn common_alternate(
 ) -> Option<(String, Vec<TorrentFileRequest>)> {
     let first = requests.first()?.track.torrent_target.as_ref()?;
     first.alternatives.iter().find_map(|candidate| {
-        if attempted.contains(&candidate.magnet_uri) || candidate.quality_tier != first.quality_tier {
+        if attempted.contains(&candidate.magnet_uri) || candidate.quality_tier != first.quality_tier
+        {
             return None;
         }
-        let mapped = requests.iter().map(|request| {
-            let primary = request.track.torrent_target.as_ref()?;
-            let replacement = primary.alternatives.iter().find(|alternative| {
-                alternative.info_hash == candidate.info_hash
-                    && alternative.magnet_uri == candidate.magnet_uri
-                    && alternative.quality_tier == primary.quality_tier
-            })?;
-            Some(TorrentFileRequest {
-                track_index: request.track_index,
-                file_index: replacement.file_index,
-                file_size: replacement.file_size,
-                track: request.track.clone(),
+        let mapped = requests
+            .iter()
+            .map(|request| {
+                let primary = request.track.torrent_target.as_ref()?;
+                let replacement = primary.alternatives.iter().find(|alternative| {
+                    alternative.info_hash == candidate.info_hash
+                        && alternative.magnet_uri == candidate.magnet_uri
+                        && alternative.quality_tier == primary.quality_tier
+                })?;
+                Some(TorrentFileRequest {
+                    track_index: request.track_index,
+                    file_index: replacement.file_index,
+                    file_size: replacement.file_size,
+                    track: request.track.clone(),
+                })
             })
-        }).collect::<Option<Vec<_>>>()?;
+            .collect::<Option<Vec<_>>>()?;
         Some((candidate.magnet_uri.clone(), mapped))
     })
 }
@@ -693,12 +772,24 @@ async fn download_one_torrent(
     let mut peer_requests = requests.to_vec();
     if let Some(item) = super::web_seed::archive_item(locator) {
         match download_archive_seed(
-            Some(app), task_id, library_dir, locator, &item, requests, total_task_tracks,
-            &completed_counter, track_sender.as_ref(),
-        ).await {
-            Ok(result) if result.failed_tracks.is_empty() && result.failure.is_none() => return Ok(result),
+            Some(app),
+            task_id,
+            library_dir,
+            locator,
+            &item,
+            requests,
+            total_task_tracks,
+            &completed_counter,
+            track_sender.as_ref(),
+        )
+        .await
+        {
+            Ok(result) if result.failed_tracks.is_empty() && result.failure.is_none() => {
+                return Ok(result)
+            }
             Ok(result) => {
-                let failed_indices: HashSet<usize> = result.failed_tracks.iter().map(|(idx, _)| *idx).collect();
+                let failed_indices: HashSet<usize> =
+                    result.failed_tracks.iter().map(|(idx, _)| *idx).collect();
                 archive_completed = result.completed;
                 peer_requests.retain(|req| failed_indices.contains(&req.track_index));
                 tracing::debug!(
@@ -709,7 +800,9 @@ async fn download_one_torrent(
                 );
             }
             Err(error) if error == "Task cancelled" => return Err(error),
-            Err(error) => tracing::debug!(task_id, %error, "Archive web seed unavailable; trying peers"),
+            Err(error) => {
+                tracing::debug!(task_id, %error, "Archive web seed unavailable; trying peers")
+            }
         }
     }
     if peer_requests.is_empty() {
@@ -722,14 +815,24 @@ async fn download_one_torrent(
     let winner = Winner::default();
     let attempt = |lane| {
         transfer_attempt(
-            Some(app), task_id, library_dir, locator, &peer_requests, total_task_tracks,
-            Arc::clone(&completed_counter), track_sender.clone(), lane, &winner,
+            Some(app),
+            task_id,
+            library_dir,
+            locator,
+            &peer_requests,
+            total_task_tracks,
+            Arc::clone(&completed_counter),
+            track_sender.clone(),
+            lane,
+            &winner,
             race.as_ref().map(|(idx, w)| (*idx, w.as_ref())),
         )
     };
     let mut peer_res = if super::rutracker::topic(locator).is_some() {
         // RuTracker torrents share one session, where a second request would only collide with the first.
-        retry_once_without_peers(|| attempt(Lane::Patient)).await.map_err(TransferError::into_message)?
+        retry_once_without_peers(|| attempt(Lane::Patient))
+            .await
+            .map_err(TransferError::into_message)?
     } else {
         race_lanes(&winner, attempt(Lane::Patient), || attempt(Lane::Quick)).await?
     };
@@ -755,23 +858,42 @@ async fn download_archive_seed(
     if is_task_cancelled(app, task_id).await {
         return Err("Task cancelled".into());
     }
-    let target = requests.first().and_then(|request| target_for_request(request, locator))
+    let target = requests
+        .first()
+        .and_then(|request| target_for_request(request, locator))
         .ok_or("Archive web seed requires a matched torrent.")?;
     if super::inspect::cached_torrent_bytes(locator).is_none() {
         super::inspect::inspect(locator).await?;
     }
-    let bytes = super::inspect::cached_torrent_bytes(locator).ok_or("Missing Archive torrent metadata.")?;
+    let bytes =
+        super::inspect::cached_torrent_bytes(locator).ok_or("Missing Archive torrent metadata.")?;
     let inspected = super::inspect::parse_metainfo(&bytes, Some(&target.info_hash))?;
     for request in requests {
-        let file = inspected.tracks.iter().find(|file| file.file_index == request.file_index);
-        if !file.is_some_and(|file| selected_file_matches(request, locator, &file.file_path, file.size_bytes)) {
+        let file = inspected
+            .tracks
+            .iter()
+            .find(|file| file.file_index == request.file_index);
+        if !file.is_some_and(|file| {
+            selected_file_matches(request, locator, &file.file_path, file.size_bytes)
+        }) {
             return Err("The selected track no longer matches the torrent file list.".into());
         }
     }
-    let seed = Arc::new(super::web_seed::ArchiveSeed::parse(&bytes, item, &target.info_hash)?);
+    let seed = Arc::new(super::web_seed::ArchiveSeed::parse(
+        &bytes,
+        item,
+        &target.info_hash,
+    )?);
     let staging = torrent_staging_dir(&torrent_cache_root(library_dir), task_id);
     std::fs::create_dir_all(&staging).map_err(|_| "Could not create web seed staging folder.")?;
-    emit_task_progress(app, task_id, counter.load(Ordering::SeqCst), total_tracks, "Downloading from Archive web seed…").await;
+    emit_task_progress(
+        app,
+        task_id,
+        counter.load(Ordering::SeqCst),
+        total_tracks,
+        "Downloading from Archive web seed…",
+    )
+    .await;
 
     let concurrency = Arc::new(tokio::sync::Semaphore::new(3));
     let mut join_set = tokio::task::JoinSet::new();
@@ -786,49 +908,101 @@ async fn download_archive_seed(
         let track_index = request.track_index;
         let task_id_outer = task_id.clone();
         let abort_handle = join_set.spawn(async move {
-            let _guard = permit.acquire().await.map_err(|_| (request.track_index, request.track.clone(), "Task cancelled".to_string()))?;
+            let _guard = permit.acquire().await.map_err(|_| {
+                (
+                    request.track_index,
+                    request.track.clone(),
+                    "Task cancelled".to_string(),
+                )
+            })?;
             if is_task_cancelled(app_handle.as_ref(), &task_id).await {
-                return Err((request.track_index, request.track.clone(), "Task cancelled".to_string()));
+                return Err((
+                    request.track_index,
+                    request.track.clone(),
+                    "Task cancelled".to_string(),
+                ));
             }
             if is_track_cancelled(app_handle.as_ref(), &task_id, request.track_index).await {
-                return Err((request.track_index, request.track.clone(), "Track cancelled".to_string()));
+                return Err((
+                    request.track_index,
+                    request.track.clone(),
+                    "Track cancelled".to_string(),
+                ));
             }
-            let source = request.track.torrent_target.as_ref()
-                .and_then(|target| std::iter::once(target).chain(&target.alternatives).find(|source| source.magnet_uri == locator));
-            let extension = source.and_then(|source| std::path::Path::new(&source.file_path).extension())
-                .and_then(|ext| ext.to_str()).filter(|ext| ext.len() <= 8 && ext.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+            let source = request.track.torrent_target.as_ref().and_then(|target| {
+                std::iter::once(target)
+                    .chain(&target.alternatives)
+                    .find(|source| source.magnet_uri == locator)
+            });
+            let extension = source
+                .and_then(|source| std::path::Path::new(&source.file_path).extension())
+                .and_then(|ext| ext.to_str())
+                .filter(|ext| {
+                    ext.len() <= 8 && ext.bytes().all(|byte| byte.is_ascii_alphanumeric())
+                })
                 .unwrap_or("flac");
             let path = staging.join(format!("web-{}.{extension}", Uuid::new_v4()));
             let app_for_progress = app_handle.clone();
             let task_for_progress = task_id.clone();
             let track_index = request.track_index;
             let track_title = request.track.title.clone();
-            let result = seed.transfer(request.file_index, request.file_size, &path, move |percent| {
-                let app_p = app_for_progress.clone();
-                let task_p = task_for_progress.clone();
-                let title_p = track_title.clone();
-                async move {
-                    if is_track_cancelled(app_p.as_ref(), &task_p, track_index).await { return false; }
-                    emit_track_progress(app_p.as_ref(), &task_p, track_index, &title_p, percent).await;
-                    true
-                }
-            }).await;
-            if let Some(registry) = app_handle.as_ref().and_then(|a| a.try_state::<crate::download::TaskRegistry>()) {
-                registry.clear_track_abort_handle(&task_id, track_index).await;
+            let result = seed
+                .transfer(
+                    request.file_index,
+                    request.file_size,
+                    &path,
+                    move |percent| {
+                        let app_p = app_for_progress.clone();
+                        let task_p = task_for_progress.clone();
+                        let title_p = track_title.clone();
+                        async move {
+                            if is_track_cancelled(app_p.as_ref(), &task_p, track_index).await {
+                                return false;
+                            }
+                            emit_track_progress(
+                                app_p.as_ref(),
+                                &task_p,
+                                track_index,
+                                &title_p,
+                                percent,
+                            )
+                            .await;
+                            true
+                        }
+                    },
+                )
+                .await;
+            if let Some(registry) = app_handle
+                .as_ref()
+                .and_then(|a| a.try_state::<crate::download::TaskRegistry>())
+            {
+                registry
+                    .clear_track_abort_handle(&task_id, track_index)
+                    .await;
             }
             match result {
                 Ok(()) => {
-                    if is_track_cancelled(app_handle.as_ref(), &task_id, request.track_index).await {
+                    if is_track_cancelled(app_handle.as_ref(), &task_id, request.track_index).await
+                    {
                         let _ = tokio::fs::remove_file(&path).await;
-                        Err((request.track_index, request.track, "Track cancelled".to_string()))
+                        Err((
+                            request.track_index,
+                            request.track,
+                            "Track cancelled".to_string(),
+                        ))
                     } else {
                         Ok((path, request.track, request.track_index))
                     }
                 }
                 Err(error) => {
                     let _ = tokio::fs::remove_file(&path).await;
-                    if is_track_cancelled(app_handle.as_ref(), &task_id, request.track_index).await {
-                        Err((request.track_index, request.track, "Track cancelled".to_string()))
+                    if is_track_cancelled(app_handle.as_ref(), &task_id, request.track_index).await
+                    {
+                        Err((
+                            request.track_index,
+                            request.track,
+                            "Track cancelled".to_string(),
+                        ))
                     } else {
                         Err((request.track_index, request.track, error))
                     }
@@ -836,7 +1010,9 @@ async fn download_archive_seed(
             }
         });
         if let Some(registry) = app.and_then(|a| a.try_state::<crate::download::TaskRegistry>()) {
-            registry.set_track_abort_handle(&task_id_outer, track_index, abort_handle).await;
+            registry
+                .set_track_abort_handle(&task_id_outer, track_index, abort_handle)
+                .await;
         }
     }
 
@@ -849,7 +1025,14 @@ async fn download_archive_seed(
             Ok(Ok((path, track, index))) => {
                 emit_track_progress(app, task_id, index, &track.title, 100).await;
                 let current = counter.fetch_add(1, Ordering::SeqCst) + 1;
-                emit_task_progress(app, task_id, current, total_tracks, "Downloaded from Archive web seed").await;
+                emit_task_progress(
+                    app,
+                    task_id,
+                    current,
+                    total_tracks,
+                    "Downloaded from Archive web seed",
+                )
+                .await;
                 if let Some(sender) = sender {
                     let _ = sender.send((path.clone(), track.clone(), index)).await;
                 }
@@ -891,20 +1074,34 @@ async fn download_archive_seed(
     })
 }
 
-fn selected_file_matches(request: &TorrentFileRequest, locator: &str, path: &str, size: u64) -> bool {
-    if request.track.torrent_target.is_none() { return true; }
-    let Some(expected) = target_for_request(request, locator) else { return false };
+fn selected_file_matches(
+    request: &TorrentFileRequest,
+    locator: &str,
+    path: &str,
+    size: u64,
+) -> bool {
+    if request.track.torrent_target.is_none() {
+        return true;
+    }
+    let Some(expected) = target_for_request(request, locator) else {
+        return false;
+    };
     let actual = path.replace('\\', "/");
     let expected_path = expected.file_path.replace('\\', "/");
     size == expected.file_size
-        && (actual == expected_path || actual.strip_suffix(&expected_path).is_some_and(|prefix| prefix.ends_with('/')))
+        && (actual == expected_path
+            || actual
+                .strip_suffix(&expected_path)
+                .is_some_and(|prefix| prefix.ends_with('/')))
 }
 
 fn target_for_request<'a>(
-    request: &'a TorrentFileRequest, locator: &str,
+    request: &'a TorrentFileRequest,
+    locator: &str,
 ) -> Option<&'a crate::download::types::TorrentTarget> {
     let target = request.track.torrent_target.as_ref()?;
-    std::iter::once(target).chain(&target.alternatives)
+    std::iter::once(target)
+        .chain(&target.alternatives)
         .find(|item| item.magnet_uri == locator && item.file_index == request.file_index)
 }
 
@@ -936,9 +1133,15 @@ async fn transfer_attempt(
     }
     let rutracker_bytes = if let Some(topic) = super::rutracker::topic(locator) {
         let app = app.ok_or("RuTracker browser session is unavailable.".to_string())?;
-        let expected = requests.first().and_then(|request| target_for_request(request, locator))
+        let expected = requests
+            .first()
+            .and_then(|request| target_for_request(request, locator))
             .ok_or("RuTracker track has no verified torrent metadata.".to_string())?;
-        Some(super::rutracker::torrent(app, topic, Some(&expected.info_hash)).await?.1)
+        Some(
+            super::rutracker::torrent(app, topic, Some(&expected.info_hash))
+                .await?
+                .1,
+        )
     } else {
         // Validate scheme before the locator is used.
         super::inspect::normalize_locator_for_download(locator)?;
@@ -950,7 +1153,11 @@ async fn transfer_attempt(
     let _ = crate::utils::set_hidden(&temp_root, true);
     let cache_root = torrent_cache_root(library_dir);
     let job_dir = cache_root.join(format!("job-{}", Uuid::new_v4()));
-    let mut job = TorrentJob { dir: job_dir.clone(), torrent: None, cleaned: false };
+    let mut job = TorrentJob {
+        dir: job_dir.clone(),
+        torrent: None,
+        cleaned: false,
+    };
     std::fs::create_dir_all(&job_dir)
         .map_err(|e| format!("Failed creating torrent job folder: {e}"))?;
     let staging_dir = torrent_staging_dir(&cache_root, task_id);
@@ -963,14 +1170,31 @@ async fn transfer_attempt(
     let added = if let Some(bytes) = rutracker_bytes {
         match get_or_init_session(cache_root.join("rutracker"), false).await {
             Ok(session) => try_add_torrent(
-                app, task_id, &session, locator, Some(bytes), &only_files, &job_dir,
-                total_task_tracks, Some("Connecting to RuTracker peers"), lane.start_timeout(),
-            ).await.map(|handle| (session, handle)),
+                app,
+                task_id,
+                &session,
+                locator,
+                Some(bytes),
+                &only_files,
+                &job_dir,
+                total_task_tracks,
+                Some("Connecting to RuTracker peers"),
+                lane.start_timeout(),
+            )
+            .await
+            .map(|handle| (session, handle)),
             Err(error) => Err(error),
         }
     } else {
         add_torrent(
-            app, task_id, &cache_root, &job_dir, locator, &only_files, total_task_tracks, lane,
+            app,
+            task_id,
+            &cache_root,
+            &job_dir,
+            locator,
+            &only_files,
+            total_task_tracks,
+            lane,
         )
         .await
     };
@@ -983,11 +1207,17 @@ async fn transfer_attempt(
     };
     job.torrent = Some((Arc::clone(&session), handle.id()));
     let hash = handle.info_hash().as_string();
-    if requests.iter().filter_map(|request| target_for_request(request, locator))
+    if requests
+        .iter()
+        .filter_map(|request| target_for_request(request, locator))
         .any(|target| !target.info_hash.eq_ignore_ascii_case(&hash))
     {
         job.clean().await;
-        return Err("Torrent metadata has changed since the tracks were matched.".to_string().into());
+        return Err(
+            "Torrent metadata has changed since the tracks were matched."
+                .to_string()
+                .into(),
+        );
     }
 
     let init_started = Instant::now();
@@ -996,11 +1226,8 @@ async fn transfer_attempt(
         if is_task_cancelled(app, task_id).await {
             break Err("Task cancelled".to_string());
         }
-        if let Ok(Ok(())) = tokio::time::timeout(
-            Duration::from_millis(250),
-            handle.wait_until_initialized(),
-        )
-        .await
+        if let Ok(Ok(())) =
+            tokio::time::timeout(Duration::from_millis(250), handle.wait_until_initialized()).await
         {
             break Ok(());
         }
@@ -1102,12 +1329,15 @@ async fn transfer_attempt(
         let live = stats.live.as_ref().map(|live| &live.snapshot);
         let now = Instant::now();
         let verified_before = watch.seen.verified;
-        watch.observe(SwarmSample {
-            verified: stats.progress_bytes,
-            fetched: live.map_or(0, |live| live.fetched_bytes),
-            found: live.map_or(0, |live| live.peer_stats.seen),
-            connected: live.map_or(0, |live| live.peer_stats.live),
-        }, now);
+        watch.observe(
+            SwarmSample {
+                verified: stats.progress_bytes,
+                fetched: live.map_or(0, |live| live.fetched_bytes),
+                found: live.map_or(0, |live| live.peer_stats.seen),
+                connected: live.map_or(0, |live| live.peer_stats.live),
+            },
+            now,
+        );
         // Checked before any file is staged, so only one request ever hands tracks on.
         let undecided = winner.holder().is_none();
         let has_verified = watch.has_verified_data() || stats.finished;
@@ -1118,30 +1348,57 @@ async fn transfer_attempt(
             break;
         }
         if undecided && winner.holder().is_some() {
-            let SwarmSample { found, connected, .. } = watch.seen;
+            let SwarmSample {
+                found, connected, ..
+            } = watch.seen;
             tracing::info!(task_id, ?lane, found, connected, "Torrent data arrived");
         }
         if !stats.finished {
             if let Some(stall) = watch.stall(now) {
-                let SwarmSample { verified, fetched, found, connected } = watch.seen;
-                tracing::warn!(task_id, ?lane, ?stall, found, connected, fetched, verified, "Torrent download stalled");
+                let SwarmSample {
+                    verified,
+                    fetched,
+                    found,
+                    connected,
+                } = watch.seen;
+                tracing::warn!(
+                    task_id,
+                    ?lane,
+                    ?stall,
+                    found,
+                    connected,
+                    fetched,
+                    verified,
+                    "Torrent download stalled"
+                );
                 match stall {
                     Stall::NoPeers => no_peers = true,
                     // The quick request simply asks again.
                     Stall::SilentPeers if lane == Lane::Quick => no_peers = true,
-                    Stall::Interrupted if lane == Lane::Quick && !watch.has_verified_data() => no_peers = true,
-                    Stall::SilentPeers => transfer_failure = Some(
-                        "Peers were found for the selected torrent, but none sent data.".into(),
-                    ),
-                    Stall::Interrupted => transfer_failure = Some(
-                        "Torrent download stalled while waiting for remaining data.".into(),
-                    ),
+                    Stall::Interrupted if lane == Lane::Quick && !watch.has_verified_data() => {
+                        no_peers = true
+                    }
+                    Stall::SilentPeers => {
+                        transfer_failure = Some(
+                            "Peers were found for the selected torrent, but none sent data.".into(),
+                        )
+                    }
+                    Stall::Interrupted => {
+                        transfer_failure = Some(
+                            "Torrent download stalled while waiting for remaining data.".into(),
+                        )
+                    }
                 }
                 break;
             }
             let reports_lane = winner.holder().unwrap_or(Lane::Patient) == lane;
-            let reports_swarm = race.is_none_or(|(idx, swarm_winner)| swarm_winner.holder().unwrap_or(0) == idx);
-            if reports_lane && reports_swarm && watch.seen.verified == verified_before && last_wait_notice_at.elapsed() >= Duration::from_secs(3) {
+            let reports_swarm =
+                race.is_none_or(|(idx, swarm_winner)| swarm_winner.holder().unwrap_or(0) == idx);
+            if reports_lane
+                && reports_swarm
+                && watch.seen.verified == verified_before
+                && last_wait_notice_at.elapsed() >= Duration::from_secs(3)
+            {
                 last_wait_notice_at = now;
                 emit_task_progress(
                     app,
@@ -1170,14 +1427,18 @@ async fn transfer_attempt(
             if !selected_file_matches(req, locator, &rel_path.to_string_lossy(), *meta_len) {
                 done_indices.insert(req.track_index);
                 failed_tracks.push((req.track_index, req.track.clone()));
-                transfer_failure = Some("The selected track no longer matches the torrent file list.".into());
+                transfer_failure =
+                    Some("The selected track no longer matches the torrent file list.".into());
                 continue;
             }
 
             let target_bytes = (*meta_len).max(req.file_size);
-            let done_bytes = stats.file_progress.get(req.file_index).copied().unwrap_or(0);
-            let is_complete =
-                stats.finished || (target_bytes > 0 && done_bytes >= target_bytes);
+            let done_bytes = stats
+                .file_progress
+                .get(req.file_index)
+                .copied()
+                .unwrap_or(0);
+            let is_complete = stats.finished || (target_bytes > 0 && done_bytes >= target_bytes);
 
             if is_complete {
                 let src_path = job_dir.join(rel_path);
@@ -1278,7 +1539,15 @@ async fn add_torrent(
     }
     let session = get_or_init_session(cache_root.to_path_buf(), lane == Lane::Quick).await?;
     let added = try_add_torrent(
-        app, task_id, &session, locator, None, only_files, job_dir, total_task_tracks, status,
+        app,
+        task_id,
+        &session,
+        locator,
+        None,
+        only_files,
+        job_dir,
+        total_task_tracks,
+        status,
         lane.start_timeout(),
     )
     .await;
@@ -1299,7 +1568,15 @@ async fn add_torrent(
                 .await
                 .map_err(|e| format!("Failed starting isolated BitTorrent session: {e}"))?;
             let handle = try_add_torrent(
-                app, task_id, &isolated, locator, None, only_files, job_dir, total_task_tracks, status,
+                app,
+                task_id,
+                &isolated,
+                locator,
+                None,
+                only_files,
+                job_dir,
+                total_task_tracks,
+                status,
                 lane.start_timeout(),
             )
             .await?;
@@ -1373,7 +1650,9 @@ async fn try_add_torrent(
             Some(bytes) => AddTorrent::from_bytes(bytes),
             None => torrent_source(locator).await?,
         };
-        session.add_torrent(source, Some(add_opts)).await
+        session
+            .add_torrent(source, Some(add_opts))
+            .await
             .map_err(|e| format!("Failed starting torrent download: {e}"))
     });
 
@@ -1407,9 +1686,7 @@ async fn try_add_torrent(
 
     match response {
         AddTorrentResponse::Added(_, handle) => Ok(handle),
-        AddTorrentResponse::AlreadyManaged(_, _) => {
-            Err(ALREADY_MANAGED_ERR.into())
-        }
+        AddTorrentResponse::AlreadyManaged(_, _) => Err(ALREADY_MANAGED_ERR.into()),
         AddTorrentResponse::ListOnly(_) => {
             Err("Torrent metadata list-only returned unexpectedly.".into())
         }
@@ -1497,7 +1774,13 @@ pub(crate) fn torrent_cache_root(library_dir: &std::path::Path) -> PathBuf {
 pub(crate) fn torrent_staging_dir(cache_root: &std::path::Path, task_id: &str) -> PathBuf {
     let clean: String = task_id
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     cache_root.join(format!("staged-{}", clean))
 }
@@ -1510,20 +1793,35 @@ mod tests {
     fn reject_mismatched_nevermind_file_at_the_selected_index() {
         let locator = "magnet:?xt=urn:btih:test";
         let request = TorrentFileRequest {
-            track_index: 12, file_index: 6, file_size: 60,
+            track_index: 12,
+            file_index: 6,
+            file_size: 60,
             track: TrackDownload {
                 title: "Endless, Nameless".into(),
                 torrent_target: Some(crate::download::types::TorrentTarget {
-                    info_hash: "test".into(), magnet_uri: locator.into(), file_index: 6,
-                    file_path: "13 Endless, Nameless.flac".into(), file_size: 60,
+                    info_hash: "test".into(),
+                    magnet_uri: locator.into(),
+                    file_index: 6,
+                    file_path: "13 Endless, Nameless.flac".into(),
+                    file_size: 60,
                     quality_tier: crate::metadata::types::AudioQualityTier::Lossless,
                     alternatives: Vec::new(),
                 }),
                 ..Default::default()
             },
         };
-        assert!(!selected_file_matches(&request, locator, "07 Territorial Pissings.flac", 60));
-        assert!(selected_file_matches(&request, locator, "Nevermind/13 Endless, Nameless.flac", 60));
+        assert!(!selected_file_matches(
+            &request,
+            locator,
+            "07 Territorial Pissings.flac",
+            60
+        ));
+        assert!(selected_file_matches(
+            &request,
+            locator,
+            "Nevermind/13 Endless, Nameless.flac",
+            60
+        ));
     }
     use std::path::Path;
 
@@ -1534,56 +1832,117 @@ mod tests {
         use crate::torrent::matcher::{resolve_album_torrents, ExpectedTrackInput};
 
         let titles = [
-            "minipops 67 [120.2][source field mix]", "XMAS_EVET10 [120][thanaton3 mix]",
-            "produk 29 [101]", "4 bit 9d api+e+6 [126.26]", "180db_ [130]",
-            "CIRCLONT6A [141.98][syrobonkus mix]", "fz pseudotimestretch+e+3 [138.85]",
-            "CIRCLONT14 [152.97][shrymoming mix]", "syro u473t8+e [141.98][piezoluminescence mix]",
-            "PAPAT4 [155][pineal mix]", "s950tx16wasr10 [163.97][earth portal mix]", "aisatsana [102]",
+            "minipops 67 [120.2][source field mix]",
+            "XMAS_EVET10 [120][thanaton3 mix]",
+            "produk 29 [101]",
+            "4 bit 9d api+e+6 [126.26]",
+            "180db_ [130]",
+            "CIRCLONT6A [141.98][syrobonkus mix]",
+            "fz pseudotimestretch+e+3 [138.85]",
+            "CIRCLONT14 [152.97][shrymoming mix]",
+            "syro u473t8+e [141.98][piezoluminescence mix]",
+            "PAPAT4 [155][pineal mix]",
+            "s950tx16wasr10 [163.97][earth portal mix]",
+            "aisatsana [102]",
         ];
-        let expected = titles.iter().enumerate().map(|(index, title)| ExpectedTrackInput {
-            index, title: (*title).into(), artist: Some("Aphex Twin".into()),
-            disc_number: Some(1), track_number: Some(index as u32 + 1), duration_ms: None,
-        }).collect::<Vec<_>>();
-        let (releases, unavailable) = resolve_album_torrents("Aphex Twin", "Syro", &expected, |_| {}).await.unwrap();
-        println!("Syro: {} resolved releases, unavailable providers: {unavailable:?}", releases.len());
-        let release = releases.iter().find(|release| release.tier == AudioQualityTier::Lossless)
+        let expected = titles
+            .iter()
+            .enumerate()
+            .map(|(index, title)| ExpectedTrackInput {
+                index,
+                title: (*title).into(),
+                artist: Some("Aphex Twin".into()),
+                disc_number: Some(1),
+                track_number: Some(index as u32 + 1),
+                duration_ms: None,
+            })
+            .collect::<Vec<_>>();
+        let (releases, unavailable) =
+            resolve_album_torrents("Aphex Twin", "Syro", &expected, |_| {})
+                .await
+                .unwrap();
+        println!(
+            "Syro: {} resolved releases, unavailable providers: {unavailable:?}",
+            releases.len()
+        );
+        let release = releases
+            .iter()
+            .find(|release| release.tier == AudioQualityTier::Lossless)
             .expect("Syro should resolve to a lossless source");
         assert_eq!(release.matched_count, expected.len());
         let item = super::super::web_seed::archive_item(&release.magnet_uri)
             .expect("a complete web seed should rank ahead of the peer-only release");
-        let requests: Vec<_> = release.tracks.iter().map(|matched| {
-            let mut track = TrackDownload { title: titles[matched.expected_index].into(), ..Default::default() };
-            crate::download::album::apply_candidate_to_track(
-                &mut track, std::slice::from_ref(&matched.candidate), Some("source:torrent:lossless"), 0,
-            );
-            let target = track.torrent_target.as_ref().expect("resolver should stage a torrent candidate");
-            TorrentFileRequest {
-                track_index: matched.expected_index, file_index: target.file_index,
-                file_size: target.file_size, track,
-            }
-        }).collect();
+        let requests: Vec<_> = release
+            .tracks
+            .iter()
+            .map(|matched| {
+                let mut track = TrackDownload {
+                    title: titles[matched.expected_index].into(),
+                    ..Default::default()
+                };
+                crate::download::album::apply_candidate_to_track(
+                    &mut track,
+                    std::slice::from_ref(&matched.candidate),
+                    Some("source:torrent:lossless"),
+                    0,
+                );
+                let target = track
+                    .torrent_target
+                    .as_ref()
+                    .expect("resolver should stage a torrent candidate");
+                TorrentFileRequest {
+                    track_index: matched.expected_index,
+                    file_index: target.file_index,
+                    file_size: target.file_size,
+                    track,
+                }
+            })
+            .collect();
         let temp = tempfile::tempdir().unwrap();
         let counter = std::sync::atomic::AtomicUsize::new(0);
         let (sender, mut receiver) = tokio::sync::mpsc::channel(expected.len());
         let result = download_archive_seed(
-            None, "live-syro", temp.path(), &release.magnet_uri, &item, &requests,
-            expected.len(), &counter, Some(&sender),
-        ).await.unwrap();
+            None,
+            "live-syro",
+            temp.path(),
+            &release.magnet_uri,
+            &item,
+            &requests,
+            expected.len(),
+            &counter,
+            Some(&sender),
+        )
+        .await
+        .unwrap();
         assert!(result.failed_tracks.is_empty());
         assert_eq!(result.completed.len(), expected.len());
-        assert_eq!(counter.load(std::sync::atomic::Ordering::SeqCst), expected.len());
+        assert_eq!(
+            counter.load(std::sync::atomic::Ordering::SeqCst),
+            expected.len()
+        );
         let mut total_bytes = 0;
         for _ in &expected {
             let (path, _, index) = receiver.try_recv().unwrap();
-            let request = requests.iter().find(|request| request.track_index == index).unwrap();
-            assert_eq!(tokio::fs::metadata(&path).await.unwrap().len(), request.file_size);
+            let request = requests
+                .iter()
+                .find(|request| request.track_index == index)
+                .unwrap();
+            assert_eq!(
+                tokio::fs::metadata(&path).await.unwrap().len(),
+                request.file_size
+            );
             let mut file = tokio::fs::File::open(path).await.unwrap();
             let mut signature = [0; 4];
-            tokio::io::AsyncReadExt::read_exact(&mut file, &mut signature).await.unwrap();
+            tokio::io::AsyncReadExt::read_exact(&mut file, &mut signature)
+                .await
+                .unwrap();
             assert_eq!(&signature, b"fLaC");
             total_bytes += request.file_size;
         }
-        println!("Syro: staged {} verified FLAC tracks, {total_bytes} bytes, Archive item {item}", expected.len());
+        println!(
+            "Syro: staged {} verified FLAC tracks, {total_bytes} bytes, Archive item {item}",
+            expected.len()
+        );
     }
 
     #[tokio::test]
@@ -1605,33 +1964,58 @@ mod tests {
             file_index: index,
             file_size: 100,
             track: TrackDownload {
-                torrent_target: Some(TorrentTarget { alternatives, ..target("primary", index, Lossless) }),
+                torrent_target: Some(TorrentTarget {
+                    alternatives,
+                    ..target("primary", index, Lossless)
+                }),
                 ..Default::default()
             },
         };
-        let first = request(0, vec![target("lossy", 1, HighLossy), target("partial", 2, Lossless), target("complete", 3, Lossless)]);
+        let first = request(
+            0,
+            vec![
+                target("lossy", 1, HighLossy),
+                target("partial", 2, Lossless),
+                target("complete", 3, Lossless),
+            ],
+        );
         let second = request(1, vec![target("complete", 8, Lossless)]);
-        let (_, mapped) = common_alternate(&[first.clone(), second.clone()], &HashSet::new()).unwrap();
-        assert_eq!(mapped.iter().map(|r| (r.track_index, r.file_index, r.file_size)).collect::<Vec<_>>(), [(0, 3, 103), (1, 8, 108)]);
+        let (_, mapped) =
+            common_alternate(&[first.clone(), second.clone()], &HashSet::new()).unwrap();
+        assert_eq!(
+            mapped
+                .iter()
+                .map(|r| (r.track_index, r.file_index, r.file_size))
+                .collect::<Vec<_>>(),
+            [(0, 3, 103), (1, 8, 108)]
+        );
         let attempted = HashSet::from(["magnet:complete".to_owned()]);
         assert!(common_alternate(&[first.clone(), second], &attempted).is_none());
         let (source, _) = common_alternate(&[first.clone()], &attempted).unwrap();
         assert_eq!(source, "magnet:partial");
 
         let mut attempts = Vec::new();
-        let result = download_with_alternates("magnet:primary", &[first], |source, mut pending, retry| {
-            attempts.push(source);
-            let request = pending.pop().unwrap();
-            std::future::ready(if retry {
-                assert_eq!(request.file_index, 2);
-                Ok(TorrentTransferResult {
-                    completed: vec![(PathBuf::from("recovered.flac"), request.track, request.track_index)],
-                    failed_tracks: Vec::new(), failure: None,
+        let result =
+            download_with_alternates("magnet:primary", &[first], |source, mut pending, retry| {
+                attempts.push(source);
+                let request = pending.pop().unwrap();
+                std::future::ready(if retry {
+                    assert_eq!(request.file_index, 2);
+                    Ok(TorrentTransferResult {
+                        completed: vec![(
+                            PathBuf::from("recovered.flac"),
+                            request.track,
+                            request.track_index,
+                        )],
+                        failed_tracks: Vec::new(),
+                        failure: None,
+                    })
+                } else {
+                    Err("No peers responded".into())
                 })
-            } else {
-                Err("No peers responded".into())
             })
-        }).await.unwrap();
+            .await
+            .unwrap();
         assert_eq!(attempts, ["magnet:primary", "magnet:partial"]);
         assert_eq!(result.completed.len(), 1);
         assert!(result.failed_tracks.is_empty());
@@ -1647,8 +2031,16 @@ mod tests {
         let mut attempts = 0;
         let result = race_lanes(&Winner::default(), std::future::pending(), || {
             attempts += 1;
-            after(5, if attempts == 3 { Ok("quick") } else { Err(TransferError::NoPeers) })
-        }).await;
+            after(
+                5,
+                if attempts == 3 {
+                    Ok("quick")
+                } else {
+                    Err(TransferError::NoPeers)
+                },
+            )
+        })
+        .await;
         assert_eq!(result.unwrap(), "quick");
         assert_eq!(attempts, 3);
     }
@@ -1659,7 +2051,8 @@ mod tests {
             &Winner::default(),
             after(5, Err(TransferError::NoPeers)),
             || after(40, Ok("quick")),
-        ).await;
+        )
+        .await;
         assert_eq!(result.unwrap(), "quick");
     }
 
@@ -1668,23 +2061,26 @@ mod tests {
         let mut attempts = 0;
         let result = race_lanes(
             &Winner::default(),
-            after(5, Err::<(), _>(TransferError::Other("Task cancelled".into()))),
+            after(
+                5,
+                Err::<(), _>(TransferError::Other("Task cancelled".into())),
+            ),
             || {
                 attempts += 1;
                 after(40, Err(TransferError::NoPeers))
             },
-        ).await;
+        )
+        .await;
         assert_eq!(result.unwrap_err(), "Task cancelled");
         assert_eq!(attempts, 1);
     }
 
     #[tokio::test]
     async fn a_failed_quick_request_leaves_the_patient_one_to_finish() {
-        let result = race_lanes(
-            &Winner::default(),
-            after(40, Ok("patient")),
-            || after(5, Err(TransferError::Other("no trackers".into()))),
-        ).await;
+        let result = race_lanes(&Winner::default(), after(40, Ok("patient")), || {
+            after(5, Err(TransferError::Other("no trackers".into())))
+        })
+        .await;
         assert_eq!(result.unwrap(), "patient");
     }
 
@@ -1698,7 +2094,8 @@ mod tests {
             &winner,
             after(5, Err::<(), _>(TransferError::Superseded)),
             || after(40, Err(TransferError::Other("stalled".into()))),
-        ).await;
+        )
+        .await;
         assert_eq!(result.unwrap_err(), "stalled");
 
         let winner = Winner::default();
@@ -1707,7 +2104,8 @@ mod tests {
             &winner,
             after(5, Err::<(), _>(TransferError::Other("interrupted".into()))),
             std::future::pending,
-        ).await;
+        )
+        .await;
         assert_eq!(result.unwrap_err(), "interrupted");
     }
 
@@ -1715,9 +2113,21 @@ mod tests {
     fn the_quick_request_gives_up_sooner_than_the_patient_one() {
         let start = Instant::now();
         let mut quick = SwarmWatch::new(start, Lane::Quick);
-        assert_eq!(quick.stall(start + TORRENT_QUICK_TIMEOUT), Some(Stall::NoPeers));
-        quick.observe(SwarmSample { found: 3, ..Default::default() }, start);
-        assert_eq!(quick.stall(start + TORRENT_QUICK_TIMEOUT), Some(Stall::SilentPeers));
+        assert_eq!(
+            quick.stall(start + TORRENT_QUICK_TIMEOUT),
+            Some(Stall::NoPeers)
+        );
+        quick.observe(
+            SwarmSample {
+                found: 3,
+                ..Default::default()
+            },
+            start,
+        );
+        assert_eq!(
+            quick.stall(start + TORRENT_QUICK_TIMEOUT),
+            Some(Stall::SilentPeers)
+        );
         let patient = SwarmWatch::new(start, Lane::Patient);
         assert_eq!(patient.stall(start + TORRENT_QUICK_TIMEOUT), None);
     }
@@ -1729,20 +2139,38 @@ mod tests {
         let staging = root.path().join("staged-cancel");
         std::fs::create_dir(&dir).unwrap();
         std::fs::create_dir(&staging).unwrap();
-        let session = Session::new_with_opts(root.path().to_owned(), SessionOptions {
-            disable_dht: true,
-            disable_upload: true,
-            ..Default::default()
-        }).await.unwrap();
-        let mut metadata = b"d4:infod6:lengthi3e4:name9:song.flac12:piece lengthi16384e6:pieces20:".to_vec();
+        let session = Session::new_with_opts(
+            root.path().to_owned(),
+            SessionOptions {
+                disable_dht: true,
+                disable_upload: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let mut metadata =
+            b"d4:infod6:lengthi3e4:name9:song.flac12:piece lengthi16384e6:pieces20:".to_vec();
         metadata.extend_from_slice(&[0; 20]);
         metadata.extend_from_slice(b"ee");
-        let handle = session.add_torrent(AddTorrent::from_bytes(metadata), Some(AddTorrentOptions {
-            output_folder: Some(dir.to_string_lossy().into_owned()),
-            ..Default::default()
-        })).await.unwrap().into_handle().unwrap();
+        let handle = session
+            .add_torrent(
+                AddTorrent::from_bytes(metadata),
+                Some(AddTorrentOptions {
+                    output_folder: Some(dir.to_string_lossy().into_owned()),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .unwrap()
+            .into_handle()
+            .unwrap();
         let id = handle.id();
-        let job = TorrentJob { dir: dir.clone(), torrent: Some((session.clone(), id)), cleaned: false };
+        let job = TorrentJob {
+            dir: dir.clone(),
+            torrent: Some((session.clone(), id)),
+            cleaned: false,
+        };
         let (started, ready) = tokio::sync::oneshot::channel();
         let staging_cleanup = TorrentStagingCleanup(staging.clone());
         let task = tokio::spawn(async move {
@@ -1758,7 +2186,9 @@ mod tests {
             while session.get(id.into()).is_some() || dir.exists() || staging.exists() {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
-        }).await.unwrap();
+        })
+        .await
+        .unwrap();
         session.stop().await;
     }
 
@@ -1768,7 +2198,9 @@ mod tests {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         let root = tempfile::tempdir().unwrap();
-        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
         let announce = format!("http://{}/announce", listener.local_addr().unwrap());
         let mut metadata = format!(
             "d8:announce{}:{announce}4:infod6:lengthi3e4:name9:song.flac12:piece lengthi16384e6:pieces20:",
@@ -1776,8 +2208,8 @@ mod tests {
         ).into_bytes();
         // SHA-1 of the complete piece, "abc".
         metadata.extend_from_slice(&[
-            0xa9, 0x99, 0x3e, 0x36, 0x47, 0x06, 0x81, 0x6a, 0xba, 0x3e,
-            0x25, 0x71, 0x78, 0x50, 0xc2, 0x6c, 0x9c, 0xd0, 0xd8, 0x9d,
+            0xa9, 0x99, 0x3e, 0x36, 0x47, 0x06, 0x81, 0x6a, 0xba, 0x3e, 0x25, 0x71, 0x78, 0x50,
+            0xc2, 0x6c, 0x9c, 0xd0, 0xd8, 0x9d,
         ]);
         // Private metadata restricts discovery to this tracker, even when production adds public trackers.
         metadata.extend_from_slice(b"7:privatei1eee");
@@ -1790,19 +2222,33 @@ mod tests {
         let cache_root = torrent_cache_root(root.path());
         let mut sessions = Vec::new();
         for lane in [Lane::Patient, Lane::Quick] {
-            let session = Session::new_with_opts(cache_root.clone(), SessionOptions {
-                disable_dht: true,
-                disable_dht_persistence: true,
-                disable_upload: true,
-                ..Default::default()
-            }).await.unwrap();
-            let config = SessionConfig { cache_root: cache_root.clone(), disable_dht: lane == Lane::Quick };
-            SESSIONS.get_or_init(Default::default).lock().await.insert(config.clone(), session.clone());
+            let session = Session::new_with_opts(
+                cache_root.clone(),
+                SessionOptions {
+                    disable_dht: true,
+                    disable_dht_persistence: true,
+                    disable_upload: true,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+            let config = SessionConfig {
+                cache_root: cache_root.clone(),
+                disable_dht: lane == Lane::Quick,
+            };
+            SESSIONS
+                .get_or_init(Default::default)
+                .lock()
+                .await
+                .insert(config.clone(), session.clone());
             sessions.push((config, session));
         }
 
         // A minimal seed bound only to loopback: handshake, bitfield, unchoke, then the requested block.
-        let peer_listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let peer_listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
         let port = peer_listener.local_addr().unwrap().port().to_be_bytes();
         let seed = tokio::spawn(async move {
             let (mut stream, _) = peer_listener.accept().await.unwrap();
@@ -1812,16 +2258,26 @@ mod tests {
             handshake[20..28].fill(0);
             handshake[48..].copy_from_slice(b"-BTTEST-000000000000");
             stream.write_all(&handshake).await.unwrap();
-            stream.write_all(&[0, 0, 0, 2, 5, 0x80, 0, 0, 0, 1, 1]).await.unwrap();
+            stream
+                .write_all(&[0, 0, 0, 2, 5, 0x80, 0, 0, 0, 1, 1])
+                .await
+                .unwrap();
             loop {
                 let length = stream.read_u32().await.unwrap() as usize;
                 assert!(length <= 16384, "unexpected peer message length: {length}");
-                if length == 0 { continue; }
+                if length == 0 {
+                    continue;
+                }
                 let mut message = vec![0; length];
                 stream.read_exact(&mut message).await.unwrap();
-                if message[0] != 6 { continue; }
+                if message[0] != 6 {
+                    continue;
+                }
                 assert_eq!(&message[1..], &[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3]);
-                stream.write_all(&[0, 0, 0, 12, 7, 0, 0, 0, 0, 0, 0, 0, 0, b'a', b'b', b'c']).await.unwrap();
+                stream
+                    .write_all(&[0, 0, 0, 12, 7, 0, 0, 0, 0, 0, 0, 0, 0, b'a', b'b', b'c'])
+                    .await
+                    .unwrap();
                 return;
             }
         });
@@ -1841,41 +2297,68 @@ mod tests {
                     body.extend_from_slice(b"0:");
                 }
                 body.push(b'e');
-                let header = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
                 if stream.write_all(header.as_bytes()).await.is_ok() {
                     let _ = stream.write_all(&body).await;
                 }
             }
         });
         let requests = [TorrentFileRequest {
-            track_index: 7, file_index: 0, file_size: 3,
-            track: TrackDownload { title: "Song".into(), ..Default::default() },
+            track_index: 7,
+            file_index: 0,
+            file_size: 3,
+            track: TrackDownload {
+                title: "Song".into(),
+                ..Default::default()
+            },
         }];
         let counter = Arc::new(AtomicUsize::new(0));
         let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
         let winner = Winner::default();
         let attempt = |lane| {
             transfer_attempt(
-                None, "quick-request-test", root.path(), &locator, &requests,
-                1, Arc::clone(&counter), Some(sender.clone()), lane, &winner, None,
+                None,
+                "quick-request-test",
+                root.path(),
+                &locator,
+                &requests,
+                1,
+                Arc::clone(&counter),
+                Some(sender.clone()),
+                lane,
+                &winner,
+                None,
             )
         };
         let result = tokio::time::timeout(
             Duration::from_secs(60),
             race_lanes(&winner, attempt(Lane::Patient), || attempt(Lane::Quick)),
-        ).await;
+        )
+        .await;
         tracker.abort();
         let seed_finished = seed.is_finished();
-        if !seed_finished { seed.abort(); }
+        if !seed_finished {
+            seed.abort();
+        }
         let seed_result = seed.await;
         for (config, session) in sessions {
-            SESSIONS.get_or_init(Default::default).lock().await.remove(&config);
+            SESSIONS
+                .get_or_init(Default::default)
+                .lock()
+                .await
+                .remove(&config);
             session.stop().await;
         }
 
         let result = result.unwrap().unwrap();
         seed_result.unwrap();
-        assert!(announces.load(Ordering::SeqCst) >= 3, "download must announce again before discovering the seed");
+        assert!(
+            announces.load(Ordering::SeqCst) >= 3,
+            "download must announce again before discovering the seed"
+        );
         assert_eq!(winner.holder(), Some(Lane::Quick));
         assert_eq!(counter.load(Ordering::SeqCst), 1);
         assert!(result.failed_tracks.is_empty());
@@ -1887,37 +2370,71 @@ mod tests {
 
     #[tokio::test]
     async fn http_locators_are_never_handed_to_the_engine() {
-        for locator in ["http://127.0.0.1/a.torrent", "https://torrent.invalid/a.torrent"] {
+        for locator in [
+            "http://127.0.0.1/a.torrent",
+            "https://torrent.invalid/a.torrent",
+        ] {
             assert!(torrent_source(locator).await.is_err(), "{locator}");
         }
         let cached = "https://torrent.invalid/cached.torrent";
         super::super::inspect::cache_torrent_bytes(cached, b"torrent metadata");
-        assert!(matches!(torrent_source(cached).await, Ok(AddTorrent::TorrentFileBytes(_))));
+        assert!(matches!(
+            torrent_source(cached).await,
+            Ok(AddTorrent::TorrentFileBytes(_))
+        ));
         let magnet = "magnet:?xt=urn:btih:fedcba9876543210fedcba9876543210fedcba98";
-        assert!(matches!(torrent_source(magnet).await, Ok(AddTorrent::Url(_))));
+        assert!(matches!(
+            torrent_source(magnet).await,
+            Ok(AddTorrent::Url(_))
+        ));
     }
 
     #[tokio::test]
     async fn each_request_has_its_own_session_and_uses_cached_metadata() {
         let root = tempfile::tempdir().unwrap();
-        let mut metadata = b"d4:infod6:lengthi3e4:name12:recovery.mp312:piece lengthi16384e6:pieces20:".to_vec();
+        let mut metadata =
+            b"d4:infod6:lengthi3e4:name12:recovery.mp312:piece lengthi16384e6:pieces20:".to_vec();
         metadata.extend_from_slice(&[1; 20]);
         metadata.extend_from_slice(b"ee");
-        let hash = librqbit::torrent_from_bytes::<librqbit::ByteBuf>(&metadata).unwrap().info_hash.as_string();
+        let hash = librqbit::torrent_from_bytes::<librqbit::ByteBuf>(&metadata)
+            .unwrap()
+            .info_hash
+            .as_string();
         let locator = format!("magnet:?xt=urn:btih:{hash}");
         super::super::inspect::cache_torrent_bytes(&hash, &metadata);
         let cache_root = root.path().join("cache");
         let (patient, _) = add_torrent(
-            None, "lanes", &cache_root, &root.path().join("a"), &locator, &[0], 1, Lane::Patient,
-        ).await.unwrap();
+            None,
+            "lanes",
+            &cache_root,
+            &root.path().join("a"),
+            &locator,
+            &[0],
+            1,
+            Lane::Patient,
+        )
+        .await
+        .unwrap();
         // Without the cache this magnet has no tracker and no DHT to resolve it in the quick session.
         let (quick, handle) = add_torrent(
-            None, "lanes", &cache_root, &root.path().join("b"), &locator, &[0], 1, Lane::Quick,
-        ).await.unwrap();
+            None,
+            "lanes",
+            &cache_root,
+            &root.path().join("b"),
+            &locator,
+            &[0],
+            1,
+            Lane::Quick,
+        )
+        .await
+        .unwrap();
         assert_eq!(handle.info_hash().as_string(), hash);
         assert!(!Arc::ptr_eq(&patient, &quick));
         // The quick session did not replace the DHT session.
-        assert!(Arc::ptr_eq(&patient, &get_or_init_session(cache_root, false).await.unwrap()));
+        assert!(Arc::ptr_eq(
+            &patient,
+            &get_or_init_session(cache_root, false).await.unwrap()
+        ));
         patient.stop().await;
         quick.stop().await;
     }
@@ -1925,7 +2442,10 @@ mod tests {
     #[test]
     fn torrent_cache_root_lives_inside_library_temp_dir() {
         let lib = Path::new("/library/music");
-        assert_eq!(torrent_cache_root(lib), Path::new("/library/music/.temp/torrents"));
+        assert_eq!(
+            torrent_cache_root(lib),
+            Path::new("/library/music/.temp/torrents")
+        );
     }
 
     #[test]
@@ -1937,7 +2457,8 @@ mod tests {
 
     #[tokio::test]
     async fn staged_audio_file_survives_job_dir_deletion() {
-        let root = std::env::temp_dir().join(format!("blacktape-torrent-stage-test-{}", Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("blacktape-torrent-stage-test-{}", Uuid::new_v4()));
         let job_dir = root.join(format!("job-{}", Uuid::new_v4()));
         let staging_dir = torrent_staging_dir(&root, "task-123/test");
         tokio::fs::create_dir_all(&job_dir).await.unwrap();
@@ -1960,22 +2481,41 @@ mod tests {
     fn swarm_without_peers_stalls_at_the_no_peers_timeout() {
         let start = Instant::now();
         let watch = SwarmWatch::new(start, Lane::Patient);
-        assert_eq!(watch.stall(start + TORRENT_NO_PEERS_TIMEOUT - Duration::from_secs(1)), None);
-        assert_eq!(watch.stall(start + TORRENT_NO_PEERS_TIMEOUT), Some(Stall::NoPeers));
+        assert_eq!(
+            watch.stall(start + TORRENT_NO_PEERS_TIMEOUT - Duration::from_secs(1)),
+            None
+        );
+        assert_eq!(
+            watch.stall(start + TORRENT_NO_PEERS_TIMEOUT),
+            Some(Stall::NoPeers)
+        );
     }
 
     #[test]
     fn swarm_with_peers_but_no_bytes_stalls_at_the_silent_peers_timeout() {
         let start = Instant::now();
         let mut watch = SwarmWatch::new(start, Lane::Patient);
-        watch.observe(SwarmSample { found: 3, connected: 1, ..Default::default() }, start + Duration::from_secs(1));
+        watch.observe(
+            SwarmSample {
+                found: 3,
+                connected: 1,
+                ..Default::default()
+            },
+            start + Duration::from_secs(1),
+        );
         // Peers are known, so the longer silent-peers timeout applies instead of the no-peers one.
         assert_eq!(watch.stall(start + TORRENT_NO_PEERS_TIMEOUT), None);
         // A later sample reporting no peers does not forget the ones found earlier.
         watch.observe(SwarmSample::default(), start + TORRENT_NO_PEERS_TIMEOUT);
         assert_eq!(watch.seen.found, 3);
-        assert_eq!(watch.stall(start + TORRENT_SILENT_PEERS_TIMEOUT - Duration::from_secs(1)), None);
-        assert_eq!(watch.stall(start + TORRENT_SILENT_PEERS_TIMEOUT), Some(Stall::SilentPeers));
+        assert_eq!(
+            watch.stall(start + TORRENT_SILENT_PEERS_TIMEOUT - Duration::from_secs(1)),
+            None
+        );
+        assert_eq!(
+            watch.stall(start + TORRENT_SILENT_PEERS_TIMEOUT),
+            Some(Stall::SilentPeers)
+        );
     }
 
     #[test]
@@ -1983,12 +2523,26 @@ mod tests {
         let start = Instant::now();
         let mut watch = SwarmWatch::new(start, Lane::Patient);
         let last_growth = start + Duration::from_secs(30);
-        watch.observe(SwarmSample { fetched: 100, found: 2, connected: 1, ..Default::default() }, last_growth);
+        watch.observe(
+            SwarmSample {
+                fetched: 100,
+                found: 2,
+                connected: 1,
+                ..Default::default()
+            },
+            last_growth,
+        );
         // Past the silent-peers timeout, but bytes are still arriving, so nothing is stalled yet.
         assert_eq!(watch.stall(start + TORRENT_SILENT_PEERS_TIMEOUT), None);
         // Fetching stopped at the last growth; the stall fires after TORRENT_STALL_TIMEOUT of silence.
-        assert_eq!(watch.stall(last_growth + TORRENT_STALL_TIMEOUT - Duration::from_secs(1)), None);
-        assert_eq!(watch.stall(last_growth + TORRENT_STALL_TIMEOUT), Some(Stall::Interrupted));
+        assert_eq!(
+            watch.stall(last_growth + TORRENT_STALL_TIMEOUT - Duration::from_secs(1)),
+            None
+        );
+        assert_eq!(
+            watch.stall(last_growth + TORRENT_STALL_TIMEOUT),
+            Some(Stall::Interrupted)
+        );
     }
 
     #[test]
@@ -1998,24 +2552,56 @@ mod tests {
         // Fetched bytes grow every 5 seconds, so the stall timeout never fires; verified never grows.
         for elapsed in (5..TORRENT_UNVERIFIED_TIMEOUT.as_secs()).step_by(5) {
             let now = start + Duration::from_secs(elapsed);
-            watch.observe(SwarmSample { fetched: elapsed, found: 1, connected: 1, ..Default::default() }, now);
+            watch.observe(
+                SwarmSample {
+                    fetched: elapsed,
+                    found: 1,
+                    connected: 1,
+                    ..Default::default()
+                },
+                now,
+            );
             assert_eq!(watch.stall(now), None, "at {elapsed}s");
         }
-        assert_eq!(watch.stall(start + TORRENT_UNVERIFIED_TIMEOUT - Duration::from_secs(1)), None);
-        assert_eq!(watch.stall(start + TORRENT_UNVERIFIED_TIMEOUT), Some(Stall::Interrupted));
+        assert_eq!(
+            watch.stall(start + TORRENT_UNVERIFIED_TIMEOUT - Duration::from_secs(1)),
+            None
+        );
+        assert_eq!(
+            watch.stall(start + TORRENT_UNVERIFIED_TIMEOUT),
+            Some(Stall::Interrupted)
+        );
     }
 
     #[test]
     fn waiting_message_reports_peers_before_data_and_data_after() {
         let start = Instant::now();
         let mut watch = SwarmWatch::new(start, Lane::Patient);
-        watch.observe(SwarmSample { found: 4, connected: 2, ..Default::default() }, start);
+        watch.observe(
+            SwarmSample {
+                found: 4,
+                connected: 2,
+                ..Default::default()
+            },
+            start,
+        );
         let message = watch.waiting_message(start + Duration::from_secs(3));
-        assert!(message.starts_with("Waiting for torrent seeders"), "{message}");
+        assert!(
+            message.starts_with("Waiting for torrent seeders"),
+            "{message}"
+        );
         assert!(message.contains("peers found: 4"), "{message}");
         assert!(message.contains("connected: 2"), "{message}");
 
-        watch.observe(SwarmSample { fetched: 10, found: 4, connected: 2, ..Default::default() }, start + Duration::from_secs(4));
+        watch.observe(
+            SwarmSample {
+                fetched: 10,
+                found: 4,
+                connected: 2,
+                ..Default::default()
+            },
+            start + Duration::from_secs(4),
+        );
         let message = watch.waiting_message(start + Duration::from_secs(5));
         assert!(message.starts_with("Waiting for torrent data"), "{message}");
         assert!(message.contains("connected peers: 2"), "{message}");
@@ -2023,11 +2609,23 @@ mod tests {
 
     #[test]
     fn start_failure_turns_quick_start_timeouts_into_no_peers() {
-        assert!(matches!(start_failure(Lane::Quick, ADD_TIMED_OUT.into()), TransferError::NoPeers));
-        assert!(matches!(start_failure(Lane::Quick, INIT_TIMED_OUT.into()), TransferError::NoPeers));
-        assert!(matches!(start_failure(Lane::Quick, "disk full".into()), TransferError::Other(m) if m == "disk full"));
-        assert!(matches!(start_failure(Lane::Patient, ADD_TIMED_OUT.into()), TransferError::Other(m) if m == ADD_TIMED_OUT));
-        assert!(matches!(start_failure(Lane::Patient, INIT_TIMED_OUT.into()), TransferError::Other(m) if m == INIT_TIMED_OUT));
+        assert!(matches!(
+            start_failure(Lane::Quick, ADD_TIMED_OUT.into()),
+            TransferError::NoPeers
+        ));
+        assert!(matches!(
+            start_failure(Lane::Quick, INIT_TIMED_OUT.into()),
+            TransferError::NoPeers
+        ));
+        assert!(
+            matches!(start_failure(Lane::Quick, "disk full".into()), TransferError::Other(m) if m == "disk full")
+        );
+        assert!(
+            matches!(start_failure(Lane::Patient, ADD_TIMED_OUT.into()), TransferError::Other(m) if m == ADD_TIMED_OUT)
+        );
+        assert!(
+            matches!(start_failure(Lane::Patient, INIT_TIMED_OUT.into()), TransferError::Other(m) if m == INIT_TIMED_OUT)
+        );
     }
 
     #[test]
@@ -2039,10 +2637,27 @@ mod tests {
     fn fetched_bytes_alone_are_not_verified_data() {
         let start = Instant::now();
         let mut watch = SwarmWatch::new(start, Lane::Patient);
-        watch.observe(SwarmSample { fetched: 100, found: 1, connected: 1, ..Default::default() }, start);
+        watch.observe(
+            SwarmSample {
+                fetched: 100,
+                found: 1,
+                connected: 1,
+                ..Default::default()
+            },
+            start,
+        );
         assert!(watch.has_data());
         assert!(!watch.has_verified_data());
-        watch.observe(SwarmSample { verified: 64, fetched: 100, found: 1, connected: 1, ..Default::default() }, start + Duration::from_secs(1));
+        watch.observe(
+            SwarmSample {
+                verified: 64,
+                fetched: 100,
+                found: 1,
+                connected: 1,
+                ..Default::default()
+            },
+            start + Duration::from_secs(1),
+        );
         assert!(watch.has_verified_data());
     }
 
@@ -2054,7 +2669,13 @@ mod tests {
         let result = retry_once_without_peers(|| {
             calls.set(calls.get() + 1);
             let call = calls.get();
-            async move { if call == 1 { Err(TransferError::NoPeers) } else { Ok(call) } }
+            async move {
+                if call == 1 {
+                    Err(TransferError::NoPeers)
+                } else {
+                    Ok(call)
+                }
+            }
         })
         .await;
         assert!(matches!(result, Ok(2)));
@@ -2102,9 +2723,22 @@ mod tests {
     fn unconnected_found_peers_stall_fast_instead_of_waiting_full_silent_timeout() {
         let start = Instant::now();
         let mut watch = SwarmWatch::new(start, Lane::Patient);
-        watch.observe(SwarmSample { found: 4, connected: 0, ..Default::default() }, start);
-        assert_eq!(watch.stall(start + TORRENT_UNCONNECTED_PEERS_TIMEOUT - Duration::from_secs(1)), None);
-        assert_eq!(watch.stall(start + TORRENT_UNCONNECTED_PEERS_TIMEOUT), Some(Stall::SilentPeers));
+        watch.observe(
+            SwarmSample {
+                found: 4,
+                connected: 0,
+                ..Default::default()
+            },
+            start,
+        );
+        assert_eq!(
+            watch.stall(start + TORRENT_UNCONNECTED_PEERS_TIMEOUT - Duration::from_secs(1)),
+            None
+        );
+        assert_eq!(
+            watch.stall(start + TORRENT_UNCONNECTED_PEERS_TIMEOUT),
+            Some(Stall::SilentPeers)
+        );
     }
 
     #[test]

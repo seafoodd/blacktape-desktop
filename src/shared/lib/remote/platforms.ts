@@ -6,7 +6,8 @@ export function platformForUrl(raw: string, fallback: Platform): Platform {
     const url = new URL(raw.trim());
     if (url.protocol !== "http:" && url.protocol !== "https:") return fallback;
     const host = url.hostname.toLowerCase().replace(/\.+$/, "");
-    const onDomain = (domain: string) => host === domain || host.endsWith(`.${domain}`);
+    const onDomain = (domain: string) =>
+      host === domain || host.endsWith(`.${domain}`);
     if (onDomain("youtube.com") || onDomain("youtu.be")) return "youtube";
     if (onDomain("bandcamp.com")) return "bandcamp";
     if (onDomain("soundcloud.com") || onDomain("snd.sc")) return "soundcloud";
@@ -27,10 +28,18 @@ export const PLATFORM_FILTERS: PlatformFilter[] = [
 ];
 
 /** Platforms queried by the search bar. */
-export const SEARCH_PLATFORMS: Platform[] = ["bandcamp", "youtube", "soundcloud"];
+export const SEARCH_PLATFORMS: Platform[] = [
+  "bandcamp",
+  "youtube",
+  "soundcloud",
+];
 
 /** Platforms whose files were downloaded from a URL and can be downloaded again. */
-export const REMOTE_PLATFORMS: Platform[] = ["youtube", "bandcamp", "soundcloud"];
+export const REMOTE_PLATFORMS: Platform[] = [
+  "youtube",
+  "bandcamp",
+  "soundcloud",
+];
 
 const PLATFORM_LABELS: Record<Platform, string> = {
   youtube: "YouTube",

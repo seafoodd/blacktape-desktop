@@ -1,6 +1,9 @@
 use super::download_with_fallbacks;
 use crate::download::types::TrackDownload;
-use std::{path::PathBuf, sync::{Arc, Mutex}};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 
 fn sample_track() -> TrackDownload {
     TrackDownload {
@@ -23,7 +26,10 @@ async fn fallback_download_retries_valid_urls_and_returns_selected_source_metada
     let attempted = Arc::new(Mutex::new(Vec::new()));
     let attempted_by_closure = Arc::clone(&attempted);
     let result = download_with_fallbacks(&track, move |candidate| {
-        attempted_by_closure.lock().unwrap().push(candidate.url.clone());
+        attempted_by_closure
+            .lock()
+            .unwrap()
+            .push(candidate.url.clone());
         async move {
             if candidate.url == "https://soundcloud.com/artist/song" {
                 Some(PathBuf::from("saved.mp3"))

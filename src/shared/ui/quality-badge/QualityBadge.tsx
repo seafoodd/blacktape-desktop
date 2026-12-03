@@ -13,7 +13,10 @@ export const QualityBadge = ({
 }) => {
   const q = songQuality(song);
   return (
-    <span className={clsx(styles.badge, styles[q.tier], className)} title={q.title}>
+    <span
+      className={clsx(styles.badge, styles[q.tier], className)}
+      title={q.title}
+    >
       {q.label}
     </span>
   );

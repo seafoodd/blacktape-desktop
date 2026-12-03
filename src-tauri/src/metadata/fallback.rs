@@ -32,7 +32,10 @@ pub fn synthesize_canonical_from_preview(preview: AlbumPreview) -> CanonicalRele
 
     for (idx, track) in preview.tracks.into_iter().enumerate() {
         let disc_num = track.disc_number.map(|d| d.max(1) as u32).unwrap_or(1);
-        let track_num = track.track_number.map(|n| n.max(1) as u32).unwrap_or((idx + 1) as u32);
+        let track_num = track
+            .track_number
+            .map(|n| n.max(1) as u32)
+            .unwrap_or((idx + 1) as u32);
 
         let artists = if !track.artists.is_empty() {
             track.artists
@@ -126,8 +129,14 @@ pub fn synthesize_canonical_from_preview(preview: AlbumPreview) -> CanonicalRele
         });
     }
 
-    let release_year = preview.year.and_then(|y| if y > 0 { Some(y as u32) } else { None });
-    let synthesized_id = format!("synth:{}:{}", preview.platform, xxhash_rust::xxh3::xxh3_64(preview.url.as_bytes()));
+    let release_year = preview
+        .year
+        .and_then(|y| if y > 0 { Some(y as u32) } else { None });
+    let synthesized_id = format!(
+        "synth:{}:{}",
+        preview.platform,
+        xxhash_rust::xxh3::xxh3_64(preview.url.as_bytes())
+    );
 
     CanonicalRelease {
         id: synthesized_id,

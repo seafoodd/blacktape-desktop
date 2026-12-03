@@ -15,8 +15,14 @@ import { restoreTrash } from "@/shared/lib/library/trash.ts";
 import { decodeHtmlEntities } from "@/shared/lib/ui/html.ts";
 import { useAudioStore } from "@/shared/store/audioStore.ts";
 import { useRemoteTrackMenu } from "@/shared/hooks/useRemoteTrackMenu.ts";
-import { isStreamingUrl, useStreamStore } from "@/features/preview/model/streamStore.ts";
-import { missingDownloadParams, useMissingTracksStore } from "@/features/library/model/missingTracksStore.ts";
+import {
+  isStreamingUrl,
+  useStreamStore,
+} from "@/features/preview/model/streamStore.ts";
+import {
+  missingDownloadParams,
+  useMissingTracksStore,
+} from "@/features/library/model/missingTracksStore.ts";
 import { DownloadSplitButton } from "@/shared/ui/download-split-button/DownloadSplitButton.tsx";
 import { TrackDownloadProgress } from "@/shared/ui/track-download-progress/TrackDownloadProgress.tsx";
 import { openQualityMenu } from "@/features/download-quality/ui/QualityModal.tsx";
@@ -95,22 +101,26 @@ const MissingTrackRow = ({
   const isPlaying = useAudioStore((s) => s.isPlaying);
 
   const queue = useMemo(() => missingRemoteTracks(missing), [missing]);
-  const remote = useMemo(() => missingRemoteTrack(missing, track), [missing, track]);
+  const remote = useMemo(
+    () => missingRemoteTrack(missing, track),
+    [missing, track],
+  );
   const isCurrent = isStreamingUrl(currentSong, isStreaming, remote.url);
   const playing = isCurrent && isPlaying;
   const title = decodeHtmlEntities(track.title);
-  const chooseQuality = () => openQualityMenu(
-    missingDownloadParams(missing, [track.url]),
-    {
+  const chooseQuality = () =>
+    openQualityMenu(missingDownloadParams(missing, [track.url]), {
       displayTitle: title,
       scopeTracks: [track],
-      start: (format, overrides) => void downloadOne(album, track, format, overrides),
-    },
-  );
+      start: (format, overrides) =>
+        void downloadOne(album, track, format, overrides),
+    });
 
   const play = () => {
     if (onPlay) return onPlay();
-    void useStreamStore.getState().play(remoteTrackToStreamItem(remote), missingStreamItems(missing));
+    void useStreamStore
+      .getState()
+      .play(remoteTrackToStreamItem(remote), missingStreamItems(missing));
   };
 
   return (
@@ -136,12 +146,21 @@ const MissingTrackRow = ({
           onDownload: () => void downloadOne(album, track),
           onDownloadAs: chooseQuality,
           extraItems:
-            trashId === undefined ? undefined : [{ label: "Restore from trash", action: () => void restoreTrash([trashId]) }],
+            trashId === undefined
+              ? undefined
+              : [
+                  {
+                    label: "Restore from trash",
+                    action: () => void restoreTrash([trashId]),
+                  },
+                ],
         });
       }}
     >
       <div className={styles.left}>
-        <div className={clsx(styles.numSlot, isCurrent && styles.numSlotCurrent)}>
+        <div
+          className={clsx(styles.numSlot, isCurrent && styles.numSlotCurrent)}
+        >
           {/* Hidden on hover: the play button takes its place. */}
           <div className={styles.number}>
             {isCurrent ? (
@@ -172,7 +191,9 @@ const MissingTrackRow = ({
       </div>
       <div className={styles.right}>
         {!busy && !unavailable && failure === undefined && (
-          <span className={styles.duration}>{formatTrackDuration(track.duration_ms)}</span>
+          <span className={styles.duration}>
+            {formatTrackDuration(track.duration_ms)}
+          </span>
         )}
         {(unavailable || failure !== undefined) && !busy ? (
           <button
@@ -203,10 +224,17 @@ const MissingTrackRow = ({
           </button>
         ) : busy ? (
           <span className={styles.percent}>
-            <TrackDownloadProgress taskId={downloadTaskId} trackIndex={downloadTrackIndex} percent={percent} />
+            <TrackDownloadProgress
+              taskId={downloadTaskId}
+              trackIndex={downloadTrackIndex}
+              percent={percent}
+            />
           </span>
         ) : (
-          <span className={styles.downloadButton} onDoubleClick={(e) => e.stopPropagation()}>
+          <span
+            className={styles.downloadButton}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
             <DownloadSplitButton
               size={30}
               className={styles.downloadSplit}

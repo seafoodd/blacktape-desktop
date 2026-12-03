@@ -6,7 +6,9 @@ import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
  */
 export async function flashTaskbar(): Promise<void> {
   try {
-    await getCurrentWindow().requestUserAttention(UserAttentionType.Informational);
+    await getCurrentWindow().requestUserAttention(
+      UserAttentionType.Informational,
+    );
   } catch (e) {
     console.warn("[updater] could not request attention:", e);
   }

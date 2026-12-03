@@ -39,5 +39,7 @@ pub async fn remove_favorites(
     song_ids: Vec<i64>,
 ) -> Result<(), String> {
     let db = state.lock().await;
-    db.remove_favorites(&song_ids).await.map_err(|e| e.to_string())
+    db.remove_favorites(&song_ids)
+        .await
+        .map_err(|e| e.to_string())
 }

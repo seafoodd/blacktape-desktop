@@ -1,7 +1,11 @@
 import { coverSrc } from "@/shared/lib/remote/cover";
 import { useEffect, useState } from "react";
 import { useModalStore } from "@/shared/store/modalStore.ts";
-import { ItemType, type SearchSuggestion, type TrackPlacement } from "@/shared/store/libraryStore.ts";
+import {
+  ItemType,
+  type SearchSuggestion,
+  type TrackPlacement,
+} from "@/shared/store/libraryStore.ts";
 import { openQualityMenu } from "@/features/download-quality/ui/QualityModal.tsx";
 import { ExpectedQualityBadge } from "@/features/download-quality/ui/ExpectedQualityBadge.tsx";
 import { searchFull } from "@/shared/lib/search/searchFull.ts";
@@ -41,7 +45,8 @@ export function alternativeDownloadParams(
 }
 
 /** The search query of a song that is not available on its own platform. */
-export const alternativeQuery = (artist: string, title: string): string => `${artist} ${title}`.trim();
+export const alternativeQuery = (artist: string, title: string): string =>
+  `${artist} ${title}`.trim();
 
 /**
  * A song of an album has no audio stream on the album's platform: looks for it on YouTube and SoundCloud and
@@ -60,8 +65,14 @@ const FindAlternativeModal = ({
 
   useEffect(() => {
     let cancelled = false;
-    const platforms = (["youtube", "soundcloud", "bandcamp"] as const).filter((p) => p !== excludePlatform);
-    searchFull({ query: alternativeQuery(artist, title), kind: ItemType.Track, platforms: [...platforms] })
+    const platforms = (["youtube", "soundcloud", "bandcamp"] as const).filter(
+      (p) => p !== excludePlatform,
+    );
+    searchFull({
+      query: alternativeQuery(artist, title),
+      kind: ItemType.Track,
+      platforms: [...platforms],
+    })
       .then((page) => {
         if (!cancelled) setResults(page.items.slice(0, 8));
       })
@@ -77,7 +88,9 @@ const FindAlternativeModal = ({
 
   // the quality menu opens on top of this list ("Back" returns here) and starts the download
   const pick = (item: SearchSuggestion) =>
-    openQualityMenu(alternativeDownloadParams(item, artist, title, placement, replaceSongId));
+    openQualityMenu(
+      alternativeDownloadParams(item, artist, title, placement, replaceSongId),
+    );
 
   return (
     <div className={styles.container}>
@@ -92,17 +105,34 @@ const FindAlternativeModal = ({
       {results && results.length > 0 && (
         <div className={styles.list}>
           {results.map((item) => (
-            <button key={item.item_url_path} className={styles.candidate} onClick={() => pick(item)}>
-              {item.img ? <img className={styles.cover} src={coverSrc(item.img, 48)} alt="" /> : <div className={styles.cover} />}
+            <button
+              key={item.item_url_path}
+              className={styles.candidate}
+              onClick={() => pick(item)}
+            >
+              {item.img ? (
+                <img
+                  className={styles.cover}
+                  src={coverSrc(item.img, 48)}
+                  alt=""
+                />
+              ) : (
+                <div className={styles.cover} />
+              )}
               <div className={styles.info}>
                 <span className={styles.name}>{item.name}</span>
                 <span className={styles.meta}>{item.band_name}</span>
                 <span className={styles.metaRow}>
                   <span className={styles.meta}>
                     {platformLabel(item.platform)}
-                    {item.duration ? ` · ${formatTrackDuration(item.duration * 1000)}` : ""}
+                    {item.duration
+                      ? ` · ${formatTrackDuration(item.duration * 1000)}`
+                      : ""}
                   </span>
-                  <ExpectedQualityBadge platform={item.platform} url={item.item_url_path} />
+                  <ExpectedQualityBadge
+                    platform={item.platform}
+                    url={item.item_url_path}
+                  />
                 </span>
               </div>
             </button>

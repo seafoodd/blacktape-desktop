@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import clsx from "clsx";
-import { expectedQualityOf, getExpectedQuality, type ExpectedQuality } from "@/features/download-quality/lib/downloadQuality.ts";
+import {
+  expectedQualityOf,
+  getExpectedQuality,
+  type ExpectedQuality,
+} from "@/features/download-quality/lib/downloadQuality.ts";
 import styles from "./expected-quality-badge.module.css";
 
 interface ExpectedQualityBadgeProps {
@@ -15,7 +19,11 @@ interface ExpectedQualityBadgeProps {
  * without a yt-dlp probe. YouTube and SoundCloud answer at once; Bandcamp reads its page (about 1 s) and shows
  * "MP3 128 kbps" until then.
  */
-export const ExpectedQualityBadge = ({ platform, url, className }: ExpectedQualityBadgeProps) => {
+export const ExpectedQualityBadge = ({
+  platform,
+  url,
+  className,
+}: ExpectedQualityBadgeProps) => {
   const known = expectedQualityOf(platform);
   const [quality, setQuality] = useState<ExpectedQuality | null>(known);
 
@@ -24,7 +32,10 @@ export const ExpectedQualityBadge = ({ platform, url, className }: ExpectedQuali
     let cancelled = false;
     getExpectedQuality(platform, url)
       .then((q) => !cancelled && setQuality(q))
-      .catch(() => !cancelled && setQuality({ label: "MP3 128 kbps", lossless: false }));
+      .catch(
+        () =>
+          !cancelled && setQuality({ label: "MP3 128 kbps", lossless: false }),
+      );
     return () => {
       cancelled = true;
     };
@@ -34,7 +45,12 @@ export const ExpectedQualityBadge = ({ platform, url, className }: ExpectedQuali
   if (platform.toLowerCase() === "local") return null;
   return (
     <span
-      className={clsx(styles.badge, quality?.lossless && styles.lossless, !quality && styles.pending, className)}
+      className={clsx(
+        styles.badge,
+        quality?.lossless && styles.lossless,
+        !quality && styles.pending,
+        className,
+      )}
       title="Expected download quality"
     >
       {quality?.label ?? "Checking quality…"}

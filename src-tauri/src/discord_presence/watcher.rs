@@ -98,14 +98,20 @@ impl PushedPresence {
                     && *cover_url == desired_cover
                     && *source_url == desired.song.source_url
                     && (*duration_ms - desired.duration_ms).abs() <= TIMESTAMP_DRIFT_TOLERANCE_MS
-                    && (*start_epoch_ms - desired.start_epoch_ms).abs() <= TIMESTAMP_DRIFT_TOLERANCE_MS
+                    && (*start_epoch_ms - desired.start_epoch_ms).abs()
+                        <= TIMESTAMP_DRIFT_TOLERANCE_MS
             }
         }
     }
 }
 
 pub fn initial_cover_url(song: &Song) -> Option<String> {
-    if let Some(url) = song.external_cover_url.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(url) = song
+        .external_cover_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         return Some(url.to_string());
     }
     if let Some(cover_url) = song.cover_url.as_deref().map(str::trim) {
@@ -173,11 +179,7 @@ impl PresenceWatcher {
         }
     }
 
-    pub fn record_sync_result(
-        &mut self,
-        now: Instant,
-        synced: Option<PushedPresence>,
-    ) {
+    pub fn record_sync_result(&mut self, now: Instant, synced: Option<PushedPresence>) {
         if let Some(pushed) = synced {
             self.last_pushed = Some(pushed);
         }
@@ -222,7 +224,13 @@ mod tests {
         let t0 = Instant::now();
         assert_eq!(watcher.next_action(t0), SyncAction::Idle);
 
-        let desired = DesiredPresence::from_playback(make_song(Some(1), "Track A"), 180_000, 0, false, 1_000_000);
+        let desired = DesiredPresence::from_playback(
+            make_song(Some(1), "Track A"),
+            180_000,
+            0,
+            false,
+            1_000_000,
+        );
         watcher.set_desired(desired.clone());
         assert_eq!(watcher.next_action(t0), SyncAction::SyncNow);
 
@@ -236,16 +244,31 @@ mod tests {
         let mut watcher = PresenceWatcher::new(Duration::from_secs(5));
         let t0 = Instant::now();
 
-        let d1 = DesiredPresence::from_playback(make_song(Some(1), "Track A"), 180_000, 0, false, 1_000_000);
+        let d1 = DesiredPresence::from_playback(
+            make_song(Some(1), "Track A"),
+            180_000,
+            0,
+            false,
+            1_000_000,
+        );
         watcher.set_desired(d1.clone());
         assert_eq!(watcher.next_action(t0), SyncAction::SyncNow);
         watcher.record_sync_result(t0, Some(PushedPresence::from_desired(&d1, None)));
 
         // Seek 1 second later: still inside 5s cooldown
         let t1 = t0 + Duration::from_secs(1);
-        let d2 = DesiredPresence::from_playback(make_song(Some(1), "Track A"), 180_000, 60_000, false, 1_001_000);
+        let d2 = DesiredPresence::from_playback(
+            make_song(Some(1), "Track A"),
+            180_000,
+            60_000,
+            false,
+            1_001_000,
+        );
         watcher.set_desired(d2);
-        assert_eq!(watcher.next_action(t1), SyncAction::Wait(Duration::from_secs(4)));
+        assert_eq!(
+            watcher.next_action(t1),
+            SyncAction::Wait(Duration::from_secs(4))
+        );
 
         // After cooldown elapses, it syncs immediately
         let t5 = t0 + Duration::from_secs(5);
@@ -257,15 +280,27 @@ mod tests {
         let mut watcher = PresenceWatcher::new(Duration::from_secs(5));
         let t0 = Instant::now();
 
-        let d1 = DesiredPresence::from_playback(make_song(Some(1), "Track A"), 180_000, 0, false, 1_000_000);
+        let d1 = DesiredPresence::from_playback(
+            make_song(Some(1), "Track A"),
+            180_000,
+            0,
+            false,
+            1_000_000,
+        );
         watcher.set_desired(d1);
         assert_eq!(watcher.next_action(t0), SyncAction::SyncNow);
 
         // Sync failed (None pushed)
         watcher.record_sync_result(t0, None);
         assert!(watcher.is_dirty());
-        assert_eq!(watcher.next_action(t0 + Duration::from_secs(2)), SyncAction::Wait(Duration::from_secs(3)));
-        assert_eq!(watcher.next_action(t0 + Duration::from_secs(5)), SyncAction::SyncNow);
+        assert_eq!(
+            watcher.next_action(t0 + Duration::from_secs(2)),
+            SyncAction::Wait(Duration::from_secs(3))
+        );
+        assert_eq!(
+            watcher.next_action(t0 + Duration::from_secs(5)),
+            SyncAction::SyncNow
+        );
     }
 
     #[test]
@@ -273,15 +308,30 @@ mod tests {
         let mut watcher = PresenceWatcher::new(Duration::from_secs(5));
         let t0 = Instant::now();
 
-        let d1 = DesiredPresence::from_playback(make_song(Some(1), "Track A"), 180_000, 10_000, false, 1_000_000);
+        let d1 = DesiredPresence::from_playback(
+            make_song(Some(1), "Track A"),
+            180_000,
+            10_000,
+            false,
+            1_000_000,
+        );
         watcher.set_desired(d1.clone());
         watcher.record_sync_result(t0, Some(PushedPresence::from_desired(&d1, None)));
 
         // 5 seconds later, position is 15_000ms -> start_epoch_ms is still ~990_000ms
-        let d2 = DesiredPresence::from_playback(make_song(Some(1), "Track A"), 180_000, 15_200, false, 1_005_000);
+        let d2 = DesiredPresence::from_playback(
+            make_song(Some(1), "Track A"),
+            180_000,
+            15_200,
+            false,
+            1_005_000,
+        );
         watcher.set_desired(d2);
         assert!(!watcher.is_dirty());
-        assert_eq!(watcher.next_action(t0 + Duration::from_secs(5)), SyncAction::Idle);
+        assert_eq!(
+            watcher.next_action(t0 + Duration::from_secs(5)),
+            SyncAction::Idle
+        );
     }
 
     #[test]
@@ -289,20 +339,47 @@ mod tests {
         let mut watcher = PresenceWatcher::new(Duration::from_secs(5));
         let t0 = Instant::now();
 
-        let playing = DesiredPresence::from_playback(make_song(Some(1), "Track A"), 180_000, 10_000, false, 1_000_000);
+        let playing = DesiredPresence::from_playback(
+            make_song(Some(1), "Track A"),
+            180_000,
+            10_000,
+            false,
+            1_000_000,
+        );
         watcher.set_desired(playing.clone());
         watcher.record_sync_result(t0, Some(PushedPresence::from_desired(&playing, None)));
 
-        let paused1 = DesiredPresence::from_playback(make_song(Some(1), "Track A"), 180_000, 10_000, true, 1_006_000);
+        let paused1 = DesiredPresence::from_playback(
+            make_song(Some(1), "Track A"),
+            180_000,
+            10_000,
+            true,
+            1_006_000,
+        );
         watcher.set_desired(paused1.clone());
-        assert_eq!(watcher.next_action(t0 + Duration::from_secs(6)), SyncAction::SyncNow);
-        watcher.record_sync_result(t0 + Duration::from_secs(6), Some(PushedPresence::from_desired(&paused1, None)));
+        assert_eq!(
+            watcher.next_action(t0 + Duration::from_secs(6)),
+            SyncAction::SyncNow
+        );
+        watcher.record_sync_result(
+            t0 + Duration::from_secs(6),
+            Some(PushedPresence::from_desired(&paused1, None)),
+        );
 
         // Another paused event does not re-dirty
-        let paused2 = DesiredPresence::from_playback(make_song(Some(1), "Track A"), 180_000, 10_000, true, 1_012_000);
+        let paused2 = DesiredPresence::from_playback(
+            make_song(Some(1), "Track A"),
+            180_000,
+            10_000,
+            true,
+            1_012_000,
+        );
         watcher.set_desired(paused2);
         assert!(!watcher.is_dirty());
-        assert_eq!(watcher.next_action(t0 + Duration::from_secs(12)), SyncAction::Idle);
+        assert_eq!(
+            watcher.next_action(t0 + Duration::from_secs(12)),
+            SyncAction::Idle
+        );
     }
 
     #[test]
@@ -316,7 +393,10 @@ mod tests {
         watcher.set_desired(d1.clone());
         watcher.record_sync_result(
             t0,
-            Some(PushedPresence::from_desired(&d1, Some("https://cdn.example.com/found.jpg".into()))),
+            Some(PushedPresence::from_desired(
+                &d1,
+                Some("https://cdn.example.com/found.jpg".into()),
+            )),
         );
 
         // Player receives apply_external_cover and echoes update back

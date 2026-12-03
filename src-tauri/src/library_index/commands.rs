@@ -8,10 +8,12 @@ use crate::db::db::Database;
 use crate::download::album_preview::{album_preview, AlbumPreview, AlbumTrackInfo};
 use crate::library_index::normalize::normalize_url_key;
 use crate::library_index::sources::{
-    compute_missing, count_owned, match_source, refreshed_source, row_tracks, row_tracks_of_new, TtlCache,
+    compute_missing, count_owned, match_source, refreshed_source, row_tracks, row_tracks_of_new,
+    TtlCache,
 };
 use crate::library_index::status::{
-    album_state, platform_from_str, slugs_contain, AlbumStatus, DownloadState, LibraryIndex, RemoteRef,
+    album_state, platform_from_str, slugs_contain, AlbumStatus, DownloadState, LibraryIndex,
+    RemoteRef,
 };
 use crate::types::Platform;
 use serde::Serialize;
@@ -43,16 +45,27 @@ fn unix_now() -> i64 {
 /// Library state of every requested track url (`downloaded` or `none`); keyed by the url exactly as sent. A track
 /// counts by its url, else by artist + title: among the songs of its album when the item names one (compared
 /// without brackets, punctuation and case), else among all songs. Pure.
-pub fn track_states(items: &[RemoteRef], index: &LibraryIndex, meta: &[SongMeta]) -> HashMap<String, DownloadState> {
+pub fn track_states(
+    items: &[RemoteRef],
+    index: &LibraryIndex,
+    meta: &[SongMeta],
+) -> HashMap<String, DownloadState> {
     use crate::library_index::candidates::normalize_text;
     let mut slugs_by_album: HashMap<String, HashSet<String>> = HashMap::new();
     for (_, album, _, slug, _) in meta {
-        slugs_by_album.entry(normalize_text(album)).or_default().insert(slug.clone());
+        slugs_by_album
+            .entry(normalize_text(album))
+            .or_default()
+            .insert(slug.clone());
     }
     items
         .iter()
         .map(|item| {
-            let album = item.album.as_deref().map(normalize_text).filter(|a| !a.is_empty());
+            let album = item
+                .album
+                .as_deref()
+                .map(normalize_text)
+                .filter(|a| !a.is_empty());
             let by_meta = match (item.artist.as_deref(), item.title.as_deref(), album) {
                 (Some(artist), Some(title), Some(album)) => slugs_by_album
                     .get(&album)
@@ -74,27 +87,60 @@ pub fn track_states(items: &[RemoteRef], index: &LibraryIndex, meta: &[SongMeta]
 fn source_status(row: &AlbumSourceRow, fallback: Platform, index: &LibraryIndex) -> AlbumStatus {
     let platform = platform_from_str(&row.platform).unwrap_or(fallback);
     let (owned, total) = count_owned(platform, &row.album_artist, &row_tracks(row), index);
-    AlbumStatus { state: album_state(owned, total), owned, total }
+    AlbumStatus {
+        state: album_state(owned, total),
+        owned,
+        total,
+    }
 }
 
 /// `base` (url keys of the whole library) plus the names of the songs of one library album only. A song with the
 /// same artist and title in ANOTHER album (a live or compilation version) must not make this album's track
 /// "owned": url keys are exact, names are not. Pure.
-pub fn scoped_index(base: &LibraryIndex, meta: &[SongMeta], album_artist: &str, album: &str) -> LibraryIndex {
+pub fn scoped_index(
+    base: &LibraryIndex,
+    meta: &[SongMeta],
+    album_artist: &str,
+    album: &str,
+) -> LibraryIndex {
     let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
-    let exact_album = meta.iter().any(|(artist, alb, ..)| same(artist, album_artist) && alb == album);
-    let own = || meta.iter().filter(|(artist, alb, ..)| same(artist, album_artist)
-        && if exact_album { alb == album } else { same(alb, album) });
+    let exact_album = meta
+        .iter()
+        .any(|(artist, alb, ..)| same(artist, album_artist) && alb == album);
+    let own = || {
+        meta.iter().filter(|(artist, alb, ..)| {
+            same(artist, album_artist)
+                && if exact_album {
+                    alb == album
+                } else {
+                    same(alb, album)
+                }
+        })
+    };
     base.clone()
         .with_slugs(own().map(|(_, _, _, slug, _)| slug.clone()))
         .with_titles(own().map(|(artist, _, title, ..)| (artist.clone(), title.clone())))
-        .with_numbered_titles(own().filter_map(|(_, _, title, _, number)| number.map(|n| (n, title.clone()))))
+        .with_numbered_titles(
+            own().filter_map(|(_, _, title, _, number)| number.map(|n| (n, title.clone()))),
+        )
 }
 
-fn sources_for_album(sources: &[AlbumSourceRow], meta: &[SongMeta], artist: &str, album: &str) -> Vec<AlbumSourceRow> {
-    let variants: HashSet<&str> = meta.iter().filter(|(a, b, ..)|
-        a.eq_ignore_ascii_case(artist) && b.eq_ignore_ascii_case(album)).map(|(_, b, ..)| b.as_str()).collect();
-    sources.iter().filter(|row| variants.len() <= 1 || row.album == album).cloned().collect()
+fn sources_for_album(
+    sources: &[AlbumSourceRow],
+    meta: &[SongMeta],
+    artist: &str,
+    album: &str,
+) -> Vec<AlbumSourceRow> {
+    let variants: HashSet<&str> = meta
+        .iter()
+        .filter(|(a, b, ..)| a.eq_ignore_ascii_case(artist) && b.eq_ignore_ascii_case(album))
+        .map(|(_, b, ..)| b.as_str())
+        .collect();
+    sources
+        .iter()
+        .filter(|row| variants.len() <= 1 || row.album == album)
+        .cloned()
+        .collect()
 }
 
 /// Status of every requested album url from the stored sources (`sources` is keyed by `album_key`); albums
@@ -110,7 +156,11 @@ pub fn album_statuses(
             let status = normalize_url_key(&item.url)
                 .and_then(|key| sources.get(&key))
                 .map(|row| source_status(row, item.platform, index))
-                .unwrap_or(AlbumStatus { state: DownloadState::None, owned: 0, total: 0 });
+                .unwrap_or(AlbumStatus {
+                    state: DownloadState::None,
+                    owned: 0,
+                    total: 0,
+                });
             (item.url.clone(), status)
         })
         .collect()
@@ -187,7 +237,12 @@ pub fn resolve_library_tracks(
             if let (Some(artist), Some(title)) = (item.artist.as_deref(), item.title.as_deref()) {
                 let slug = make_canonical_slug(artist, title);
                 if !slug.is_empty() {
-                    if let Some(album) = item.album.as_deref().map(normalize_text).filter(|a| !a.is_empty()) {
+                    if let Some(album) = item
+                        .album
+                        .as_deref()
+                        .map(normalize_text)
+                        .filter(|a| !a.is_empty())
+                    {
                         matched = by_album_slug.get(&(album, slug)).copied();
                     } else {
                         matched = by_slug.get(&slug).copied();
@@ -242,7 +297,11 @@ pub async fn get_download_status(
         };
         (refs, slugs, meta)
     };
-    Ok(track_states(&items, &LibraryIndex::from_rows(&refs).with_slugs(slugs), &meta))
+    Ok(track_states(
+        &items,
+        &LibraryIndex::from_rows(&refs).with_slugs(slugs),
+        &meta,
+    ))
 }
 
 /// Where the library keeps an album that was downloaded from a platform page.
@@ -263,8 +322,14 @@ pub async fn get_library_album(
         return Ok(None);
     };
     let guard = db.lock().await;
-    let row = guard.get_album_source_by_key(&key).await.map_err(db_error)?;
-    Ok(row.map(|r| LibraryAlbumRef { album_artist: r.album_artist, album: r.album }))
+    let row = guard
+        .get_album_source_by_key(&key)
+        .await
+        .map_err(db_error)?;
+    Ok(row.map(|r| LibraryAlbumRef {
+        album_artist: r.album_artist,
+        album: r.album,
+    }))
 }
 
 /// The stored source (of one artist's albums) whose library album has this title once text in brackets,
@@ -286,7 +351,10 @@ pub async fn get_album_status(
     db: State<'_, tokio::sync::Mutex<Database>>,
     items: Vec<RemoteRef>,
 ) -> Result<HashMap<String, AlbumStatus>, String> {
-    let mut keys: Vec<String> = items.iter().filter_map(|i| normalize_url_key(&i.url)).collect();
+    let mut keys: Vec<String> = items
+        .iter()
+        .filter_map(|i| normalize_url_key(&i.url))
+        .collect();
     keys.sort();
     keys.dedup();
 
@@ -294,7 +362,11 @@ pub async fn get_album_status(
         let guard = db.lock().await;
         let mut sources = HashMap::new();
         for key in keys {
-            if let Some(row) = guard.get_album_source_by_key(&key).await.map_err(db_error)? {
+            if let Some(row) = guard
+                .get_album_source_by_key(&key)
+                .await
+                .map_err(db_error)?
+            {
                 sources.insert(key, row);
             }
         }
@@ -302,14 +374,22 @@ pub async fn get_album_status(
         // artist + title, it answers with the status of that library album.
         let mut by_artist: HashMap<String, Vec<AlbumSourceRow>> = HashMap::new();
         for item in &items {
-            let Some(key) = normalize_url_key(&item.url) else { continue };
-            let (Some(artist), Some(title)) = (item.artist.as_deref(), item.title.as_deref()) else { continue };
+            let Some(key) = normalize_url_key(&item.url) else {
+                continue;
+            };
+            let (Some(artist), Some(title)) = (item.artist.as_deref(), item.title.as_deref())
+            else {
+                continue;
+            };
             if sources.contains_key(&key) {
                 continue;
             }
             let artist_key = artist.trim().to_lowercase();
             if !by_artist.contains_key(&artist_key) {
-                let rows = guard.list_album_sources_for_artist(artist).await.map_err(db_error)?;
+                let rows = guard
+                    .list_album_sources_for_artist(artist)
+                    .await
+                    .map_err(db_error)?;
                 by_artist.insert(artist_key.clone(), rows);
             }
             if let Some(row) = source_by_title(&by_artist[&artist_key], title) {
@@ -410,11 +490,17 @@ pub async fn get_artist_album_sources(
 ) -> Result<Vec<LibraryAlbumSource>, String> {
     let (sources, songs, refs, meta) = {
         let guard = db.lock().await;
-        let sources = guard.list_album_sources_for_artist(&album_artist).await.map_err(db_error)?;
+        let sources = guard
+            .list_album_sources_for_artist(&album_artist)
+            .await
+            .map_err(db_error)?;
         if sources.is_empty() {
             return Ok(Vec::new());
         }
-        let songs = guard.list_artist_song_source_refs(&album_artist).await.map_err(db_error)?;
+        let songs = guard
+            .list_artist_song_source_refs(&album_artist)
+            .await
+            .map_err(db_error)?;
         let refs = guard.list_song_source_refs().await.map_err(db_error)?;
         let meta = guard.list_song_meta().await.map_err(db_error)?;
         (sources, songs, refs, meta)
@@ -430,7 +516,12 @@ pub async fn get_artist_album_sources(
             songs.iter().filter(|s| s.album == album).cloned().collect();
         let index = scoped_index(&base, &meta, &album_artist, &album);
         let applicable = sources_for_album(&sources, &meta, &album_artist, &album);
-        out.extend(artist_album_sources(&album_artist, &applicable, &of_album, &index));
+        out.extend(artist_album_sources(
+            &album_artist,
+            &applicable,
+            &of_album,
+            &index,
+        ));
     }
     out.sort_by_key(|a| a.album.to_lowercase());
     Ok(out)
@@ -500,7 +591,8 @@ async fn cached_preview(
             .iter()
             .any(|d| d.tracks.iter().any(|t| t.candidates.is_empty()));
         if needs_resolution {
-            let complete = crate::resolver::resolve_release_candidates(&mut canonical, None, url).await;
+            let complete =
+                crate::resolver::resolve_release_candidates(&mut canonical, None, url).await;
             if !complete {
                 return Err("Some audio sources could not be searched. The previous album link was kept. Please retry.".into());
             }
@@ -537,8 +629,14 @@ pub async fn link_album_source(
     let cache_dir = app.path().app_cache_dir().ok();
     // network: no lock held here
     let preview = cached_preview(cache_dir, platform, &url).await?;
-    let source = crate::library_index::sources::linked_source(&preview, &url, &album, &album_artist, unix_now())
-        .ok_or_else(|| "The platform returned no downloadable tracks for this album.".to_string())?;
+    let source = crate::library_index::sources::linked_source(
+        &preview,
+        &url,
+        &album,
+        &album_artist,
+        unix_now(),
+    )
+    .ok_or_else(|| "The platform returned no downloadable tracks for this album.".to_string())?;
     let guard = db.lock().await;
     // one platform album per library album: the previous link (if any) goes
     guard.replace_album_source(&source).await.map_err(db_error)
@@ -552,7 +650,10 @@ pub async fn unlink_album_source(
     album: String,
 ) -> Result<(), String> {
     let guard = db.lock().await;
-    guard.delete_album_sources_for(&album_artist, &album).await.map_err(db_error)?;
+    guard
+        .delete_album_sources_for(&album_artist, &album)
+        .await
+        .map_err(db_error)?;
     Ok(())
 }
 
@@ -571,7 +672,10 @@ pub async fn get_missing_tracks(
     let cache_dir = app.path().app_cache_dir().ok();
     let (sources, album_songs, library_refs, meta) = {
         let guard = db.lock().await;
-        let sources = guard.list_album_sources_for_artist(&album_artist).await.map_err(db_error)?;
+        let sources = guard
+            .list_album_sources_for_artist(&album_artist)
+            .await
+            .map_err(db_error)?;
         if sources.is_empty() {
             return Ok(None);
         }
@@ -587,7 +691,12 @@ pub async fn get_missing_tracks(
     let Some(row) = match_source(&applicable, &album_artist, &album, &album_songs).cloned() else {
         return Ok(None);
     };
-    let index = scoped_index(&LibraryIndex::from_rows(&library_refs), &meta, &album_artist, &album);
+    let index = scoped_index(
+        &LibraryIndex::from_rows(&library_refs),
+        &meta,
+        &album_artist,
+        &album,
+    );
 
     if refresh == Some(true) {
         let platform = platform_from_str(&row.platform)
@@ -595,8 +704,9 @@ pub async fn get_missing_tracks(
             .ok_or_else(|| format!("Unknown platform \"{}\" for this album.", row.platform))?;
         // network: no lock held here
         let preview = cached_preview(cache_dir, platform, &row.album_url).await?;
-        let fresh = refreshed_source(&row, &preview, unix_now())
-            .ok_or_else(|| "The platform returned no downloadable tracks for this album.".to_string())?;
+        let fresh = refreshed_source(&row, &preview, unix_now()).ok_or_else(|| {
+            "The platform returned no downloadable tracks for this album.".to_string()
+        })?;
         {
             let guard = db.lock().await;
             if let Err(e) = guard.upsert_album_source(&fresh).await {
@@ -608,7 +718,12 @@ pub async fn get_missing_tracks(
         return Ok(build_missing(&row, &tracks, fresh.cover_url, &index));
     }
 
-    Ok(build_missing(&row, &row_tracks(&row), row.cover_url.clone(), &index))
+    Ok(build_missing(
+        &row,
+        &row_tracks(&row),
+        row.cover_url.clone(),
+        &index,
+    ))
 }
 
 #[cfg(test)]
@@ -620,8 +735,20 @@ mod tests {
     #[test]
     fn scoped_index_only_knows_the_names_of_its_own_album() {
         let meta: Vec<SongMeta> = vec![
-            ("Artist".into(), "Other Album".into(), "Big Jacket".into(), make_canonical_slug("Artist", "Big Jacket"), None),
-            ("Artist".into(), "The Album".into(), "Good Sunday".into(), make_canonical_slug("Artist", "Good Sunday"), None),
+            (
+                "Artist".into(),
+                "Other Album".into(),
+                "Big Jacket".into(),
+                make_canonical_slug("Artist", "Big Jacket"),
+                None,
+            ),
+            (
+                "Artist".into(),
+                "The Album".into(),
+                "Good Sunday".into(),
+                make_canonical_slug("Artist", "Good Sunday"),
+                None,
+            ),
         ];
         let index = scoped_index(&LibraryIndex::default(), &meta, "artist", "the album");
         assert!(index.contains_by_meta("Artist", "Good Sunday"));
@@ -633,8 +760,20 @@ mod tests {
     #[test]
     fn case_distinct_library_albums_keep_separate_ownership_and_links() {
         let meta: Vec<SongMeta> = vec![
-            ("Elysium".into(), "Album".into(), "First".into(), make_canonical_slug("Elysium", "First"), Some(1)),
-            ("Elysium".into(), "album".into(), "Second".into(), make_canonical_slug("Elysium", "Second"), Some(2)),
+            (
+                "Elysium".into(),
+                "Album".into(),
+                "First".into(),
+                make_canonical_slug("Elysium", "First"),
+                Some(1),
+            ),
+            (
+                "Elysium".into(),
+                "album".into(),
+                "Second".into(),
+                make_canonical_slug("Elysium", "Second"),
+                Some(2),
+            ),
         ];
         let index = scoped_index(&LibraryIndex::default(), &meta, "Elysium", "Album");
         assert!(index.contains_by_meta("Elysium", "First"));
@@ -647,14 +786,38 @@ mod tests {
     #[test]
     fn scoped_index_numbered_titles_come_from_its_own_album_only() {
         let meta: Vec<SongMeta> = vec![
-            ("Artist".into(), "The Album".into(), "Good Sunday".into(), make_canonical_slug("Artist", "Good Sunday"), Some(1)),
-            ("Artist".into(), "Other Album".into(), "Big Jacket".into(), make_canonical_slug("Artist", "Big Jacket"), Some(2)),
-            ("Artist".into(), "Other Album".into(), "Other Song".into(), make_canonical_slug("Artist", "Other Song"), Some(1)),
+            (
+                "Artist".into(),
+                "The Album".into(),
+                "Good Sunday".into(),
+                make_canonical_slug("Artist", "Good Sunday"),
+                Some(1),
+            ),
+            (
+                "Artist".into(),
+                "Other Album".into(),
+                "Big Jacket".into(),
+                make_canonical_slug("Artist", "Big Jacket"),
+                Some(2),
+            ),
+            (
+                "Artist".into(),
+                "Other Album".into(),
+                "Other Song".into(),
+                make_canonical_slug("Artist", "Other Song"),
+                Some(1),
+            ),
         ];
         let index = scoped_index(&LibraryIndex::default(), &meta, "artist", "the album");
         assert!(index.contains_numbered(Some(1), "Good Sunday (Remastered)"));
-        assert!(!index.contains_numbered(Some(2), "Big Jacket"), "a song of another album does not count");
-        assert!(!index.contains_numbered(Some(1), "Other Song"), "a same-numbered song of another album does not count");
+        assert!(
+            !index.contains_numbered(Some(2), "Big Jacket"),
+            "a song of another album does not count"
+        );
+        assert!(
+            !index.contains_numbered(Some(1), "Other Song"),
+            "a same-numbered song of another album does not count"
+        );
     }
 
     #[test]
@@ -669,11 +832,20 @@ mod tests {
         let index = scoped_index(&LibraryIndex::default(), &meta, "Artist", "The Album");
         assert!(index.numbered.is_empty());
         assert!(!index.contains_numbered(Some(1), "Good Sunday"));
-        assert!(index.contains_by_meta("Artist", "Good Sunday"), "the song is still known by its name");
+        assert!(
+            index.contains_by_meta("Artist", "Good Sunday"),
+            "the song is still known by its name"
+        );
     }
 
     fn remote(platform: Platform, url: &str) -> RemoteRef {
-        RemoteRef { platform, url: url.to_string(), artist: None, title: None, album: None }
+        RemoteRef {
+            platform,
+            url: url.to_string(),
+            artist: None,
+            title: None,
+            album: None,
+        }
     }
 
     fn song(source: &str, url: Option<&str>, item_id: Option<&str>) -> SongSourceRef {
@@ -709,8 +881,15 @@ mod tests {
         }
     }
 
-    fn row(id: i64, artist: &str, album: &str, platform: Platform, urls: &[&str]) -> AlbumSourceRow {
-        let tracks: Vec<AlbumTrackInfo> = urls.iter().enumerate().map(|(i, u)| info(i, u)).collect();
+    fn row(
+        id: i64,
+        artist: &str,
+        album: &str,
+        platform: Platform,
+        urls: &[&str],
+    ) -> AlbumSourceRow {
+        let tracks: Vec<AlbumTrackInfo> =
+            urls.iter().enumerate().map(|(i, u)| info(i, u)).collect();
         AlbumSourceRow {
             id,
             platform: platform_to_str(platform).to_string(),
@@ -736,12 +915,18 @@ mod tests {
     fn track_states_answers_every_url_as_sent() {
         let index = LibraryIndex::from_rows(&[song("bandcamp", Some(T1), None)]);
         let items = vec![
-            remote(Platform::Bandcamp, "https://a.bandcamp.com/track/1/?from=embed"),
+            remote(
+                Platform::Bandcamp,
+                "https://a.bandcamp.com/track/1/?from=embed",
+            ),
             remote(Platform::Bandcamp, T2),
         ];
         let states = track_states(&items, &index, &[]);
         assert_eq!(states.len(), 2);
-        assert_eq!(states["https://a.bandcamp.com/track/1/?from=embed"], DownloadState::Downloaded);
+        assert_eq!(
+            states["https://a.bandcamp.com/track/1/?from=embed"],
+            DownloadState::Downloaded
+        );
         assert_eq!(states[T2], DownloadState::None);
     }
 
@@ -760,7 +945,13 @@ mod tests {
     fn studio_iron_man() -> (LibraryIndex, Vec<SongMeta>) {
         let slug = make_canonical_slug("Black Sabbath", "Iron Man");
         let index = LibraryIndex::default().with_slugs([slug.clone()]);
-        let meta = vec![("Black Sabbath".to_string(), "Paranoid".to_string(), "Iron Man".to_string(), slug, None)];
+        let meta = vec![(
+            "Black Sabbath".to_string(),
+            "Paranoid".to_string(),
+            "Iron Man".to_string(),
+            slug,
+            None,
+        )];
         (index, meta)
     }
 
@@ -771,42 +962,84 @@ mod tests {
     #[test]
     fn live_track_of_another_album_is_not_downloaded() {
         let (index, meta) = studio_iron_man();
-        assert_eq!(state_of(&named("Black Sabbath", "Iron Man", Some("Deep Black")), &index, &meta), DownloadState::None);
+        assert_eq!(
+            state_of(
+                &named("Black Sabbath", "Iron Man", Some("Deep Black")),
+                &index,
+                &meta
+            ),
+            DownloadState::None
+        );
     }
 
     #[test]
     fn track_of_the_library_album_is_downloaded() {
         let (index, meta) = studio_iron_man();
-        assert_eq!(state_of(&named("Black Sabbath", "Iron Man", Some("Paranoid")), &index, &meta), DownloadState::Downloaded);
+        assert_eq!(
+            state_of(
+                &named("Black Sabbath", "Iron Man", Some("Paranoid")),
+                &index,
+                &meta
+            ),
+            DownloadState::Downloaded
+        );
     }
 
     #[test]
     fn album_name_is_compared_without_brackets_and_case() {
         let (index, meta) = studio_iron_man();
         assert_eq!(
-            state_of(&named("Black Sabbath", "Iron Man", Some("Paranoid (Remastered)")), &index, &meta),
+            state_of(
+                &named("Black Sabbath", "Iron Man", Some("Paranoid (Remastered)")),
+                &index,
+                &meta
+            ),
             DownloadState::Downloaded
         );
-        assert_eq!(state_of(&named("Black Sabbath", "Iron Man", Some("PARANOID")), &index, &meta), DownloadState::Downloaded);
+        assert_eq!(
+            state_of(
+                &named("Black Sabbath", "Iron Man", Some("PARANOID")),
+                &index,
+                &meta
+            ),
+            DownloadState::Downloaded
+        );
     }
 
     #[test]
     fn album_made_only_of_brackets_counts_as_no_album() {
         let (index, meta) = studio_iron_man();
-        assert_eq!(state_of(&named("Black Sabbath", "Iron Man", Some("(Live)")), &index, &meta), DownloadState::Downloaded);
+        assert_eq!(
+            state_of(
+                &named("Black Sabbath", "Iron Man", Some("(Live)")),
+                &index,
+                &meta
+            ),
+            DownloadState::Downloaded
+        );
     }
 
     #[test]
     fn track_without_album_matches_the_library_by_name_as_before() {
         let (index, meta) = studio_iron_man();
-        assert_eq!(state_of(&named("Black Sabbath", "Iron Man", None), &index, &meta), DownloadState::Downloaded);
+        assert_eq!(
+            state_of(&named("Black Sabbath", "Iron Man", None), &index, &meta),
+            DownloadState::Downloaded
+        );
     }
 
     #[test]
     fn url_match_is_downloaded_whatever_the_album() {
         let slug = make_canonical_slug("Black Sabbath", "Iron Man");
-        let index = LibraryIndex::from_rows(&[song("bandcamp", Some(T1), None)]).with_slugs([slug.clone()]);
-        let meta = vec![("Black Sabbath".to_string(), "Paranoid".to_string(), "Iron Man".to_string(), slug, None)];
+        let index =
+            LibraryIndex::from_rows(&[song("bandcamp", Some(T1), None)]).with_slugs([slug.clone()]);
+        let meta = vec![(
+            "Black Sabbath".to_string(),
+            "Paranoid".to_string(),
+            "Iron Man".to_string(),
+            slug,
+            None,
+        )];
         let mut item = named("Black Sabbath", "Iron Man", Some("Deep Black"));
         item.url = T1.to_string();
         assert_eq!(state_of(&item, &index, &meta), DownloadState::Downloaded);
@@ -816,14 +1049,35 @@ mod tests {
     fn multi_artist_track_matches_by_its_first_artist_within_the_album() {
         let (index, meta) = studio_iron_man();
         let credited = "Black Sabbath, Ozzy Osbourne";
-        assert_eq!(state_of(&named(credited, "Iron Man", Some("Paranoid")), &index, &meta), DownloadState::Downloaded);
-        assert_eq!(state_of(&named(credited, "Iron Man", Some("Deep Black")), &index, &meta), DownloadState::None);
+        assert_eq!(
+            state_of(
+                &named(credited, "Iron Man", Some("Paranoid")),
+                &index,
+                &meta
+            ),
+            DownloadState::Downloaded
+        );
+        assert_eq!(
+            state_of(
+                &named(credited, "Iron Man", Some("Deep Black")),
+                &index,
+                &meta
+            ),
+            DownloadState::None
+        );
     }
 
     #[test]
     fn track_of_the_library_album_by_another_artist_is_not_downloaded() {
         let (index, meta) = studio_iron_man();
-        assert_eq!(state_of(&named("Cover Band", "Iron Man", Some("Paranoid")), &index, &meta), DownloadState::None);
+        assert_eq!(
+            state_of(
+                &named("Cover Band", "Iron Man", Some("Paranoid")),
+                &index,
+                &meta
+            ),
+            DownloadState::None
+        );
     }
 
     #[test]
@@ -834,7 +1088,10 @@ mod tests {
     #[test]
     fn track_states_handles_garbage_urls_and_youtube_ids() {
         let index = LibraryIndex::from_rows(&[song("youtube", None, Some("abc"))]);
-        let items = vec![remote(Platform::Youtube, "https://youtu.be/abc"), remote(Platform::Youtube, "garbage")];
+        let items = vec![
+            remote(Platform::Youtube, "https://youtu.be/abc"),
+            remote(Platform::Youtube, "garbage"),
+        ];
         let states = track_states(&items, &index, &[]);
         assert_eq!(states["https://youtu.be/abc"], DownloadState::Downloaded);
         assert_eq!(states["garbage"], DownloadState::None);
@@ -861,21 +1118,52 @@ mod tests {
         // the library has T1 only: album 1 and 2 are partial, 3 complete
         let index = LibraryIndex::from_rows(&[song("bandcamp", Some(T1), None)]);
         let status = album_statuses(&items, &sources, &index);
-        assert_eq!(status["https://src.test/1"], AlbumStatus { state: DownloadState::Partial, owned: 1, total: 2 });
-        assert_eq!(status["https://src.test/3"], AlbumStatus { state: DownloadState::Downloaded, owned: 1, total: 1 });
+        assert_eq!(
+            status["https://src.test/1"],
+            AlbumStatus {
+                state: DownloadState::Partial,
+                owned: 1,
+                total: 2
+            }
+        );
+        assert_eq!(
+            status["https://src.test/3"],
+            AlbumStatus {
+                state: DownloadState::Downloaded,
+                owned: 1,
+                total: 1
+            }
+        );
 
         let empty = album_statuses(&items, &sources, &LibraryIndex::default());
-        assert_eq!(empty["https://src.test/2"], AlbumStatus { state: DownloadState::None, owned: 0, total: 2 });
+        assert_eq!(
+            empty["https://src.test/2"],
+            AlbumStatus {
+                state: DownloadState::None,
+                owned: 0,
+                total: 2
+            }
+        );
     }
 
     #[test]
     fn album_statuses_unknown_album_is_none_with_zero_counts() {
         let status = album_statuses(
-            &[remote(Platform::Bandcamp, "https://nope/album"), remote(Platform::Bandcamp, "")],
+            &[
+                remote(Platform::Bandcamp, "https://nope/album"),
+                remote(Platform::Bandcamp, ""),
+            ],
             &HashMap::new(),
             &LibraryIndex::default(),
         );
-        assert_eq!(status["https://nope/album"], AlbumStatus { state: DownloadState::None, owned: 0, total: 0 });
+        assert_eq!(
+            status["https://nope/album"],
+            AlbumStatus {
+                state: DownloadState::None,
+                owned: 0,
+                total: 0
+            }
+        );
         assert_eq!(status[""].state, DownloadState::None);
     }
 
@@ -886,11 +1174,17 @@ mod tests {
         let sources = sources_map(vec![r]);
         let index = LibraryIndex::from_rows(&[song("bandcamp", Some(T1), None)]);
         let status = album_statuses(
-            &[remote(Platform::Bandcamp, "https://ARTIST.bandcamp.com/album/x/?from=embed")],
+            &[remote(
+                Platform::Bandcamp,
+                "https://ARTIST.bandcamp.com/album/x/?from=embed",
+            )],
             &sources,
             &index,
         );
-        assert_eq!(status["https://ARTIST.bandcamp.com/album/x/?from=embed"].state, DownloadState::Downloaded);
+        assert_eq!(
+            status["https://ARTIST.bandcamp.com/album/x/?from=embed"].state,
+            DownloadState::Downloaded
+        );
     }
 
     // ---- artist_album_sources
@@ -898,8 +1192,14 @@ mod tests {
     #[test]
     fn artist_album_sources_pairs_library_albums_with_sources() {
         let sources = vec![row(1, "Artist", "Album", Platform::Bandcamp, &[T1, T2, T3])];
-        let songs = vec![album_song("Album", "bandcamp", T1), album_song("Album", "bandcamp", T3)];
-        let index = LibraryIndex::from_rows(&[song("bandcamp", Some(T1), None), song("bandcamp", Some(T3), None)]);
+        let songs = vec![
+            album_song("Album", "bandcamp", T1),
+            album_song("Album", "bandcamp", T3),
+        ];
+        let index = LibraryIndex::from_rows(&[
+            song("bandcamp", Some(T1), None),
+            song("bandcamp", Some(T3), None),
+        ]);
         let out = artist_album_sources("Artist", &sources, &songs, &index);
         assert_eq!(
             out,
@@ -925,7 +1225,10 @@ mod tests {
         ];
         let index = LibraryIndex::from_rows(&[song("bandcamp", Some(T1), None)]);
         let out = artist_album_sources("Artist", &sources, &songs, &index);
-        assert_eq!(out.iter().map(|a| a.album.as_str()).collect::<Vec<_>>(), vec!["Album"]);
+        assert_eq!(
+            out.iter().map(|a| a.album.as_str()).collect::<Vec<_>>(),
+            vec!["Album"]
+        );
     }
 
     #[test]
@@ -945,22 +1248,42 @@ mod tests {
             row(1, "Artist", "b side", Platform::Bandcamp, &[T1]),
             row(2, "Artist", "A Side", Platform::Bandcamp, &[T2]),
         ];
-        let songs = vec![album_song("B Side", "bandcamp", T1), album_song("b side", "bandcamp", T1), album_song("A Side", "bandcamp", T2)];
+        let songs = vec![
+            album_song("B Side", "bandcamp", T1),
+            album_song("b side", "bandcamp", T1),
+            album_song("A Side", "bandcamp", T2),
+        ];
         let out = artist_album_sources("Artist", &sources, &songs, &LibraryIndex::default());
-        assert_eq!(out.iter().map(|a| a.album.as_str()).collect::<Vec<_>>(), vec!["A Side", "B Side", "b side"]);
+        assert_eq!(
+            out.iter().map(|a| a.album.as_str()).collect::<Vec<_>>(),
+            vec!["A Side", "B Side", "b side"]
+        );
     }
 
     #[test]
     fn artist_album_sources_without_sources_or_songs_is_empty() {
         let index = LibraryIndex::default();
-        assert!(artist_album_sources("A", &[], &[album_song("X", "bandcamp", T1)], &index).is_empty());
-        assert!(artist_album_sources("A", &[row(1, "A", "X", Platform::Bandcamp, &[T1])], &[], &index).is_empty());
+        assert!(
+            artist_album_sources("A", &[], &[album_song("X", "bandcamp", T1)], &index).is_empty()
+        );
+        assert!(artist_album_sources(
+            "A",
+            &[row(1, "A", "X", Platform::Bandcamp, &[T1])],
+            &[],
+            &index
+        )
+        .is_empty());
     }
 
     #[test]
     fn artist_album_sources_skip_sources_without_tracks() {
         let sources = vec![row(1, "A", "X", Platform::Bandcamp, &[])];
-        let out = artist_album_sources("A", &sources, &[album_song("X", "bandcamp", T1)], &LibraryIndex::default());
+        let out = artist_album_sources(
+            "A",
+            &sources,
+            &[album_song("X", "bandcamp", T1)],
+            &LibraryIndex::default(),
+        );
         assert!(out.is_empty());
     }
 
@@ -970,7 +1293,10 @@ mod tests {
         let infos: Vec<AlbumTrackInfo> = tracks
             .iter()
             .enumerate()
-            .map(|(i, (title, url))| AlbumTrackInfo { title: title.to_string(), ..info(i, url) })
+            .map(|(i, (title, url))| AlbumTrackInfo {
+                title: title.to_string(),
+                ..info(i, url)
+            })
             .collect();
         let mut r = row(1, artist, album, Platform::Bandcamp, &urls);
         r.tracks_json = Some(serde_json::to_string(&infos).unwrap());
@@ -979,7 +1305,11 @@ mod tests {
 
     #[test]
     fn artist_album_sources_list_an_album_whose_songs_have_no_source_refs() {
-        let sources = vec![titled_row("Artist", "Album", &[("Track One", T1), ("Track Two", T2)])];
+        let sources = vec![titled_row(
+            "Artist",
+            "Album",
+            &[("Track One", T1), ("Track Two", T2)],
+        )];
         let songs = vec![AlbumSongSourceRef {
             album: "Album".to_string(),
             source: "local".to_string(),
@@ -1006,7 +1336,8 @@ mod tests {
             source_url: None,
             source_item_id: None,
         }];
-        let index = LibraryIndex::default().with_slugs([make_canonical_slug("Artist", "Track One")]);
+        let index =
+            LibraryIndex::default().with_slugs([make_canonical_slug("Artist", "Track One")]);
         let out = artist_album_sources("Artist", &sources, &songs, &index);
         assert_eq!(out.len(), 1);
         assert_eq!((out[0].total, out[0].owned, out[0].missing), (3, 1, 2));
@@ -1024,14 +1355,24 @@ mod tests {
         assert_eq!(missing.album_title, "Album");
         assert_eq!(missing.album_artist, "Artist");
         assert_eq!(missing.cover_url.as_deref(), Some("https://img/c.jpg"));
-        assert_eq!(missing.tracks.iter().map(|t| t.url.as_str()).collect::<Vec<_>>(), vec![T1, T3]);
+        assert_eq!(
+            missing
+                .tracks
+                .iter()
+                .map(|t| t.url.as_str())
+                .collect::<Vec<_>>(),
+            vec![T1, T3]
+        );
     }
 
     #[test]
     fn build_missing_is_empty_when_everything_is_owned() {
         let r = row(1, "A", "X", Platform::Bandcamp, &[T1]);
         let index = LibraryIndex::from_rows(&[song("bandcamp", Some(T1), None)]);
-        assert!(build_missing(&r, &row_tracks(&r), None, &index).unwrap().tracks.is_empty());
+        assert!(build_missing(&r, &row_tracks(&r), None, &index)
+            .unwrap()
+            .tracks
+            .is_empty());
     }
 
     #[test]
@@ -1148,31 +1489,29 @@ mod tests {
     #[test]
     fn resolve_library_tracks_matches_by_url_and_scoped_slug() {
         use crate::Song;
-        let songs = vec![
-            Song {
-                id: Some(11),
-                path: "/m/11.opus".into(),
-                title: "Jynweythek".into(),
-                artists: vec!["Aphex Twin".into()],
-                album_artist: "Aphex Twin".into(),
-                album: "Drukqs".into(),
-                track_number: Some(1),
-                disc_number: Some(1),
-                duration_ms: 143_000,
-                genre: None,
-                release_year: Some(2001),
-                cover_url: None,
-                external_cover_url: None,
-                source: Platform::Youtube,
-                source_url: Some("https://music.youtube.com/watch?v=abc123".into()),
-                source_item_id: Some("abc123".into()),
-                lyrics: None,
-                lyrics_source: None,
-                canonical_track_slug: "aphex-twin-jynweythek".into(),
-                canonical_album_slug: "aphex-twin-drukqs".into(),
-                quality_tier: crate::types::QualityTier::High,
-            },
-        ];
+        let songs = vec![Song {
+            id: Some(11),
+            path: "/m/11.opus".into(),
+            title: "Jynweythek".into(),
+            artists: vec!["Aphex Twin".into()],
+            album_artist: "Aphex Twin".into(),
+            album: "Drukqs".into(),
+            track_number: Some(1),
+            disc_number: Some(1),
+            duration_ms: 143_000,
+            genre: None,
+            release_year: Some(2001),
+            cover_url: None,
+            external_cover_url: None,
+            source: Platform::Youtube,
+            source_url: Some("https://music.youtube.com/watch?v=abc123".into()),
+            source_item_id: Some("abc123".into()),
+            lyrics: None,
+            lyrics_source: None,
+            canonical_track_slug: "aphex-twin-jynweythek".into(),
+            canonical_album_slug: "aphex-twin-drukqs".into(),
+            quality_tier: crate::types::QualityTier::High,
+        }];
         let refs = vec![
             RemoteRef {
                 platform: Platform::Youtube,
@@ -1190,10 +1529,17 @@ mod tests {
             },
         ];
         let details = resolve_library_tracks(&refs, &songs);
-        let yt = details.get("https://youtube.com/watch?v=abc123").expect("yt details");
+        let yt = details
+            .get("https://youtube.com/watch?v=abc123")
+            .expect("yt details");
         assert_eq!(yt.id, 11);
         assert_eq!(yt.quality_tier, crate::types::QualityTier::High);
         assert_eq!(yt.path, "/m/11.opus");
-        assert_eq!(details.get("https://aphextwin.bandcamp.com/track/jynweythek").map(|d| d.id), Some(11));
+        assert_eq!(
+            details
+                .get("https://aphextwin.bandcamp.com/track/jynweythek")
+                .map(|d| d.id),
+            Some(11)
+        );
     }
 }

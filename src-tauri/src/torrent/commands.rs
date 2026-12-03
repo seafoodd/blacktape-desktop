@@ -29,28 +29,51 @@ pub(crate) struct TorrentIndexerTest {
 }
 
 async fn disabled_indexers(db: &Database) -> Result<Vec<search::Provider>, String> {
-    let value = db.get_app_setting(DISABLED_INDEXERS_KEY).await
+    let value = db
+        .get_app_setting(DISABLED_INDEXERS_KEY)
+        .await
         .map_err(|_| "Could not load torrent indexer settings.")?;
     match value {
-        Some(value) => serde_json::from_str(&value).map_err(|_| "Could not read torrent indexer settings.".into()),
+        Some(value) => serde_json::from_str(&value)
+            .map_err(|_| "Could not read torrent indexer settings.".into()),
         None => Ok(Vec::new()),
     }
 }
 
-async fn indexers(db: &Database, disabled: &[search::Provider]) -> Result<Vec<TorrentIndexer>, String> {
-    let rutracker = db.get_app_setting(RUTRACKER_ENABLED_KEY).await
-        .map_err(|_| "Could not load RuTracker settings.")?.as_deref() == Some("true");
-    Ok(search::Provider::ALL.into_iter().chain([search::Provider::RuTracker]).map(|id| TorrentIndexer {
-        id,
-        name: id.name(),
-        enabled: if id == search::Provider::RuTracker { rutracker } else { !disabled.contains(&id) },
-    }).collect())
+async fn indexers(
+    db: &Database,
+    disabled: &[search::Provider],
+) -> Result<Vec<TorrentIndexer>, String> {
+    let rutracker = db
+        .get_app_setting(RUTRACKER_ENABLED_KEY)
+        .await
+        .map_err(|_| "Could not load RuTracker settings.")?
+        .as_deref()
+        == Some("true");
+    Ok(search::Provider::ALL
+        .into_iter()
+        .chain([search::Provider::RuTracker])
+        .map(|id| TorrentIndexer {
+            id,
+            name: id.name(),
+            enabled: if id == search::Provider::RuTracker {
+                rutracker
+            } else {
+                !disabled.contains(&id)
+            },
+        })
+        .collect())
 }
 
 async fn enabled_indexers(db: &DbLock) -> Result<Vec<search::Provider>, String> {
     let db = db.lock().await;
     let disabled = disabled_indexers(&db).await?;
-    Ok(indexers(&db, &disabled).await?.into_iter().filter(|indexer| indexer.enabled).map(|indexer| indexer.id).collect())
+    Ok(indexers(&db, &disabled)
+        .await?
+        .into_iter()
+        .filter(|indexer| indexer.enabled)
+        .map(|indexer| indexer.id)
+        .collect())
 }
 
 fn alternate_track_query<'a>(
@@ -64,14 +87,27 @@ fn alternate_track_query<'a>(
         return None;
     }
     let album = clean_title(album);
-    expected.iter().filter(|track| {
-        let title = clean_title(&track.title);
-        title != album && title.chars().filter(|ch| ch.is_alphabetic()).take(3).count() >= 3
-            && !releases.iter().flat_map(|release| &release.tracks).any(|matched| {
-                matched.expected_index == track.index && matched.candidate.is_strict_match
-                    && matched.candidate.quality_tier == AudioQualityTier::Lossless
-            })
-    }).max_by_key(|track| track.title.len())
+    expected
+        .iter()
+        .filter(|track| {
+            let title = clean_title(&track.title);
+            title != album
+                && title
+                    .chars()
+                    .filter(|ch| ch.is_alphabetic())
+                    .take(3)
+                    .count()
+                    >= 3
+                && !releases
+                    .iter()
+                    .flat_map(|release| &release.tracks)
+                    .any(|matched| {
+                        matched.expected_index == track.index
+                            && matched.candidate.is_strict_match
+                            && matched.candidate.quality_tier == AudioQualityTier::Lossless
+                    })
+        })
+        .max_by_key(|track| track.title.len())
 }
 
 fn keep_exact_song_releases(
@@ -81,12 +117,19 @@ fn keep_exact_song_releases(
 ) {
     use crate::resolver::matcher::{clean_title, strip_leading_artist_from_title};
     let title = clean_title(&expected.title);
-    releases.retain(|release| release.tracks.iter().any(|matched| {
-        matched.expected_index == expected.index && matched.candidate.is_strict_match
-            && matched.candidate.matched_title.as_ref().is_some_and(|name| {
-                clean_title(&strip_leading_artist_from_title(artist, name)) == title
-            })
-    }));
+    releases.retain(|release| {
+        release.tracks.iter().any(|matched| {
+            matched.expected_index == expected.index
+                && matched.candidate.is_strict_match
+                && matched
+                    .candidate
+                    .matched_title
+                    .as_ref()
+                    .is_some_and(|name| {
+                        clean_title(&strip_leading_artist_from_title(artist, name)) == title
+                    })
+        })
+    });
 }
 
 pub(crate) async fn resolve_enabled_torrents(
@@ -96,18 +139,33 @@ pub(crate) async fn resolve_enabled_torrents(
     expected: &[matcher::ExpectedTrackInput],
     publish: impl Fn(matcher::TorrentResolveEvent),
 ) -> Result<(Vec<matcher::TorrentTierResolution>, Vec<String>), String> {
-    let db = app.try_state::<DbLock>().ok_or("Torrent settings are unavailable.")?;
+    let db = app
+        .try_state::<DbLock>()
+        .ok_or("Torrent settings are unavailable.")?;
     let enabled = enabled_indexers(&db).await?;
     use matcher::TorrentResolveEvent::{Resolved, Verified};
     if alternate_track_query(title, expected, &[]).is_none() || enabled.is_empty() {
-        return matcher::resolve_with_indexers(Some(app), artist, title, expected, &enabled, publish).await;
+        return matcher::resolve_with_indexers(
+            Some(app),
+            artist,
+            title,
+            expected,
+            &enabled,
+            publish,
+        )
+        .await;
     }
 
     let combined = Mutex::new(Vec::<matcher::TorrentTierResolution>::new());
     let update = |incoming: Vec<matcher::TorrentTierResolution>| {
-        let Ok(mut results) = combined.lock() else { return };
+        let Ok(mut results) = combined.lock() else {
+            return;
+        };
         for release in incoming {
-            if let Some(previous) = results.iter_mut().find(|row| row.info_hash == release.info_hash && row.tier == release.tier) {
+            if let Some(previous) = results
+                .iter_mut()
+                .find(|row| row.info_hash == release.info_hash && row.tier == release.tier)
+            {
                 if release.matched_count > previous.matched_count {
                     *previous = release;
                 }
@@ -116,31 +174,58 @@ pub(crate) async fn resolve_enabled_torrents(
             }
         }
         if !results.is_empty() {
-            publish(Verified { resolutions: matcher::sorted_resolutions(results.clone()) });
+            publish(Verified {
+                resolutions: matcher::sorted_resolutions(results.clone()),
+            });
         }
     };
-    let primary = matcher::resolve_with_indexers(Some(app), artist, title, expected, &enabled, |event| match event {
-        Verified { resolutions } | Resolved { resolutions, .. } => update(resolutions),
-        other => publish(other),
-    });
+    let primary =
+        matcher::resolve_with_indexers(Some(app), artist, title, expected, &enabled, |event| {
+            match event {
+                Verified { resolutions } | Resolved { resolutions, .. } => update(resolutions),
+                other => publish(other),
+            }
+        });
     let alternate = async {
         tokio::time::sleep(std::time::Duration::from_millis(900)).await;
-        let track = combined.lock().ok().and_then(|results| alternate_track_query(title, expected, &results));
+        let track = combined
+            .lock()
+            .ok()
+            .and_then(|results| alternate_track_query(title, expected, &results));
         let Some(track) = track else { return };
-        let artist = track.artist.as_deref().filter(|name| !name.trim().is_empty()).unwrap_or(artist);
-        let _ = matcher::resolve_with_indexers(Some(app), artist, &track.title, std::slice::from_ref(track), &enabled, |event| {
-            if let Verified { mut resolutions } | Resolved { mut resolutions, .. } = event {
-                keep_exact_song_releases(&mut resolutions, track, artist);
-                for resolution in &mut resolutions {
-                    resolution.total_expected = expected.len();
-                    resolution.missing_titles = expected.iter().filter(|other| other.index != track.index)
-                        .map(|other| other.title.clone()).collect();
+        let artist = track
+            .artist
+            .as_deref()
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or(artist);
+        let _ = matcher::resolve_with_indexers(
+            Some(app),
+            artist,
+            &track.title,
+            std::slice::from_ref(track),
+            &enabled,
+            |event| {
+                if let Verified { mut resolutions }
+                | Resolved {
+                    mut resolutions, ..
+                } = event
+                {
+                    keep_exact_song_releases(&mut resolutions, track, artist);
+                    for resolution in &mut resolutions {
+                        resolution.total_expected = expected.len();
+                        resolution.missing_titles = expected
+                            .iter()
+                            .filter(|other| other.index != track.index)
+                            .map(|other| other.title.clone())
+                            .collect();
+                    }
+                    if !resolutions.is_empty() {
+                        update(resolutions);
+                    }
                 }
-                if !resolutions.is_empty() {
-                    update(resolutions);
-                }
-            }
-        }).await;
+            },
+        )
+        .await;
     };
     let (primary, _) = tokio::join!(primary, alternate);
     let resolutions = matcher::sorted_resolutions(combined.into_inner().unwrap_or_default());
@@ -149,7 +234,10 @@ pub(crate) async fn resolve_enabled_torrents(
         Err(error) if resolutions.is_empty() => return Err(error),
         Err(_) => Vec::new(),
     };
-    publish(Resolved { resolutions: resolutions.clone(), unavailable_providers: unavailable_providers.clone() });
+    publish(Resolved {
+        resolutions: resolutions.clone(),
+        unavailable_providers: unavailable_providers.clone(),
+    });
     Ok((resolutions, unavailable_providers))
 }
 
@@ -160,8 +248,12 @@ async fn save_indexer(
 ) -> Result<Vec<TorrentIndexer>, String> {
     let mut disabled = disabled_indexers(db).await?;
     if id == search::Provider::RuTracker {
-        db.set_app_setting(RUTRACKER_ENABLED_KEY, if enabled { "true" } else { "false" }).await
-            .map_err(|_| "Could not save RuTracker settings.")?;
+        db.set_app_setting(
+            RUTRACKER_ENABLED_KEY,
+            if enabled { "true" } else { "false" },
+        )
+        .await
+        .map_err(|_| "Could not save RuTracker settings.")?;
         return indexers(db, &disabled).await;
     }
     if enabled {
@@ -169,8 +261,10 @@ async fn save_indexer(
     } else if !disabled.contains(&id) {
         disabled.push(id);
     }
-    let value = serde_json::to_string(&disabled).map_err(|_| "Could not encode torrent indexer settings.")?;
-    db.set_app_setting(DISABLED_INDEXERS_KEY, &value).await
+    let value = serde_json::to_string(&disabled)
+        .map_err(|_| "Could not encode torrent indexer settings.")?;
+    db.set_app_setting(DISABLED_INDEXERS_KEY, &value)
+        .await
         .map_err(|_| "Could not save torrent indexer settings.")?;
     indexers(db, &disabled).await
 }
@@ -219,7 +313,10 @@ pub(crate) async fn test_torrent_indexer(
     if id == search::Provider::RuTracker && report.error.is_none() {
         let _ = window.emit_to("main", "torrent-indexers-changed", ());
     }
-    Ok(TorrentIndexerTest { hits: report.hits.len(), error: report.error })
+    Ok(TorrentIndexerTest {
+        hits: report.hits.len(),
+        error: report.error,
+    })
 }
 
 #[derive(Serialize)]
@@ -232,7 +329,9 @@ pub(crate) struct RuTrackerStatus {
 
 #[cfg(not(test))]
 pub(crate) async fn record_rutracker_login(app: &tauri::AppHandle, username: &str) {
-    let Some(db) = app.try_state::<DbLock>() else { return };
+    let Some(db) = app.try_state::<DbLock>() else {
+        return;
+    };
     let db = db.lock().await;
     let _ = db.set_app_setting(RUTRACKER_ENABLED_KEY, "true").await;
     let _ = db.set_app_setting(RUTRACKER_USERNAME_KEY, username).await;
@@ -274,12 +373,16 @@ pub(crate) async fn sign_in_rutracker(
     password: String,
 ) -> Result<super::rutracker::RuTrackerSignInResult, String> {
     require_settings_window(window.label())?;
-    match super::rutracker::sign_in_with_credentials(window.app_handle(), &username, &password).await {
+    match super::rutracker::sign_in_with_credentials(window.app_handle(), &username, &password)
+        .await
+    {
         Ok(logged_in_user) => {
             {
                 let db = db.lock().await;
                 let _ = db.set_app_setting(RUTRACKER_ENABLED_KEY, "true").await;
-                let _ = db.set_app_setting(RUTRACKER_USERNAME_KEY, &logged_in_user).await;
+                let _ = db
+                    .set_app_setting(RUTRACKER_USERNAME_KEY, &logged_in_user)
+                    .await;
             }
             let _ = window.emit_to("main", "torrent-indexers-changed", ());
             Ok(super::rutracker::RuTrackerSignInResult {
@@ -405,9 +508,16 @@ pub(crate) async fn search_torrent_releases(
 ) -> Result<search::SearchReport, String> {
     require_main_window(window.label())?;
     let enabled = enabled_indexers(&db).await?;
-    search::search_with_app(Some(window.app_handle()), &artist, &title, false, &enabled, |report| {
-        let _ = progress.send(report);
-    })
+    search::search_with_app(
+        Some(window.app_handle()),
+        &artist,
+        &title,
+        false,
+        &enabled,
+        |report| {
+            let _ = progress.send(report);
+        },
+    )
     .await
 }
 
@@ -438,12 +548,24 @@ mod tests {
     #[test]
     fn a_small_scoped_search_can_try_a_track_title_without_repeating_the_album_query() {
         let track = |index, title: &str| matcher::ExpectedTrackInput {
-            index, title: title.into(), artist: None, disc_number: None, track_number: None, duration_ms: None,
+            index,
+            title: title.into(),
+            artist: None,
+            disc_number: None,
+            track_number: None,
+            duration_ms: None,
         };
         let selected = [
-            track(4, "In Utero"), track(8, "All Apologies"), track(9, "X"),
+            track(4, "In Utero"),
+            track(8, "All Apologies"),
+            track(9, "X"),
         ];
-        assert_eq!(alternate_track_query("in utero", &selected, &[]).unwrap().index, 8);
+        assert_eq!(
+            alternate_track_query("in utero", &selected, &[])
+                .unwrap()
+                .index,
+            8
+        );
         assert!(alternate_track_query("In Utero", &selected[..1], &[]).is_none());
         assert!(alternate_track_query("In Utero", &[], &[]).is_none());
         assert!(alternate_track_query("In Utero", &vec![selected[1].clone(); 4], &[]).is_none());
@@ -464,7 +586,10 @@ mod tests {
     async fn indexers_default_to_enabled_and_saved_toggles_control_search() {
         use search::Provider::{ApiBay, Archive, Knaben, Rutor, SolidTorrents};
         let db = DbLock::new(Database::new(":memory:").await);
-        assert_eq!(enabled_indexers(&db).await.unwrap(), [Archive, Knaben, ApiBay, SolidTorrents, Rutor]);
+        assert_eq!(
+            enabled_indexers(&db).await.unwrap(),
+            [Archive, Knaben, ApiBay, SolidTorrents, Rutor]
+        );
         {
             let db = db.lock().await;
             save_indexer(&db, Archive, false).await.unwrap();
@@ -472,7 +597,10 @@ mod tests {
             save_indexer(&db, ApiBay, false).await.unwrap();
             save_indexer(&db, Rutor, false).await.unwrap();
             let state = save_indexer(&db, SolidTorrents, false).await.unwrap();
-            assert_eq!(disabled_indexers(&db).await.unwrap(), [Archive, ApiBay, Rutor, SolidTorrents]);
+            assert_eq!(
+                disabled_indexers(&db).await.unwrap(),
+                [Archive, ApiBay, Rutor, SolidTorrents]
+            );
             assert_eq!(state.iter().filter(|indexer| indexer.enabled).count(), 1);
         }
         assert_eq!(enabled_indexers(&db).await.unwrap(), [Knaben]);
@@ -481,13 +609,24 @@ mod tests {
             save_indexer(&db, Knaben, false).await.unwrap();
         }
         let enabled = enabled_indexers(&db).await.unwrap();
-        let search = search::search_for_release("The Beatles", "Abbey Road", false, &enabled, |_| {
-            panic!("disabled indexer was queried");
-        }).await.unwrap();
+        let search =
+            search::search_for_release("The Beatles", "Abbey Road", false, &enabled, |_| {
+                panic!("disabled indexer was queried");
+            })
+            .await
+            .unwrap();
         assert!(search.providers.is_empty());
         assert!(search.hits.is_empty());
-        let (resolved, _) = matcher::resolve_with_indexers(None, "The Beatles", "Abbey Road", &[], &enabled, |_| {})
-            .await.unwrap();
+        let (resolved, _) = matcher::resolve_with_indexers(
+            None,
+            "The Beatles",
+            "Abbey Road",
+            &[],
+            &enabled,
+            |_| {},
+        )
+        .await
+        .unwrap();
         assert!(resolved.is_empty());
         {
             let db = db.lock().await;

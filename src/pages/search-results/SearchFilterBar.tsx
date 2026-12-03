@@ -84,7 +84,11 @@ const DurationField = ({
   return (
     <input
       type="text"
-      className={clsx(styles.input, styles.rangeInput, invalid && styles.inputInvalid)}
+      className={clsx(
+        styles.input,
+        styles.rangeInput,
+        invalid && styles.inputInvalid,
+      )}
       aria-label={label}
       aria-invalid={invalid}
       placeholder={label === "Duration from" ? "0:00" : "any"}
@@ -125,9 +129,12 @@ export const SearchFilterBar = ({
   const [rangesOpen, setRangesOpen] = useState(false);
   const rangeCount =
     (filters.year.min != null || filters.year.max != null ? 1 : 0) +
-    (filters.durationSecs.min != null || filters.durationSecs.max != null ? 1 : 0);
+    (filters.durationSecs.min != null || filters.durationSecs.max != null
+      ? 1
+      : 0);
   const setYear = (range: NumberRange) => onFiltersChange({ year: range });
-  const setDuration = (range: NumberRange) => onFiltersChange({ durationSecs: range });
+  const setDuration = (range: NumberRange) =>
+    onFiltersChange({ durationSecs: range });
 
   return (
     <div className={styles.filterBar}>
@@ -145,13 +152,19 @@ export const SearchFilterBar = ({
                 onClick={() => onFiltersChange({ tab: tab.value })}
               >
                 {tab.label}
-                {tab.count !== null && <span className={styles.count}>{tab.count}</span>}
+                {tab.count !== null && (
+                  <span className={styles.count}>{tab.count}</span>
+                )}
               </button>
             );
           })}
         </div>
 
-        <div className={styles.filterGroupEnd} role="group" aria-label="Platform">
+        <div
+          className={styles.filterGroupEnd}
+          role="group"
+          aria-label="Platform"
+        >
           {PLATFORM_OPTIONS.map((opt) => {
             const selected = filters.platform === opt.value;
             return (
@@ -172,7 +185,10 @@ export const SearchFilterBar = ({
       <div className={styles.filterRow}>
         <button
           type="button"
-          className={clsx(styles.filtersToggle, rangesOpen && styles.filtersToggleOpen)}
+          className={clsx(
+            styles.filtersToggle,
+            rangesOpen && styles.filtersToggleOpen,
+          )}
           aria-expanded={rangesOpen}
           aria-controls="search-results-ranges"
           aria-label="Year and duration filters"
@@ -180,7 +196,9 @@ export const SearchFilterBar = ({
           onClick={() => setRangesOpen((v) => !v)}
         >
           <BiFilterAlt size={18} />
-          {rangeCount > 0 && <span className={styles.filtersDot}>{rangeCount}</span>}
+          {rangeCount > 0 && (
+            <span className={styles.filtersDot}>{rangeCount}</span>
+          )}
         </button>
 
         <input
@@ -201,7 +219,9 @@ export const SearchFilterBar = ({
               id="search-results-sort"
               className={clsx(styles.input, styles.selectInput)}
               value={sort.key}
-              onChange={(e) => onSortChange({ key: e.target.value as SortKey, dir: sort.dir })}
+              onChange={(e) =>
+                onSortChange({ key: e.target.value as SortKey, dir: sort.dir })
+              }
             >
               {SORT_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -212,18 +232,33 @@ export const SearchFilterBar = ({
             <button
               type="button"
               className={styles.iconBtn}
-              aria-label={sort.dir === "asc" ? "Sorted ascending, switch to descending" : "Sorted descending, switch to ascending"}
+              aria-label={
+                sort.dir === "asc"
+                  ? "Sorted ascending, switch to descending"
+                  : "Sorted descending, switch to ascending"
+              }
               title={sort.dir === "asc" ? "Ascending" : "Descending"}
               onClick={() =>
-                onSortChange({ key: sort.key, dir: sort.dir === "asc" ? "desc" : "asc" })
+                onSortChange({
+                  key: sort.key,
+                  dir: sort.dir === "asc" ? "desc" : "asc",
+                })
               }
             >
-              {sort.dir === "asc" ? <BiSortUp size={18} /> : <BiSortDown size={18} />}
+              {sort.dir === "asc" ? (
+                <BiSortUp size={18} />
+              ) : (
+                <BiSortDown size={18} />
+              )}
             </button>
           </div>
 
           {hasActiveFilters && (
-            <button type="button" className={styles.resetBtn} onClick={onResetFilters}>
+            <button
+              type="button"
+              className={styles.resetBtn}
+              onClick={onResetFilters}
+            >
               <BiX size={16} />
               Reset
             </button>
@@ -233,51 +268,64 @@ export const SearchFilterBar = ({
 
       {rangesOpen && (
         <div className={styles.filterRow} id="search-results-ranges">
-        <div className={styles.group} title={yearEnabled ? undefined : "Year filter applies to albums"}>
-          <span className={styles.groupLabel}>Year</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            className={clsx(styles.input, styles.rangeInput)}
-            aria-label="Year from"
-            placeholder="from"
-            value={filters.year.min ?? ""}
-            disabled={!yearEnabled}
-            onChange={(e) =>
-              setYear({ ...filters.year, min: parseYearInput(e.target.value) })
-            }
-          />
-          <span className={styles.dash}>-</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            className={clsx(styles.input, styles.rangeInput)}
-            aria-label="Year to"
-            placeholder="to"
-            value={filters.year.max ?? ""}
-            disabled={!yearEnabled}
-            onChange={(e) =>
-              setYear({ ...filters.year, max: parseYearInput(e.target.value) })
-            }
-          />
-        </div>
+          <div
+            className={styles.group}
+            title={yearEnabled ? undefined : "Year filter applies to albums"}
+          >
+            <span className={styles.groupLabel}>Year</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              className={clsx(styles.input, styles.rangeInput)}
+              aria-label="Year from"
+              placeholder="from"
+              value={filters.year.min ?? ""}
+              disabled={!yearEnabled}
+              onChange={(e) =>
+                setYear({
+                  ...filters.year,
+                  min: parseYearInput(e.target.value),
+                })
+              }
+            />
+            <span className={styles.dash}>-</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              className={clsx(styles.input, styles.rangeInput)}
+              aria-label="Year to"
+              placeholder="to"
+              value={filters.year.max ?? ""}
+              disabled={!yearEnabled}
+              onChange={(e) =>
+                setYear({
+                  ...filters.year,
+                  max: parseYearInput(e.target.value),
+                })
+              }
+            />
+          </div>
 
-        <div className={styles.group}>
-          <span className={styles.groupLabel}>Duration</span>
-          <DurationField
-            label="Duration from"
-            value={filters.durationSecs.min}
-            enabled={durationEnabled}
-            onCommit={(secs) => setDuration({ ...filters.durationSecs, min: secs })}
-          />
-          <span className={styles.dash}>-</span>
-          <DurationField
-            label="Duration to"
-            value={filters.durationSecs.max}
-            enabled={durationEnabled}
-            onCommit={(secs) => setDuration({ ...filters.durationSecs, max: secs })}
-          />
-        </div>
+          <div className={styles.group}>
+            <span className={styles.groupLabel}>Duration</span>
+            <DurationField
+              label="Duration from"
+              value={filters.durationSecs.min}
+              enabled={durationEnabled}
+              onCommit={(secs) =>
+                setDuration({ ...filters.durationSecs, min: secs })
+              }
+            />
+            <span className={styles.dash}>-</span>
+            <DurationField
+              label="Duration to"
+              value={filters.durationSecs.max}
+              enabled={durationEnabled}
+              onCommit={(secs) =>
+                setDuration({ ...filters.durationSecs, max: secs })
+              }
+            />
+          </div>
         </div>
       )}
     </div>

@@ -20,13 +20,18 @@ export interface RemoteTrackMenuState {
     track: RemoteTrack;
     options: RemoteTrackMenuOptions;
   } | null;
-  openMenu: (position: { x: number; y: number }, track: RemoteTrack, options?: RemoteTrackMenuOptions) => void;
+  openMenu: (
+    position: { x: number; y: number },
+    track: RemoteTrack,
+    options?: RemoteTrackMenuOptions,
+  ) => void;
   close: () => void;
 }
 
 /** State of the ONE remote-track context menu; `RemoteTrackMenuHost` (mounted once in App) renders it. */
 export const useRemoteTrackMenuStore = create<RemoteTrackMenuState>((set) => ({
   open: null,
-  openMenu: (position, track, options = {}) => set({ open: { position, track, options } }),
+  openMenu: (position, track, options = {}) =>
+    set({ open: { position, track, options } }),
   close: () => set({ open: null }),
 }));

@@ -26,10 +26,18 @@ export const UpdateDialog = () => {
       )}
       {status === "error" && error && <p className={styles.error}>{error}</p>}
       <div className={styles.actions}>
-        <button className={styles.secondary} onClick={closeModal} disabled={busy}>
+        <button
+          className={styles.secondary}
+          onClick={closeModal}
+          disabled={busy}
+        >
           Later
         </button>
-        <button className={styles.primary} onClick={installUpdate} disabled={busy}>
+        <button
+          className={styles.primary}
+          onClick={installUpdate}
+          disabled={busy}
+        >
           {installLabel(status, version, downloaded, total)}
         </button>
       </div>

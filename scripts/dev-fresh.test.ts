@@ -43,7 +43,9 @@ describe("getFreshDirs", () => {
       },
       "/home/test",
     );
-    expect(dirs).toContain("/home/test/.local/share/dev.seafood.blacktape.fresh");
+    expect(dirs).toContain(
+      "/home/test/.local/share/dev.seafood.blacktape.fresh",
+    );
     expect(dirs).toContain("/home/test/.config/dev.seafood.blacktape.fresh");
   });
 });
@@ -125,9 +127,9 @@ describe("isWorkspaceDevProcess", () => {
 
   it("returns false for invalid, null or empty paths", () => {
     expect(isWorkspaceDevProcess("", workspaceRoot)).toBe(false);
-    expect(isWorkspaceDevProcess(null as unknown as string, workspaceRoot)).toBe(
-      false,
-    );
+    expect(
+      isWorkspaceDevProcess(null as unknown as string, workspaceRoot),
+    ).toBe(false);
     expect(
       isWorkspaceDevProcess(undefined as unknown as string, workspaceRoot),
     ).toBe(false);

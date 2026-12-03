@@ -2,10 +2,10 @@
 //! UI, downloads that are retried and verified while they stream to disk, swapping a new binary in even while the
 //! old one runs, and how often GitHub is asked for a newer release.
 
+use crate::platforms::http::{backoff, retrying, Failure};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
-use crate::platforms::http::{backoff, retrying, Failure};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
@@ -156,7 +156,13 @@ pub fn update(app: &AppHandle, tool: Tool, change: impl FnOnce(&mut ToolStatus))
 }
 
 /// Records a working copy found on disk before anything is downloaded, so jobs need not wait for GitHub.
-pub fn found(app: &AppHandle, tool: Tool, version: Option<String>, source: Source, files: &[PathBuf]) {
+pub fn found(
+    app: &AppHandle,
+    tool: Tool,
+    version: Option<String>,
+    source: Source,
+    files: &[PathBuf],
+) {
     let size = (source == Source::App).then(|| size_of(files));
     update(app, tool, |s| {
         s.usable = true;
@@ -167,7 +173,13 @@ pub fn found(app: &AppHandle, tool: Tool, version: Option<String>, source: Sourc
 }
 
 /// Records a finished check: `tool` is installed and as new as the app wants it.
-pub fn ready(app: &AppHandle, tool: Tool, version: Option<String>, source: Source, files: &[PathBuf]) {
+pub fn ready(
+    app: &AppHandle,
+    tool: Tool,
+    version: Option<String>,
+    source: Source,
+    files: &[PathBuf],
+) {
     let size = (source == Source::App).then(|| size_of(files));
     update(app, tool, |s| {
         *s = ToolStatus {
@@ -182,16 +194,28 @@ pub fn ready(app: &AppHandle, tool: Tool, version: Option<String>, source: Sourc
 }
 
 pub fn unsupported(app: &AppHandle, tool: Tool) {
-    update(app, tool, |s| *s = ToolStatus { phase: Phase::Unsupported, ..ToolStatus::default() });
+    update(app, tool, |s| {
+        *s = ToolStatus {
+            phase: Phase::Unsupported,
+            ..ToolStatus::default()
+        }
+    });
 }
 
 fn size_of(files: &[PathBuf]) -> u64 {
-    files.iter().filter_map(|f| fs::metadata(f).ok()).map(|m| m.len()).sum()
+    files
+        .iter()
+        .filter_map(|f| fs::metadata(f).ok())
+        .map(|m| m.len())
+        .sum()
 }
 
 /// The version part of a `.version` marker ("2026.10.26 yt-dlp.exe" -> "2026.10.26"). Pure.
 pub fn version_of_marker(marker: &str) -> Option<String> {
-    marker.split_whitespace().next().map(|v| v.trim_start_matches('v').to_string())
+    marker
+        .split_whitespace()
+        .next()
+        .map(|v| v.trim_start_matches('v').to_string())
 }
 
 /// Whether waiting longer for `status` would change anything: a copy is installed, or setup failed or cannot
@@ -261,25 +285,47 @@ const ATTEMPTS: u32 = 3;
 
 async fn get(client: &reqwest::Client, url: &str) -> Result<reqwest::Response, Failure> {
     let response = client.get(url).send().await?;
-    if response.status().is_success() { Ok(response) } else { Err(Failure::from_response(&response)) }
+    if response.status().is_success() {
+        Ok(response)
+    } else {
+        Err(Failure::from_response(&response))
+    }
 }
 
-pub async fn get_json<T: serde::de::DeserializeOwned>(client: &reqwest::Client, url: &str) -> Result<T, String> {
-    retrying(ATTEMPTS, backoff, || async { Ok(get(client, url).await?.json::<T>().await?) }).await
+pub async fn get_json<T: serde::de::DeserializeOwned>(
+    client: &reqwest::Client,
+    url: &str,
+) -> Result<T, String> {
+    retrying(ATTEMPTS, backoff, || async {
+        Ok(get(client, url).await?.json::<T>().await?)
+    })
+    .await
 }
 
 pub async fn get_text(client: &reqwest::Client, url: &str) -> Result<String, String> {
-    retrying(ATTEMPTS, backoff, || async { Ok(get(client, url).await?.text().await?) }).await
+    retrying(ATTEMPTS, backoff, || async {
+        Ok(get(client, url).await?.text().await?)
+    })
+    .await
 }
 
 /// Refuses a download url that is not https under `prefix` (a release folder on github.com). Pure.
 pub fn check_url(url: &str, prefix: &str) -> Result<(), String> {
     // compared after parsing, which resolves "%2e%2e" and ".." segments the way the request will
-    let place = |u: &url::Url| (u.scheme().to_string(), u.host_str().map(str::to_string), u.path().to_string());
+    let place = |u: &url::Url| {
+        (
+            u.scheme().to_string(),
+            u.host_str().map(str::to_string),
+            u.path().to_string(),
+        )
+    };
     let allowed = match (url::Url::parse(url), url::Url::parse(prefix)) {
         (Ok(u), Ok(p)) => {
             let ((scheme, host, path), (_, prefix_host, prefix_path)) = (place(&u), place(&p));
-            scheme == "https" && prefix.ends_with('/') && host == prefix_host && path.starts_with(&prefix_path)
+            scheme == "https"
+                && prefix.ends_with('/')
+                && host == prefix_host
+                && path.starts_with(&prefix_path)
         }
         _ => false,
     };
@@ -315,7 +361,10 @@ pub async fn download(
         s.total = None;
         s.error = None;
     });
-    let result = retrying(ATTEMPTS, backoff, || download_once(app, tool, client, url, expected, dest)).await;
+    let result = retrying(ATTEMPTS, backoff, || {
+        download_once(app, tool, client, url, expected, dest)
+    })
+    .await;
     if result.is_err() {
         let _ = fs::remove_file(dest);
     }
@@ -403,7 +452,8 @@ fn swap(partial: &Path, target: &Path) -> Result<(), String> {
     };
     let old = old_path(target);
     let _ = fs::remove_file(&old);
-    fs::rename(target, &old).map_err(|e| format!("cannot replace {} ({first}): {e}", target.display()))?;
+    fs::rename(target, &old)
+        .map_err(|e| format!("cannot replace {} ({first}): {e}", target.display()))?;
     if let Err(e) = fs::rename(partial, target) {
         let _ = fs::rename(&old, target);
         return Err(format!("cannot replace {}: {e}", target.display()));
@@ -414,10 +464,14 @@ fn swap(partial: &Path, target: &Path) -> Result<(), String> {
 
 /// Deletes what an earlier run left in `dir`: old binaries swapped out while they ran, and unfinished downloads.
 pub fn remove_leftovers(dir: &Path) {
-    let Ok(entries) = fs::read_dir(dir) else { return };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
     for entry in entries.flatten() {
         let path = entry.path();
-        let leftover = path.extension().is_some_and(|e| e == "old" || e == "download");
+        let leftover = path
+            .extension()
+            .is_some_and(|e| e == "old" || e == "download");
         if leftover && path.is_file() {
             let _ = fs::remove_file(&path);
         }
@@ -428,7 +482,10 @@ pub fn remove_leftovers(dir: &Path) {
 // When to check
 
 fn unix_now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 /// When the stamp file says GitHub was last asked, in unix seconds.
@@ -480,7 +537,9 @@ pub fn after_failure(app: &AppHandle, stderr: &str) {
     static LAST_ATTEMPT: AtomicU64 = AtomicU64::new(0);
     let now = unix_now();
     let stamp = crate::download::ytdlp::stamp_path(app);
-    let last = last_checked(&stamp).unwrap_or(0).max(LAST_ATTEMPT.load(Ordering::Relaxed));
+    let last = last_checked(&stamp)
+        .unwrap_or(0)
+        .max(LAST_ATTEMPT.load(Ordering::Relaxed));
     if due(Some(last), now, FAILURE_CHECK_GAP) {
         LAST_ATTEMPT.store(now, Ordering::Relaxed);
         tracing::info!("yt-dlp failed in a way an update may fix; checking for update");
@@ -498,7 +557,9 @@ fn lock(tool: Tool) -> &'static Mutex<()> {
 
 /// Sets up or updates `tool`; `force` skips the wait between checks. Does nothing while a check of it runs.
 pub async fn check(app: AppHandle, tool: Tool, force: bool) {
-    let Ok(_running) = lock(tool).try_lock() else { return };
+    let Ok(_running) = lock(tool).try_lock() else {
+        return;
+    };
     update(&app, tool, |s| {
         s.phase = Phase::Checking;
         s.error = None;
@@ -563,11 +624,20 @@ mod tests {
     use std::sync::atomic::{AtomicU32, Ordering};
 
     fn status(phase: Phase, usable: bool) -> ToolStatus {
-        ToolStatus { phase, usable, ..ToolStatus::default() }
+        ToolStatus {
+            phase,
+            usable,
+            ..ToolStatus::default()
+        }
     }
 
     fn all(yt_dlp: ToolStatus) -> ToolsStatus {
-        ToolsStatus { seq: 0, yt_dlp, deno: status(Phase::Ready, true), ffmpeg: status(Phase::Ready, true) }
+        ToolsStatus {
+            seq: 0,
+            yt_dlp,
+            deno: status(Phase::Ready, true),
+            ffmpeg: status(Phase::Ready, true),
+        }
     }
 
     #[test]
@@ -594,7 +664,10 @@ mod tests {
         s.deno = status(Phase::Failed, false);
         s.ffmpeg = status(Phase::Unsupported, false);
         assert_eq!(blocking_error(&s, &Tool::ALL), None);
-        assert_eq!(blocking_error(&all(status(Phase::Failed, false)), &[Tool::Deno]), None);
+        assert_eq!(
+            blocking_error(&all(status(Phase::Failed, false)), &[Tool::Deno]),
+            None
+        );
     }
 
     #[test]
@@ -606,7 +679,10 @@ mod tests {
         let msg = blocking_error(&all(status(Phase::Downloading, false)), &[Tool::YtDlp]).unwrap();
         assert!(msg.contains("still being set up"), "{msg}");
         // an older copy keeps working while its update failed
-        assert_eq!(blocking_error(&all(status(Phase::Failed, true)), &[Tool::YtDlp]), None);
+        assert_eq!(
+            blocking_error(&all(status(Phase::Failed, true)), &[Tool::YtDlp]),
+            None
+        );
     }
 
     #[test]
@@ -614,14 +690,23 @@ mod tests {
         let mut s = all(status(Phase::Failed, false));
         s.ffmpeg = status(Phase::Downloading, false);
         assert!(yt_dlp_failed(&s));
-        assert!(!yt_dlp_failed(&all(status(Phase::Failed, true))), "an older copy still works");
+        assert!(
+            !yt_dlp_failed(&all(status(Phase::Failed, true))),
+            "an older copy still works"
+        );
         assert!(!yt_dlp_failed(&all(status(Phase::Downloading, false))));
     }
 
     #[test]
     fn version_is_the_first_word_of_the_marker_without_a_v() {
-        assert_eq!(version_of_marker("2026.10.26 yt-dlp.exe").as_deref(), Some("2026.10.26"));
-        assert_eq!(version_of_marker("v2.7.7 deno-x86_64.zip").as_deref(), Some("2.7.7"));
+        assert_eq!(
+            version_of_marker("2026.10.26 yt-dlp.exe").as_deref(),
+            Some("2026.10.26")
+        );
+        assert_eq!(
+            version_of_marker("v2.7.7 deno-x86_64.zip").as_deref(),
+            Some("2.7.7")
+        );
         assert_eq!(version_of_marker("  "), None);
     }
 
@@ -637,16 +722,24 @@ mod tests {
     }
 
     fn fail(retry: bool) -> Failure {
-        Failure { message: format!("retry={retry}"), retry, retry_after: None }
+        Failure {
+            message: format!("retry={retry}"),
+            retry,
+            retry_after: None,
+        }
     }
 
     #[tokio::test]
     async fn retryable_failures_are_tried_again_up_to_the_limit() {
         let calls = AtomicU32::new(0);
-        let result: Result<(), String> = retrying(3, |_| Duration::ZERO, || {
-            calls.fetch_add(1, Ordering::SeqCst);
-            async { Err(fail(true)) }
-        })
+        let result: Result<(), String> = retrying(
+            3,
+            |_| Duration::ZERO,
+            || {
+                calls.fetch_add(1, Ordering::SeqCst);
+                async { Err(fail(true)) }
+            },
+        )
         .await;
         assert_eq!(result, Err("retry=true".to_string()));
         assert_eq!(calls.load(Ordering::SeqCst), 3);
@@ -655,10 +748,14 @@ mod tests {
     #[tokio::test]
     async fn a_fatal_failure_is_not_retried() {
         let calls = AtomicU32::new(0);
-        let result: Result<(), String> = retrying(3, |_| Duration::ZERO, || {
-            calls.fetch_add(1, Ordering::SeqCst);
-            async { Err(fail(false)) }
-        })
+        let result: Result<(), String> = retrying(
+            3,
+            |_| Duration::ZERO,
+            || {
+                calls.fetch_add(1, Ordering::SeqCst);
+                async { Err(fail(false)) }
+            },
+        )
         .await;
         assert!(result.is_err());
         assert_eq!(calls.load(Ordering::SeqCst), 1);
@@ -667,16 +764,20 @@ mod tests {
     #[tokio::test]
     async fn a_later_success_ends_the_retries() {
         let calls = AtomicU32::new(0);
-        let result = retrying(3, |_| Duration::ZERO, || {
-            let n = calls.fetch_add(1, Ordering::SeqCst);
-            async move {
-                if n == 0 {
-                    Err(fail(true))
-                } else {
-                    Ok(n)
+        let result = retrying(
+            3,
+            |_| Duration::ZERO,
+            || {
+                let n = calls.fetch_add(1, Ordering::SeqCst);
+                async move {
+                    if n == 0 {
+                        Err(fail(true))
+                    } else {
+                        Ok(n)
+                    }
                 }
-            }
-        })
+            },
+        )
         .await;
         assert_eq!(result, Ok(1));
     }
@@ -684,18 +785,40 @@ mod tests {
     #[test]
     fn download_urls_must_be_https_inside_the_release_folder() {
         let prefix = "https://github.com/yt-dlp/yt-dlp/releases/download/";
-        assert!(check_url("https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp.exe", prefix).is_ok());
+        assert!(check_url(
+            "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp.exe",
+            prefix
+        )
+        .is_ok());
         assert!(check_url("https://evil.example/yt-dlp.exe", prefix).is_err());
-        assert!(check_url("http://github.com/yt-dlp/yt-dlp/releases/download/x/yt-dlp", prefix).is_err());
-        assert!(check_url("https://github.com/yt-dlp/yt-dlp/releases/download/../../evil/x", prefix).is_err());
-        assert!(check_url("https://github.com/x", "https://github.com").is_err(), "prefix must end in /");
+        assert!(check_url(
+            "http://github.com/yt-dlp/yt-dlp/releases/download/x/yt-dlp",
+            prefix
+        )
+        .is_err());
+        assert!(check_url(
+            "https://github.com/yt-dlp/yt-dlp/releases/download/../../evil/x",
+            prefix
+        )
+        .is_err());
+        assert!(
+            check_url("https://github.com/x", "https://github.com").is_err(),
+            "prefix must end in /"
+        );
         assert!(check_url(&format!("{prefix}%2e%2e/%2e%2e/%2e%2e/evil/repo/x"), prefix).is_err());
-        assert!(check_url("https://github.com.evil.example/yt-dlp/yt-dlp/releases/download/x", prefix).is_err());
+        assert!(check_url(
+            "https://github.com.evil.example/yt-dlp/yt-dlp/releases/download/x",
+            prefix
+        )
+        .is_err());
     }
 
     #[test]
     fn old_binary_name_keeps_its_extension() {
-        assert_eq!(old_path(Path::new("dir/yt-dlp.exe")), Path::new("dir/yt-dlp.exe.old"));
+        assert_eq!(
+            old_path(Path::new("dir/yt-dlp.exe")),
+            Path::new("dir/yt-dlp.exe.old")
+        );
         assert_eq!(old_path(Path::new("dir/deno")), Path::new("dir/deno.old"));
     }
 
@@ -731,7 +854,11 @@ mod tests {
         let partial = dir.path().join("tool.download");
         fs::write(&target, b"old").unwrap();
         fs::write(&partial, b"new").unwrap();
-        let held = fs::OpenOptions::new().read(true).share_mode(0x1 | 0x4).open(&target).unwrap(); // read | delete
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0x1 | 0x4)
+            .open(&target)
+            .unwrap(); // read | delete
         swap_in(&partial, &target).unwrap();
         drop(held);
         assert_eq!(fs::read(&target).unwrap(), b"new");
@@ -740,12 +867,19 @@ mod tests {
     #[test]
     fn leftovers_are_removed_and_binaries_kept() {
         let dir = tempfile::tempdir().unwrap();
-        for name in ["yt-dlp.exe", "yt-dlp.exe.old", "deno.download", "yt-dlp.version"] {
+        for name in [
+            "yt-dlp.exe",
+            "yt-dlp.exe.old",
+            "deno.download",
+            "yt-dlp.version",
+        ] {
             fs::write(dir.path().join(name), b"").unwrap();
         }
         remove_leftovers(dir.path());
-        let mut left: Vec<String> =
-            fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        let mut left: Vec<String> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
         left.sort();
         assert_eq!(left, ["yt-dlp.exe", "yt-dlp.version"]);
     }
@@ -756,7 +890,10 @@ mod tests {
         assert!(due(None, 1_000, day));
         assert!(!due(Some(1_000), 1_000 + 86_399, day));
         assert!(due(Some(1_000), 1_000 + 86_400, day));
-        assert!(due(Some(5_000), 1_000, day), "a clock that went back must not stop checks");
+        assert!(
+            due(Some(5_000), 1_000, day),
+            "a clock that went back must not stop checks"
+        );
     }
 
     #[test]
@@ -775,16 +912,29 @@ mod tests {
     fn yt_dlp_is_checked_daily_and_the_others_weekly() {
         assert_eq!(Tool::YtDlp.check_interval(), Duration::from_secs(86_400));
         assert_eq!(Tool::Deno.check_interval(), Duration::from_secs(7 * 86_400));
-        assert_eq!(Tool::Ffmpeg.check_interval(), Duration::from_secs(7 * 86_400));
+        assert_eq!(
+            Tool::Ffmpeg.check_interval(),
+            Duration::from_secs(7 * 86_400)
+        );
     }
 
     #[test]
     fn site_errors_that_an_update_fixes_are_recognised() {
-        assert!(looks_outdated("ERROR: [youtube] abc: nsig extraction failed: Some formats may be missing"));
-        assert!(looks_outdated("ERROR: Unable to extract uploader id; please report this issue"));
-        assert!(looks_outdated("Confirm you are on the latest version using  yt-dlp -U"));
-        assert!(!looks_outdated("ERROR: [youtube] abc: Private video. Sign in if you've been granted access"));
-        assert!(!looks_outdated("ERROR: unable to download video data: HTTP Error 404: Not Found"));
+        assert!(looks_outdated(
+            "ERROR: [youtube] abc: nsig extraction failed: Some formats may be missing"
+        ));
+        assert!(looks_outdated(
+            "ERROR: Unable to extract uploader id; please report this issue"
+        ));
+        assert!(looks_outdated(
+            "Confirm you are on the latest version using  yt-dlp -U"
+        ));
+        assert!(!looks_outdated(
+            "ERROR: [youtube] abc: Private video. Sign in if you've been granted access"
+        ));
+        assert!(!looks_outdated(
+            "ERROR: unable to download video data: HTTP Error 404: Not Found"
+        ));
     }
 
     #[test]

@@ -4,7 +4,10 @@ import { HiMiniPause } from "react-icons/hi2";
 import { IoMdPlay } from "react-icons/io";
 import { useAudioStore } from "@/shared/store/audioStore.ts";
 import { useDownloadStore } from "@/shared/store/downloadStore.ts";
-import { isStreamingUrl, useStreamStore } from "@/features/preview/model/streamStore.ts";
+import {
+  isStreamingUrl,
+  useStreamStore,
+} from "@/features/preview/model/streamStore.ts";
 import { decodeHtmlEntities } from "@/shared/lib/ui/html.ts";
 import { TrackDownloadProgress } from "@/shared/ui/track-download-progress/TrackDownloadProgress.tsx";
 import { DownloadSplitButton } from "@/shared/ui/download-split-button/DownloadSplitButton.tsx";
@@ -45,7 +48,9 @@ export const DownloadingTrackRow = ({
   const currentSong = useAudioStore((s) => s.currentSong);
   const isStreaming = useAudioStore((s) => s.isStreaming);
   const isPlaying = useAudioStore((s) => s.isPlaying);
-  const isCurrent = Boolean(playUrl && isStreamingUrl(currentSong, isStreaming, playUrl));
+  const isCurrent = Boolean(
+    playUrl && isStreamingUrl(currentSong, isStreaming, playUrl),
+  );
   const playing = isCurrent && isPlaying;
   const decodedTitle = decodeHtmlEntities(title);
   const cancelled = status === "cancelled";
@@ -98,7 +103,9 @@ export const DownloadingTrackRow = ({
       onDoubleClick={playUrl ? play : undefined}
     >
       <div className={styles.left}>
-        <div className={clsx(styles.numSlot, isCurrent && styles.numSlotCurrent)}>
+        <div
+          className={clsx(styles.numSlot, isCurrent && styles.numSlotCurrent)}
+        >
           <div className={styles.number}>
             {isCurrent ? (
               playing ? (
@@ -115,7 +122,9 @@ export const DownloadingTrackRow = ({
               type="button"
               className={styles.playButton}
               title={playing ? "Pause" : "Play preview"}
-              aria-label={playing ? `Pause ${decodedTitle}` : `Play ${decodedTitle}`}
+              aria-label={
+                playing ? `Pause ${decodedTitle}` : `Play ${decodedTitle}`
+              }
               onClick={(e) => {
                 e.stopPropagation();
                 play();
@@ -129,7 +138,10 @@ export const DownloadingTrackRow = ({
       </div>
       <div className={styles.right}>
         {cancelled && playUrl ? (
-          <span className={styles.downloadButton} onDoubleClick={(e) => e.stopPropagation()}>
+          <span
+            className={styles.downloadButton}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
             <DownloadSplitButton
               size={30}
               className={styles.downloadSplit}

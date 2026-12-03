@@ -147,7 +147,11 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
    * Moves the rows at 0-based `indices` as a block to just before the row that is at
    * `insertAt` (0-based index in the current list, `length` = the end).
    */
-  moveSongs: async (playlistId: number, indices: number[], insertAt: number) => {
+  moveSongs: async (
+    playlistId: number,
+    indices: number[],
+    insertAt: number,
+  ) => {
     await playlistApi.moveSongs(
       playlistId,
       indices.map((i) => i + 1),

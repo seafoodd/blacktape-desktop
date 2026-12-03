@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 pub async fn parse_album(album_url: &str) -> Result<AlbumDownload, String> {
-    parse_album_with_free_flag(album_url).await.map(|(album, _)| album)
+    parse_album_with_free_flag(album_url)
+        .await
+        .map(|(album, _)| album)
 }
 
 /// Checks whether a Bandcamp album or track page advertises a free download (lossless available).
@@ -65,7 +67,8 @@ pub fn extract_album_url(html: &str, track_url: &str) -> Option<String> {
     let in_album = IN_ALBUM.get_or_init(|| {
         Regex::new(r#""inAlbum"\s*:\s*\{[^}]*"(?:@id|url)"\s*:\s*"([^"]+/album/[^"]+)""#).unwrap()
     });
-    let link = LINK.get_or_init(|| Regex::new(r#"href="((?:https?://[^"/]+)?/album/[^"?#]+)""#).unwrap());
+    let link =
+        LINK.get_or_init(|| Regex::new(r#"href="((?:https?://[^"/]+)?/album/[^"?#]+)""#).unwrap());
     let found = in_album
         .captures(html)
         .or_else(|| link.captures(html))
@@ -493,12 +496,16 @@ fn extract_album_track_durations_ms(html: &str) -> HashMap<String, u64> {
     static DURATION_FIRST: OnceLock<Regex> = OnceLock::new();
     // `[^{}]*?` keeps a match inside one trackinfo object (the nested `file` object comes before both fields).
     let link_first = LINK_FIRST.get_or_init(|| {
-        Regex::new(r#""title_link"\s*:\s*"(/track/[^"\s]+)"[^{}]*?"duration"\s*:\s*([0-9]+(?:\.[0-9]+)?)"#)
-            .unwrap()
+        Regex::new(
+            r#""title_link"\s*:\s*"(/track/[^"\s]+)"[^{}]*?"duration"\s*:\s*([0-9]+(?:\.[0-9]+)?)"#,
+        )
+        .unwrap()
     });
     let duration_first = DURATION_FIRST.get_or_init(|| {
-        Regex::new(r#""duration"\s*:\s*([0-9]+(?:\.[0-9]+)?)[^{}]*?"title_link"\s*:\s*"(/track/[^"\s]+)""#)
-            .unwrap()
+        Regex::new(
+            r#""duration"\s*:\s*([0-9]+(?:\.[0-9]+)?)[^{}]*?"title_link"\s*:\s*"(/track/[^"\s]+)""#,
+        )
+        .unwrap()
     });
 
     let text = unescape_tralbum(html);
@@ -582,7 +589,10 @@ mod tests {
             extract_album_url(html, "https://a.bandcamp.com/track/x").as_deref(),
             Some("https://a.bandcamp.com/album/one")
         );
-        assert_eq!(extract_album_url("<p>none</p>", "https://a.bandcamp.com/track/x"), None);
+        assert_eq!(
+            extract_album_url("<p>none</p>", "https://a.bandcamp.com/track/x"),
+            None
+        );
     }
 
     use super::*;
@@ -772,7 +782,10 @@ mod tests {
 
     #[test]
     fn single_track_duration_prefers_the_entry_of_that_url() {
-        let ms = extract_single_track_duration_ms(ALBUM_HTML, "https://test.bandcamp.com/track/second-song?from=embed");
+        let ms = extract_single_track_duration_ms(
+            ALBUM_HTML,
+            "https://test.bandcamp.com/track/second-song?from=embed",
+        );
         assert_eq!(ms, Some(61_235));
     }
 
@@ -796,6 +809,9 @@ mod tests {
 
     #[test]
     fn single_track_without_any_duration_is_none() {
-        assert_eq!(extract_single_track_duration_ms("<html></html>", "https://a.bandcamp.com/track/x"), None);
+        assert_eq!(
+            extract_single_track_duration_ms("<html></html>", "https://a.bandcamp.com/track/x"),
+            None
+        );
     }
 }

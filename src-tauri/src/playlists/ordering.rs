@@ -15,7 +15,9 @@ pub fn move_block_order(len: usize, selected: &[usize], insert_at: usize) -> Vec
     // Rows before the drop point that are leaving shift the drop point left.
     let adjusted = insert_at - block.iter().filter(|&&i| i < insert_at).count();
 
-    let mut remaining: Vec<usize> = (0..len).filter(|i| block.binary_search(i).is_err()).collect();
+    let mut remaining: Vec<usize> = (0..len)
+        .filter(|i| block.binary_search(i).is_err())
+        .collect();
     remaining.splice(adjusted..adjusted, block);
     remaining
 }
@@ -111,13 +113,18 @@ mod tests {
     fn result_is_always_a_permutation_with_block_contiguous_and_ordered() {
         for len in 0..=7usize {
             for mask in 0u32..(1u32 << len) {
-                let selected: Vec<usize> = (0..len).filter(|&i| (mask & (1u32 << i)) != 0).collect();
+                let selected: Vec<usize> =
+                    (0..len).filter(|&i| (mask & (1u32 << i)) != 0).collect();
                 for insert_at in 0..=len + 1 {
                     let order = move_block_order(len, &selected, insert_at);
 
                     let mut sorted = order.clone();
                     sorted.sort_unstable();
-                    assert_eq!(sorted, identity(len), "len={len} sel={selected:?} at={insert_at}");
+                    assert_eq!(
+                        sorted,
+                        identity(len),
+                        "len={len} sel={selected:?} at={insert_at}"
+                    );
 
                     if selected.is_empty() {
                         assert_eq!(order, identity(len));
@@ -128,7 +135,10 @@ mod tests {
                     let slots: Vec<usize> =
                         (0..len).filter(|&k| selected.contains(&order[k])).collect();
                     let values: Vec<usize> = slots.iter().map(|&k| order[k]).collect();
-                    assert_eq!(values, selected, "len={len} sel={selected:?} at={insert_at}");
+                    assert_eq!(
+                        values, selected,
+                        "len={len} sel={selected:?} at={insert_at}"
+                    );
                     assert_eq!(
                         slots.last().unwrap() - slots.first().unwrap() + 1,
                         slots.len(),

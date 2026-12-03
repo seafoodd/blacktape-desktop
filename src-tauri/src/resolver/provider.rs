@@ -33,7 +33,8 @@ fn accept_track_candidate(
     if eval.has_version_mismatch || eval.has_duration_mismatch {
         return None;
     }
-    if artist_match == ArtistMatch::Neutral && (!eval.is_strict_match || eval.title_similarity < 0.90)
+    if artist_match == ArtistMatch::Neutral
+        && (!eval.is_strict_match || eval.title_similarity < 0.90)
     {
         return None;
     }
@@ -41,7 +42,11 @@ fn accept_track_candidate(
         return None;
     }
 
-    let boost = if artist_match == ArtistMatch::Match { 0.04 } else { 0.0 };
+    let boost = if artist_match == ArtistMatch::Match {
+        0.04
+    } else {
+        0.0
+    };
     let confidence = (eval.confidence + boost).clamp(0.0, 1.0);
     let is_strict = eval.is_strict_match && artist_match == ArtistMatch::Match;
     Some((confidence, is_strict))
@@ -91,7 +96,8 @@ pub async fn resolve_youtube_candidates(
             &item.band_name,
             cand_duration_ms,
         ) {
-            let matched_artist = (!item.band_name.trim().is_empty()).then(|| item.band_name.clone());
+            let matched_artist =
+                (!item.band_name.trim().is_empty()).then(|| item.band_name.clone());
             candidates.push(AudioCandidate {
                 source: AudioSource::HttpStream {
                     platform: "youtube".into(),
@@ -156,7 +162,8 @@ pub async fn resolve_bandcamp_candidates(
             &item.band_name,
             cand_duration_ms,
         ) {
-            let matched_artist = (!item.band_name.trim().is_empty()).then(|| item.band_name.clone());
+            let matched_artist =
+                (!item.band_name.trim().is_empty()).then(|| item.band_name.clone());
             candidates.push(AudioCandidate {
                 source: AudioSource::HttpStream {
                     platform: "bandcamp".into(),
@@ -180,7 +187,10 @@ pub async fn resolve_bandcamp_candidates(
     }
 
     let mut top = keep_top_candidates(candidates);
-    if let Some(url) = top.first().map(|candidate| candidate.source.primary_url().to_owned()) {
+    if let Some(url) = top
+        .first()
+        .map(|candidate| candidate.source.primary_url().to_owned())
+    {
         if crate::platforms::bandcamp::download::page_has_free_download(&url).await {
             mark_bandcamp_lossless(&mut top, &url);
         }
@@ -195,7 +205,10 @@ pub async fn resolve_bandcamp_candidates(
 }
 
 fn mark_bandcamp_lossless(candidates: &mut [AudioCandidate], verified_url: &str) {
-    for candidate in candidates.iter_mut().filter(|candidate| candidate.source.primary_url() == verified_url) {
+    for candidate in candidates
+        .iter_mut()
+        .filter(|candidate| candidate.source.primary_url() == verified_url)
+    {
         candidate.quality_tier = AudioQualityTier::Lossless;
         candidate.codec = "FLAC".into();
         candidate.bitrate_kbps = None;
@@ -211,7 +224,14 @@ pub async fn resolve_soundcloud_candidates(
     duration_ms: u64,
 ) -> Result<Vec<AudioCandidate>, String> {
     let query = format!("{} {}", artist, title);
-    let search_res = crate::platforms::soundcloud::search::search_kind(&query, crate::platforms::soundcloud::search::SearchKind::Tracks, 50, 0).await.map(|page| page.items);
+    let search_res = crate::platforms::soundcloud::search::search_kind(
+        &query,
+        crate::platforms::soundcloud::search::SearchKind::Tracks,
+        50,
+        0,
+    )
+    .await
+    .map(|page| page.items);
 
     let suggestions = match search_res {
         Ok(s) => s,
@@ -236,7 +256,8 @@ pub async fn resolve_soundcloud_candidates(
             &item.band_name,
             cand_duration_ms,
         ) {
-            let matched_artist = (!item.band_name.trim().is_empty()).then(|| item.band_name.clone());
+            let matched_artist =
+                (!item.band_name.trim().is_empty()).then(|| item.band_name.clone());
             candidates.push(AudioCandidate {
                 source: AudioSource::HttpStream {
                     platform: "soundcloud".into(),
@@ -298,7 +319,10 @@ pub async fn resolve_youtube_album_tracks(
             && matches_album_listing(artist, album_title, &item.name, &item.band_name)
         {
             {
-                let album_download = crate::platforms::youtube::download::parse_album(&item.item_url_path).await.map_err(|error| error.to_string())?;
+                let album_download =
+                    crate::platforms::youtube::download::parse_album(&item.item_url_path)
+                        .await
+                        .map_err(|error| error.to_string())?;
                 debug!(
                     "Resolved {} tracks from YouTube Music album '{}'",
                     album_download.tracks.len(),
@@ -329,7 +353,12 @@ pub async fn resolve_bandcamp_album_tracks(
             && matches_album_listing(artist, album_title, &item.name, &item.band_name)
         {
             {
-                let (album_download, is_free_download) = crate::platforms::bandcamp::download::parse_album_with_free_flag(&item.item_url_path).await.map_err(|error| error.to_string())?;
+                let (album_download, is_free_download) =
+                    crate::platforms::bandcamp::download::parse_album_with_free_flag(
+                        &item.item_url_path,
+                    )
+                    .await
+                    .map_err(|error| error.to_string())?;
                 debug!(
                     "Resolved {} tracks from Bandcamp album '{}' (free_lossless={})",
                     album_download.tracks.len(),
@@ -349,7 +378,14 @@ pub async fn resolve_soundcloud_album_tracks(
     album_title: &str,
 ) -> Result<Vec<crate::download::TrackDownload>, String> {
     let query = format!("{} {}", artist, album_title);
-    let search_res = crate::platforms::soundcloud::search::search_kind(&query, crate::platforms::soundcloud::search::SearchKind::Sets, 50, 0).await.map(|page| page.items);
+    let search_res = crate::platforms::soundcloud::search::search_kind(
+        &query,
+        crate::platforms::soundcloud::search::SearchKind::Sets,
+        50,
+        0,
+    )
+    .await
+    .map(|page| page.items);
     let suggestions = match search_res {
         Ok(s) => s,
         Err(error) => return Err(error.to_string()),
@@ -361,7 +397,12 @@ pub async fn resolve_soundcloud_album_tracks(
             && matches_album_listing(artist, album_title, &item.name, &item.band_name)
         {
             {
-                let (album_download, _) = crate::platforms::soundcloud::download::parse_album_with_skipped(&item.item_url_path).await.map_err(|error| error.to_string())?;
+                let (album_download, _) =
+                    crate::platforms::soundcloud::download::parse_album_with_skipped(
+                        &item.item_url_path,
+                    )
+                    .await
+                    .map_err(|error| error.to_string())?;
                 debug!(
                     "Resolved {} tracks from SoundCloud album '{}'",
                     album_download.tracks.len(),
@@ -388,9 +429,15 @@ pub async fn find_platform_album_editions(
     let query = format!("{artist} {album_title}");
     let timeout = std::time::Duration::from_millis(2200);
 
-    let yt_fut = tokio::time::timeout(timeout, crate::platforms::youtube::search_fast::search(&query));
+    let yt_fut = tokio::time::timeout(
+        timeout,
+        crate::platforms::youtube::search_fast::search(&query),
+    );
     let bc_fut = tokio::time::timeout(timeout, crate::platforms::bandcamp::search::search(&query));
-    let sc_fut = tokio::time::timeout(timeout, crate::platforms::soundcloud::search::search(&query));
+    let sc_fut = tokio::time::timeout(
+        timeout,
+        crate::platforms::soundcloud::search::search(&query),
+    );
 
     let (yt_res, bc_res, sc_res) = tokio::join!(yt_fut, bc_fut, sc_fut);
 
@@ -473,62 +520,109 @@ mod tests {
     #[test]
     fn accept_track_candidate_rejects_wrong_artist_and_unrelated_titles() {
         assert_eq!(
-            accept_track_candidate("Glass Beach", "Cul-de-sac", 225_000, "Cul-de-sac", "Genesis", 225_000),
-            None
-        );
-        assert_eq!(
-            accept_track_candidate("Glass Beach", "Cul-de-sac", 225_000, "Coelacanth", "Glass Beach", 394_000),
-            None
-        );
-        assert_eq!(
-            accept_track_candidate("The Doors", "Wild Child", 156_000, "Wild Child (Live at Aquarius)", "The Doors", 156_000),
-            None
-        );
-        assert_eq!(
-            accept_track_candidate("The Doors", "Wild Child", 156_000, "Wild Child", "The Doors", 320_000),
-            None
-        );
-        assert_eq!(
-            accept_track_candidate("The Doors", "Wild Child", 156_000, "Wild Child", "The Beatles", 156_000),
-            None
-        );
-        assert!(
-            accept_track_candidate("The Doors", "Wild Child", 156_000, "The Doors - Wild Child", "ClassicRockChannel", 156_000).is_some()
-        );
-        assert!(
             accept_track_candidate(
                 "Glass Beach",
                 "Cul-de-sac",
                 225_000,
                 "Cul-de-sac",
-                "Glass Beach - Topic",
-                225_000,
-            )
-            .is_some()
+                "Genesis",
+                225_000
+            ),
+            None
         );
-        assert!(
+        assert_eq!(
             accept_track_candidate(
                 "Glass Beach",
                 "Cul-de-sac",
                 225_000,
-                "glass beach - cul-de-sac (Official Audio)",
-                "IndieLabelUploader",
-                226_000,
-            )
-            .is_some()
+                "Coelacanth",
+                "Glass Beach",
+                394_000
+            ),
+            None
         );
+        assert_eq!(
+            accept_track_candidate(
+                "The Doors",
+                "Wild Child",
+                156_000,
+                "Wild Child (Live at Aquarius)",
+                "The Doors",
+                156_000
+            ),
+            None
+        );
+        assert_eq!(
+            accept_track_candidate(
+                "The Doors",
+                "Wild Child",
+                156_000,
+                "Wild Child",
+                "The Doors",
+                320_000
+            ),
+            None
+        );
+        assert_eq!(
+            accept_track_candidate(
+                "The Doors",
+                "Wild Child",
+                156_000,
+                "Wild Child",
+                "The Beatles",
+                156_000
+            ),
+            None
+        );
+        assert!(accept_track_candidate(
+            "The Doors",
+            "Wild Child",
+            156_000,
+            "The Doors - Wild Child",
+            "ClassicRockChannel",
+            156_000
+        )
+        .is_some());
+        assert!(accept_track_candidate(
+            "Glass Beach",
+            "Cul-de-sac",
+            225_000,
+            "Cul-de-sac",
+            "Glass Beach - Topic",
+            225_000,
+        )
+        .is_some());
+        assert!(accept_track_candidate(
+            "Glass Beach",
+            "Cul-de-sac",
+            225_000,
+            "glass beach - cul-de-sac (Official Audio)",
+            "IndieLabelUploader",
+            226_000,
+        )
+        .is_some());
     }
 
     #[test]
     fn only_the_bandcamp_page_confirmed_to_offer_a_free_download_is_lossless() {
         let candidate = |url: &str| AudioCandidate {
             source: AudioSource::HttpStream {
-                platform: "bandcamp".into(), url: url.into(), format_id: None,
-                direct_stream_url: None, expires_at: None,
+                platform: "bandcamp".into(),
+                url: url.into(),
+                format_id: None,
+                direct_stream_url: None,
+                expires_at: None,
             },
-            quality_tier: AudioQualityTier::StandardLossy, codec: "MP3".into(), bitrate_kbps: Some(128),
-            sample_rate_hz: None, duration_ms: 0, match_confidence: 1., is_strict_match: true,
-            display_label: "MP3".into(), matched_title: None, matched_artist: None,
+            quality_tier: AudioQualityTier::StandardLossy,
+            codec: "MP3".into(),
+            bitrate_kbps: Some(128),
+            sample_rate_hz: None,
+            duration_ms: 0,
+            match_confidence: 1.,
+            is_strict_match: true,
+            display_label: "MP3".into(),
+            matched_title: None,
+            matched_artist: None,
         };
         let free = "https://artist.bandcamp.com/track/free";
         let paid = "https://artist.bandcamp.com/track/paid";

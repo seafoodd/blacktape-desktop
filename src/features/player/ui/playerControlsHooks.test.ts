@@ -9,7 +9,9 @@ describe("PlayerControls hook rules", () => {
       "utf-8",
     );
     // React hooks must never be called conditionally inside a ternary or boolean expression
-    const conditionalHookMatch = fileContent.match(/(\?|&&|\|\|)\s*use[A-Z]\w*\(/g);
+    const conditionalHookMatch = fileContent.match(
+      /(\?|&&|\|\|)\s*use[A-Z]\w*\(/g,
+    );
     expect(conditionalHookMatch).toBeNull();
   });
 });

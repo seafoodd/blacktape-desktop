@@ -12,22 +12,34 @@ const { tasks, openModal } = vi.hoisted(() => ({
 
 vi.mock("@/shared/store/downloadStore.ts", () => ({
   useDownloadStore: Object.assign(
-    (selector: (state: { activeDownloads: typeof tasks }) => unknown) => selector({ activeDownloads: tasks }),
+    (selector: (state: { activeDownloads: typeof tasks }) => unknown) =>
+      selector({ activeDownloads: tasks }),
     { getState: () => ({ cancelDownload: vi.fn() }) },
   ),
 }));
 vi.mock("@/shared/store/modalStore.ts", () => ({
   useModalStore: Object.assign(
-    (selector: (state: { closeModal: () => void }) => unknown) => selector({ closeModal: vi.fn() }),
+    (selector: (state: { closeModal: () => void }) => unknown) =>
+      selector({ closeModal: vi.fn() }),
     { getState: () => ({ openModal }) },
   ),
 }));
 
 function task(overrides: Partial<DownloadProgress> = {}): DownloadProgress {
   return {
-    id: "task-1", url: "https://example.test/album", status: "downloading", current: 1, total: 4,
-    message: "Downloading", artistName: "Artist", albumTitle: "Album", itemType: ItemType.Album,
-    platform: "bandcamp", overallPercent: 25, tracks: [], ...overrides,
+    id: "task-1",
+    url: "https://example.test/album",
+    status: "downloading",
+    current: 1,
+    total: 4,
+    message: "Downloading",
+    artistName: "Artist",
+    albumTitle: "Album",
+    itemType: ItemType.Album,
+    platform: "bandcamp",
+    overallPercent: 25,
+    tracks: [],
+    ...overrides,
   };
 }
 
@@ -39,7 +51,9 @@ describe("TrackDownloadProgress", () => {
 
   it("shows progress and one cancel action for an active task", () => {
     tasks["task-1"] = task();
-    const html = renderToStaticMarkup(<TrackDownloadProgress taskId="task-1" percent={37} />);
+    const html = renderToStaticMarkup(
+      <TrackDownloadProgress taskId="task-1" percent={37} />,
+    );
     expect(html).toContain("37%");
     expect(html).toContain("cancellable");
     expect(html.match(/<button/g)).toHaveLength(1);
@@ -50,12 +64,21 @@ describe("TrackDownloadProgress", () => {
     ["finished prop", task(), true],
     ["completed task", task({ status: "completed" }), false],
     ["failed task", task({ status: "failed" }), false],
-  ])("keeps progress without a cancel action for %s", (_label, active, finished) => {
-    tasks["task-1"] = active as DownloadProgress;
-    const html = renderToStaticMarkup(<TrackDownloadProgress taskId="task-1" percent={100} finished={finished as boolean} />);
-    expect(html).toContain("100%");
-    expect(html).not.toContain("<button");
-  });
+  ])(
+    "keeps progress without a cancel action for %s",
+    (_label, active, finished) => {
+      tasks["task-1"] = active as DownloadProgress;
+      const html = renderToStaticMarkup(
+        <TrackDownloadProgress
+          taskId="task-1"
+          percent={100}
+          finished={finished as boolean}
+        />,
+      );
+      expect(html).toContain("100%");
+      expect(html).not.toContain("<button");
+    },
+  );
 
   it("keeps progress when no task id was supplied", () => {
     const html = renderToStaticMarkup(<TrackDownloadProgress percent={12} />);
@@ -65,7 +88,9 @@ describe("TrackDownloadProgress", () => {
 
   it("disables cancellation while the task is already cancelling", () => {
     tasks["task-1"] = task({ cancelling: true });
-    const html = renderToStaticMarkup(<TrackDownloadProgress taskId="task-1" percent={37} />);
+    const html = renderToStaticMarkup(
+      <TrackDownloadProgress taskId="task-1" percent={37} />,
+    );
     expect(html).toContain("37%");
     expect(html).toContain('disabled=""');
     expect(html).toContain('aria-busy="true"');
@@ -74,7 +99,8 @@ describe("TrackDownloadProgress", () => {
   it("opens a confirmation that says an album task is cancelled in full", () => {
     tasks["task-1"] = task();
     const cancel = CancelDownloadButton({ taskId: "task-1" });
-    if (!cancel) throw new Error("Active album task should have a cancel action");
+    if (!cancel)
+      throw new Error("Active album task should have a cancel action");
     cancel.props.onClick({ stopPropagation: vi.fn() });
     const modal = openModal.mock.calls[0][0];
     const modalHtml = renderToStaticMarkup(modal);

@@ -21,7 +21,10 @@ pub struct Migration {
 ///
 /// Uses the exact same `_sqlx_migrations` table schema as `sqlx` and `tauri-plugin-sql`,
 /// ensuring 100% backward and forward compatibility with existing user databases.
-pub async fn run_migrations(pool: &SqlitePool, migrations: &[Migration]) -> Result<(), sqlx::Error> {
+pub async fn run_migrations(
+    pool: &SqlitePool,
+    migrations: &[Migration],
+) -> Result<(), sqlx::Error> {
     sqlx::raw_sql(
         "CREATE TABLE IF NOT EXISTS _sqlx_migrations (
             version BIGINT PRIMARY KEY,
@@ -30,18 +33,17 @@ pub async fn run_migrations(pool: &SqlitePool, migrations: &[Migration]) -> Resu
             success BOOLEAN NOT NULL,
             checksum BLOB NOT NULL DEFAULT x'',
             execution_time BIGINT NOT NULL DEFAULT 0
-        );"
+        );",
     )
     .execute(pool)
     .await?;
 
-    let applied: HashSet<i64> = sqlx::query_scalar(
-        "SELECT version FROM _sqlx_migrations WHERE success = 1"
-    )
-    .fetch_all(pool)
-    .await?
-    .into_iter()
-    .collect();
+    let applied: HashSet<i64> =
+        sqlx::query_scalar("SELECT version FROM _sqlx_migrations WHERE success = 1")
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .collect();
 
     for m in migrations {
         if !applied.contains(&m.version) {
@@ -54,11 +56,12 @@ pub async fn run_migrations(pool: &SqlitePool, migrations: &[Migration]) -> Resu
                     continue;
                 }
                 if let Err(e) = sqlx::raw_sql(stmt).execute(&mut *tx).await {
-                    let is_duplicate_add_column = matches!(
-                        &e,
-                        sqlx::Error::Database(db_err)
-                            if db_err.message().contains("duplicate column name:")
-                    ) && stmt.to_ascii_lowercase().contains("add column");
+                    let is_duplicate_add_column =
+                        matches!(
+                            &e,
+                            sqlx::Error::Database(db_err)
+                                if db_err.message().contains("duplicate column name:")
+                        ) && stmt.to_ascii_lowercase().contains("add column");
 
                     if is_duplicate_add_column {
                         tracing::warn!(
@@ -84,7 +87,11 @@ pub async fn run_migrations(pool: &SqlitePool, migrations: &[Migration]) -> Resu
             .await?;
 
             tx.commit().await?;
-            tracing::info!("Applied database migration {}: {}", m.version, m.description);
+            tracing::info!(
+                "Applied database migration {}: {}",
+                m.version,
+                m.description
+            );
         }
     }
 
@@ -254,19 +261,19 @@ mod tests {
         run_migrations(&pool, &migrations).await.unwrap();
 
         // Verify all 9 migrations are recorded in _sqlx_migrations
-        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations WHERE success = 1")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations WHERE success = 1")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
         assert_eq!(count, 9);
 
         // Verify key tables exist
-        let tables: Vec<String> = sqlx::query_scalar(
-            "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
-        )
-        .fetch_all(&pool)
-        .await
-        .unwrap();
+        let tables: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
 
         assert!(tables.contains(&"songs".to_string()));
         assert!(tables.contains(&"playlists".to_string()));
@@ -286,10 +293,11 @@ mod tests {
         // Second run must succeed and do nothing
         run_migrations(&pool, &migrations).await.unwrap();
 
-        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations WHERE success = 1")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations WHERE success = 1")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
         assert_eq!(count, 9);
     }
 
@@ -317,10 +325,11 @@ mod tests {
         let migrations = get_migrations();
         run_migrations(&pool, &migrations).await.unwrap();
 
-        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations WHERE success = 1")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations WHERE success = 1")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
         assert_eq!(count, 10); // 9 from current + 1 future
     }
 
@@ -345,10 +354,11 @@ mod tests {
         assert!(result.is_err());
 
         // Step 1 was committed before step 2 failed
-        let applied: Vec<i64> = sqlx::query_scalar("SELECT version FROM _sqlx_migrations WHERE success = 1")
-            .fetch_all(&pool)
-            .await
-            .unwrap();
+        let applied: Vec<i64> =
+            sqlx::query_scalar("SELECT version FROM _sqlx_migrations WHERE success = 1")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
         assert_eq!(applied, vec![1]);
     }
 
@@ -367,10 +377,12 @@ mod tests {
         // Running all migrations (including 9: add disc_number) must succeed without panicking.
         run_migrations(&pool, &migrations).await.unwrap();
 
-        let applied: Vec<i64> = sqlx::query_scalar("SELECT version FROM _sqlx_migrations WHERE success = 1 ORDER BY version")
-            .fetch_all(&pool)
-            .await
-            .unwrap();
+        let applied: Vec<i64> = sqlx::query_scalar(
+            "SELECT version FROM _sqlx_migrations WHERE success = 1 ORDER BY version",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
         assert_eq!(applied, vec![1, 2, 3, 4, 5, 6, 7, 8, 9]);
     }
 

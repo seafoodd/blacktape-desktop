@@ -12,7 +12,11 @@ describe("telemetrySettingsHelper", () => {
   });
 
   it("returns appropriate toggle status label", () => {
-    expect(telemetryToggleLabel(true)).toBe("Send anonymous crash reports & diagnostics");
-    expect(telemetryToggleLabel(false)).toBe("Send anonymous crash reports & diagnostics (disabled)");
+    expect(telemetryToggleLabel(true)).toBe(
+      "Send anonymous crash reports & diagnostics",
+    );
+    expect(telemetryToggleLabel(false)).toBe(
+      "Send anonymous crash reports & diagnostics (disabled)",
+    );
   });
 });

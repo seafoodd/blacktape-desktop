@@ -22,10 +22,18 @@ export const useModalStore = create<ModalState>((set, get) => ({
   stack: [],
   openModal: (content, options) => {
     const dismissible = options?.dismissible ?? true;
-    const { isOpen, content: currentContent, dismissible: currentDismissible, stack } = get();
+    const {
+      isOpen,
+      content: currentContent,
+      dismissible: currentDismissible,
+      stack,
+    } = get();
     if (isOpen && currentContent) {
       set({
-        stack: [...stack, { content: currentContent, dismissible: currentDismissible }],
+        stack: [
+          ...stack,
+          { content: currentContent, dismissible: currentDismissible },
+        ],
         content,
         dismissible,
       });
@@ -38,7 +46,12 @@ export const useModalStore = create<ModalState>((set, get) => ({
     if (stack.length === 0) return;
     const newStack = [...stack];
     const previous = newStack.pop()!;
-    set({ content: previous.content, dismissible: previous.dismissible, stack: newStack });
+    set({
+      content: previous.content,
+      dismissible: previous.dismissible,
+      stack: newStack,
+    });
   },
-  closeModal: () => set({ isOpen: false, content: null, dismissible: true, stack: [] }),
+  closeModal: () =>
+    set({ isOpen: false, content: null, dismissible: true, stack: [] }),
 }));

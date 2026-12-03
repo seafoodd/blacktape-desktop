@@ -26,8 +26,20 @@ const ProfileSkeleton = () => (
   <div className={styles.profileSkeleton} aria-hidden="true">
     <div className={clsx(styles.skeleton, styles.skeletonAvatarLarge)} />
     <div className={styles.profileInfo}>
-      <div className={clsx(styles.skeleton, styles.skeletonLine, styles.skeletonLineLong)} />
-      <div className={clsx(styles.skeleton, styles.skeletonLine, styles.skeletonLineShort)} />
+      <div
+        className={clsx(
+          styles.skeleton,
+          styles.skeletonLine,
+          styles.skeletonLineLong,
+        )}
+      />
+      <div
+        className={clsx(
+          styles.skeleton,
+          styles.skeletonLine,
+          styles.skeletonLineShort,
+        )}
+      />
     </div>
   </div>
 );
@@ -37,7 +49,10 @@ const ProfileSkeleton = () => (
  * only used for the metric it actually measures (never relabelled).
  */
 export function profileMetaParts(
-  profile: Pick<ArtistProfile, "subscribers" | "monthly_audience" | "location"> &
+  profile: Pick<
+    ArtistProfile,
+    "subscribers" | "monthly_audience" | "location"
+  > &
     Partial<Pick<ArtistProfile, "followers">>,
   artist: Pick<SearchSuggestion, "subscriber_count" | "audience_kind">,
 ): string[] {
@@ -59,10 +74,17 @@ export function profileMetaParts(
   ].filter((p): p is string => typeof p === "string" && p !== "");
 }
 
-export const ArtistProfileCard = ({ artist, profile, downloads }: ArtistProfileCardProps) => {
+export const ArtistProfileCard = ({
+  artist,
+  profile,
+  downloads,
+}: ArtistProfileCardProps) => {
   if (!profile) {
     return (
-      <section className={styles.profile} aria-label={`Loading ${artist.name} profile`}>
+      <section
+        className={styles.profile}
+        aria-label={`Loading ${artist.name} profile`}
+      >
         <ProfileSkeleton />
       </section>
     );
@@ -87,16 +109,27 @@ export const ArtistProfileCard = ({ artist, profile, downloads }: ArtistProfileC
             loading="lazy"
           />
         )}
-        <Cover src={avatar} alt={name} className={styles.profileAvatar} size={64} />
+        <Cover
+          src={avatar}
+          alt={name}
+          className={styles.profileAvatar}
+          size={64}
+        />
         <div className={styles.profileInfo}>
           <div className={styles.profileTitleRow}>
-            <h3 className={clsx(styles.profileName, styles.ellipsis)} title={name}>
+            <h3
+              className={clsx(styles.profileName, styles.ellipsis)}
+              title={name}
+            >
               {name}
             </h3>
             <PlatformBadge platform={profile.platform ?? artist.platform} />
           </div>
           {meta && (
-            <p className={clsx(styles.profileMeta, styles.ellipsis)} title={meta}>
+            <p
+              className={clsx(styles.profileMeta, styles.ellipsis)}
+              title={meta}
+            >
               {meta}
             </p>
           )}
@@ -132,7 +165,10 @@ export const ArtistProfileCard = ({ artist, profile, downloads }: ArtistProfileC
               <h4 className={styles.subhead}>Discography</h4>
               <div className={styles.discoRow}>
                 {discography.map((item, i) => (
-                  <div key={`${i}-${item.item_url_path}`} className={styles.discoItem}>
+                  <div
+                    key={`${i}-${item.item_url_path}`}
+                    className={styles.discoItem}
+                  >
                     <AlbumCard
                       item={item}
                       progress={downloads.get(item.item_url_path)}

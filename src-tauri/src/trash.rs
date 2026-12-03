@@ -171,8 +171,7 @@ fn encode_setting<T: ToString>(value: Option<T>) -> String {
 /// Builds the list entry. A row whose stored song data cannot be read still shows,
 /// titled after its file name.
 pub fn item_from_row(row: &TrashRow) -> TrashItem {
-    let (title, artists, album, cover_url) = match serde_json::from_str::<Song>(&row.song_json)
-    {
+    let (title, artists, album, cover_url) = match serde_json::from_str::<Song>(&row.song_json) {
         Ok(song) => (song.title, song.artists, song.album, song.cover_url),
         Err(_) => {
             let title = Path::new(&row.original_path)
@@ -220,7 +219,11 @@ pub fn rows_over_limit(rows: &[TrashRow], limit_bytes: u64) -> Vec<TrashRow> {
 
 /// Like `rows_over_limit`, but rows trashed at `spare_from` or later are never victims (the batch that was just
 /// trashed stays restorable, even when it alone exceeds the limit). They still count toward the total.
-pub fn rows_over_limit_sparing(rows: &[TrashRow], limit_bytes: u64, spare_from: i64) -> Vec<TrashRow> {
+pub fn rows_over_limit_sparing(
+    rows: &[TrashRow],
+    limit_bytes: u64,
+    spare_from: i64,
+) -> Vec<TrashRow> {
     let mut total: u64 = rows.iter().map(|r| r.size_bytes.max(0) as u64).sum();
     let mut victims = Vec::new();
     for row in rows.iter().filter(|r| r.trashed_at < spare_from) {
@@ -356,13 +359,7 @@ pub async fn trash_songs_in(
     Ok(outcome)
 }
 
-async fn trash_one(
-    db: &DbLock,
-    root: &Path,
-    song: &Song,
-    id: i64,
-    now: i64,
-) -> Result<(), String> {
+async fn trash_one(db: &DbLock, root: &Path, song: &Song, id: i64, now: i64) -> Result<(), String> {
     let src = PathBuf::from(&song.path);
     let size = fs::metadata(&src).map_err(|e| e.to_string())?.len();
     let song_json = serde_json::to_string(song).map_err(|e| e.to_string())?;
@@ -459,11 +456,7 @@ async fn restore_row(db: &DbLock, row: &TrashRow) -> Result<(), String> {
         .map_err(|e| format!("could not restore file: {e}"))?;
 
     song.path = target.to_string_lossy().into_owned();
-    let stored = db
-        .lock()
-        .await
-        .restore_trashed_song(&song, row.id)
-        .await;
+    let stored = db.lock().await.restore_trashed_song(&song, row.id).await;
     if let Err(e) = stored {
         let _ = move_file(&target, &trash_path).await;
         return Err(e.to_string());
@@ -498,8 +491,12 @@ pub async fn empty_items(db: &DbLock) -> Result<TrashOutcome, String> {
     let (rows, library_root) = {
         let guard = db.lock().await;
         let rows = guard.list_trash_rows().await.map_err(|e| e.to_string())?;
-        let root = guard.get_app_setting(LIBRARY_DIR_KEY).await.map_err(|e| e.to_string())?
-            .filter(|root| !root.trim().is_empty()).and_then(|root| fs::canonicalize(root).ok());
+        let root = guard
+            .get_app_setting(LIBRARY_DIR_KEY)
+            .await
+            .map_err(|e| e.to_string())?
+            .filter(|root| !root.trim().is_empty())
+            .and_then(|root| fs::canonicalize(root).ok());
         (rows, root)
     };
     let mut outcome = TrashOutcome::default();
@@ -510,7 +507,12 @@ pub async fn empty_items(db: &DbLock) -> Result<TrashOutcome, String> {
 /// Deletes each item's file, then its row. An item whose file cannot be deleted keeps
 /// its row and is reported. Rows already removed stay removed even if a later item
 /// fails, which is why the caller still reports the change.
-async fn purge(db: &DbLock, rows: &[TrashRow], outcome: &mut TrashOutcome, library_root: Option<&Path>) {
+async fn purge(
+    db: &DbLock,
+    rows: &[TrashRow],
+    outcome: &mut TrashOutcome,
+    library_root: Option<&Path>,
+) {
     for row in rows {
         match remove_trashed_file(Path::new(&row.trash_path)) {
             Ok(()) => {
@@ -518,8 +520,12 @@ async fn purge(db: &DbLock, rows: &[TrashRow], outcome: &mut TrashOutcome, libra
                 match stored {
                     Ok(()) => {
                         outcome.done += 1;
-                        if let (Some(root), Some(parent)) = (library_root, Path::new(&row.original_path).parent()) {
-                            if fs::canonicalize(parent).is_ok_and(|path| path != root && path.starts_with(root)) {
+                        if let (Some(root), Some(parent)) =
+                            (library_root, Path::new(&row.original_path).parent())
+                        {
+                            if fs::canonicalize(parent)
+                                .is_ok_and(|path| path != root && path.starts_with(root))
+                            {
                                 remove_dir_if_empty(parent);
                             }
                         }
@@ -570,7 +576,13 @@ pub async fn auto_clean_sparing(
             .await
             .map_err(|e| e.to_string())?;
         let limit = max_mb.saturating_mul(1024 * 1024);
-        purge(db, &rows_over_limit_sparing(&rows, limit, spare_from), &mut outcome, None).await;
+        purge(
+            db,
+            &rows_over_limit_sparing(&rows, limit, spare_from),
+            &mut outcome,
+            None,
+        )
+        .await;
     }
 
     Ok(outcome)
@@ -616,7 +628,12 @@ pub async fn write_settings(db: &Database, settings: &TrashSettings) -> Result<(
 /// Moves playback past every song of `ids` while the current song is one of them: `next` is called until the
 /// current song is none of them. When a `next` does not move on (end of the queue) or the songs run out, `stop` is
 /// called. Pure logic over closures so it is tested without an audio device.
-fn skip_past(ids: &[i64], mut current: impl FnMut() -> Option<i64>, mut next: impl FnMut(), mut stop: impl FnMut()) {
+fn skip_past(
+    ids: &[i64],
+    mut current: impl FnMut() -> Option<i64>,
+    mut next: impl FnMut(),
+    mut stop: impl FnMut(),
+) {
     // at most one step per id: the queue cannot hold more distinct trashed songs than that
     for _ in 0..=ids.len() {
         let Some(playing) = current().filter(|id| ids.contains(id)) else {
@@ -658,7 +675,10 @@ fn stop_if_playing(player: &Mutex<AudioPlayer>, ids: &[i64]) {
     }
 }
 
-async fn trash_root<R: tauri::Runtime>(app: &AppHandle<R>, db: &Database) -> Result<PathBuf, String> {
+async fn trash_root<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    db: &Database,
+) -> Result<PathBuf, String> {
     let library_dir = db
         .get_app_setting(LIBRARY_DIR_KEY)
         .await
@@ -698,13 +718,7 @@ pub async fn move_old_file_for_upgrade<R: tauri::Runtime>(
     move_file(&src, &dst)
         .await
         .map_err(|e| format!("could not move previous version to trash: {e}"))?;
-    Ok(Some((
-        song_json,
-        dst,
-        old_song.path.clone(),
-        size,
-        now,
-    )))
+    Ok(Some((song_json, dst, old_song.path.clone(), size, now)))
 }
 
 /// Restores a file from trash back to its original path if an upgrade fails before committing.
@@ -909,7 +923,11 @@ mod tests {
     async fn add_song(db: &DbLock, path: &Path, title: &str) -> i64 {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, b"audio-bytes").unwrap();
-        db.lock().await.insert_song(song(path, title)).await.unwrap();
+        db.lock()
+            .await
+            .insert_song(song(path, title))
+            .await
+            .unwrap();
         song_id_by_path(db, path).await
     }
 
@@ -972,7 +990,11 @@ mod tests {
         let db = DbLock::new(Database::new(":memory:").await);
         let trash = temp.path().join("trash");
         let album = trash.join("library");
-        db.lock().await.set_app_setting(LIBRARY_DIR_KEY, &s(temp.path())).await.unwrap();
+        db.lock()
+            .await
+            .set_app_setting(LIBRARY_DIR_KEY, &s(temp.path()))
+            .await
+            .unwrap();
         let (_, stored) = add_trash_item(&db, &trash, "track.flac", 7, 1).await;
         fs::create_dir(&album).unwrap();
         fs::write(album.join("cover.jpg"), b"cover").unwrap();
@@ -1089,11 +1111,21 @@ mod tests {
 
     #[test]
     fn rows_over_limit_sparing_keeps_the_new_batch() {
-        let rows = vec![row(1, "a", 100, 10), row(2, "b", 100, 20), row(3, "c", 100, 30)];
+        let rows = vec![
+            row(1, "a", 100, 10),
+            row(2, "b", 100, 20),
+            row(3, "c", 100, 30),
+        ];
         // limit 150: the old rows go, the newest (trashed at 30) stays even though the total stays above the limit
-        let ids: Vec<i64> = rows_over_limit_sparing(&rows, 150, 30).iter().map(|r| r.id).collect();
+        let ids: Vec<i64> = rows_over_limit_sparing(&rows, 150, 30)
+            .iter()
+            .map(|r| r.id)
+            .collect();
         assert_eq!(ids, vec![1, 2]);
-        let ids: Vec<i64> = rows_over_limit_sparing(&rows, 250, 30).iter().map(|r| r.id).collect();
+        let ids: Vec<i64> = rows_over_limit_sparing(&rows, 250, 30)
+            .iter()
+            .map(|r| r.id)
+            .collect();
         assert_eq!(ids, vec![1]);
         assert!(rows_over_limit_sparing(&rows, 10, 0).is_empty());
     }
@@ -1121,7 +1153,13 @@ mod tests {
         let stopped = std::cell::Cell::new(false);
         skip_past(
             &[1, 2],
-            || if stopped.get() { None } else { Some([1, 2][pos.get()]) },
+            || {
+                if stopped.get() {
+                    None
+                } else {
+                    Some([1, 2][pos.get()])
+                }
+            },
             || {
                 if pos.get() + 1 < 2 {
                     pos.set(pos.get() + 1);
@@ -1135,7 +1173,12 @@ mod tests {
     #[test]
     fn skip_past_does_nothing_when_the_playing_song_is_kept() {
         let calls = std::cell::Cell::new(0);
-        skip_past(&[5], || Some(1), || calls.set(calls.get() + 1), || calls.set(calls.get() + 10));
+        skip_past(
+            &[5],
+            || Some(1),
+            || calls.set(calls.get() + 1),
+            || calls.set(calls.get() + 10),
+        );
         assert_eq!(calls.get(), 0);
     }
 
@@ -1203,7 +1246,10 @@ mod tests {
             size_bytes: 1,
             trashed_at: NOW,
         };
-        assert_eq!(item_from_row(&r).cover_url.as_deref(), Some("C:/covers/x.jpg"));
+        assert_eq!(
+            item_from_row(&r).cover_url.as_deref(),
+            Some("C:/covers/x.jpg")
+        );
     }
 
     #[tokio::test]
@@ -1233,7 +1279,12 @@ mod tests {
         let album = lib.path().join("Artist").join("Album");
         let file = album.join("01 song.mp3");
         let id = add_song(&db, &file, "Song").await;
-        let playlist = db.lock().await.create_playlist("Mix", None, None).await.unwrap();
+        let playlist = db
+            .lock()
+            .await
+            .create_playlist("Mix", None, None)
+            .await
+            .unwrap();
         db.lock()
             .await
             .add_songs_to_playlist(playlist, &[id])
@@ -1355,7 +1406,10 @@ mod tests {
 
         assert_eq!(outcome.done, 0);
         assert_eq!(outcome.failures.len(), 1);
-        assert!(should_notify(&outcome), "the stuck entry was removed, so other windows must reload");
+        assert!(
+            should_notify(&outcome),
+            "the stuck entry was removed, so other windows must reload"
+        );
         assert!(trash_list(&db).await.is_empty());
         assert!(!file.exists());
     }
@@ -1366,7 +1420,11 @@ mod tests {
         let lib = tempfile::tempdir().unwrap();
         let root = lib.path().join(TRASH_DIR_NAME);
         let gone = lib.path().join("gone.mp3");
-        db.lock().await.insert_song(song(&gone, "Gone")).await.unwrap();
+        db.lock()
+            .await
+            .insert_song(song(&gone, "Gone"))
+            .await
+            .unwrap();
         let id = song_id_by_path(&db, &gone).await;
 
         let outcome = trash_songs_in(&db, &root, &[id], NOW).await.unwrap();
@@ -1404,7 +1462,12 @@ mod tests {
         let a = add_song(&db, &lib.path().join("a.mp3"), "A").await;
         let b = add_song(&db, &lib.path().join("b.mp3"), "B").await;
         let c = add_song(&db, &lib.path().join("c.mp3"), "C").await;
-        let playlist = db.lock().await.create_playlist("Mix", None, None).await.unwrap();
+        let playlist = db
+            .lock()
+            .await
+            .create_playlist("Mix", None, None)
+            .await
+            .unwrap();
         db.lock()
             .await
             .add_songs_to_playlist(playlist, &[a, b, c])
@@ -1608,10 +1671,20 @@ mod tests {
         let db = test_db().await;
         let guard = db.lock().await;
         assert_eq!(guard.get_app_setting(LIBRARY_DIR_KEY).await.unwrap(), None);
-        guard.set_app_setting(LIBRARY_DIR_KEY, "/music").await.unwrap();
-        guard.set_app_setting(LIBRARY_DIR_KEY, "/other").await.unwrap();
+        guard
+            .set_app_setting(LIBRARY_DIR_KEY, "/music")
+            .await
+            .unwrap();
+        guard
+            .set_app_setting(LIBRARY_DIR_KEY, "/other")
+            .await
+            .unwrap();
         assert_eq!(
-            guard.get_app_setting(LIBRARY_DIR_KEY).await.unwrap().as_deref(),
+            guard
+                .get_app_setting(LIBRARY_DIR_KEY)
+                .await
+                .unwrap()
+                .as_deref(),
             Some("/other")
         );
     }

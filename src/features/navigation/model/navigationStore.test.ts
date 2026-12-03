@@ -56,7 +56,10 @@ vi.mock("@/shared/store/libraryStore.ts", () => ({
     getState: vi.fn(() => libState),
     setState: vi.fn((patch: any) => {
       const prev = { ...libState };
-      libState = { ...libState, ...(typeof patch === "function" ? patch(libState) : patch) };
+      libState = {
+        ...libState,
+        ...(typeof patch === "function" ? patch(libState) : patch),
+      };
       libSubscribers.forEach((fn) => fn(libState, prev));
     }),
     subscribe: vi.fn((fn: any) => {
@@ -71,7 +74,10 @@ vi.mock("@/shared/store/playlistStore.ts", () => ({
     getState: vi.fn(() => playlistState),
     setState: vi.fn((patch: any) => {
       const prev = { ...playlistState };
-      playlistState = { ...playlistState, ...(typeof patch === "function" ? patch(playlistState) : patch) };
+      playlistState = {
+        ...playlistState,
+        ...(typeof patch === "function" ? patch(playlistState) : patch),
+      };
       playlistSubscribers.forEach((fn) => fn(playlistState, prev));
     }),
     subscribe: vi.fn((fn: any) => {
@@ -86,7 +92,10 @@ vi.mock("@/features/search/model/searchPageStore.ts", () => ({
     getState: vi.fn(() => searchState),
     setState: vi.fn((patch: any) => {
       const prev = { ...searchState };
-      searchState = { ...searchState, ...(typeof patch === "function" ? patch(searchState) : patch) };
+      searchState = {
+        ...searchState,
+        ...(typeof patch === "function" ? patch(searchState) : patch),
+      };
       searchSubscribers.forEach((fn) => fn(searchState, prev));
     }),
     subscribe: vi.fn((fn: any) => {
@@ -101,7 +110,10 @@ vi.mock("@/features/album-preview/model/albumPreviewStore.ts", () => ({
     getState: vi.fn(() => albumState),
     setState: vi.fn((patch: any) => {
       const prev = { ...albumState };
-      albumState = { ...albumState, ...(typeof patch === "function" ? patch(albumState) : patch) };
+      albumState = {
+        ...albumState,
+        ...(typeof patch === "function" ? patch(albumState) : patch),
+      };
       albumSubscribers.forEach((fn) => fn(albumState, prev));
     }),
     subscribe: vi.fn((fn: any) => {
@@ -155,9 +167,9 @@ describe("navigationStore", () => {
     });
 
     it("returns false for different views", () => {
-      expect(
-        isSameNavEntry({ view: "TRASH" }, { view: "ARTIST_ALBUMS" }),
-      ).toBe(false);
+      expect(isSameNavEntry({ view: "TRASH" }, { view: "ARTIST_ALBUMS" })).toBe(
+        false,
+      );
     });
 
     it("compares ARTIST_ALBUMS entries by artistName", () => {
@@ -245,12 +257,12 @@ describe("navigationStore", () => {
     });
 
     it("compares FAVORITES entries", () => {
-      expect(
-        isSameNavEntry({ view: "FAVORITES" }, { view: "FAVORITES" }),
-      ).toBe(true);
-      expect(
-        isSameNavEntry({ view: "FAVORITES" }, { view: "TRASH" }),
-      ).toBe(false);
+      expect(isSameNavEntry({ view: "FAVORITES" }, { view: "FAVORITES" })).toBe(
+        true,
+      );
+      expect(isSameNavEntry({ view: "FAVORITES" }, { view: "TRASH" })).toBe(
+        false,
+      );
     });
   });
 
@@ -373,9 +385,20 @@ describe("navigationStore", () => {
         tracks: [],
       } as any;
       const editionsA = [
-        { id: "rel-a", title: "Album A", edition_label: "CD", year: 2020, track_count: 10, disc_count: 1, format: "CD", is_default: true },
+        {
+          id: "rel-a",
+          title: "Album A",
+          edition_label: "CD",
+          year: 2020,
+          track_count: 10,
+          disc_count: 1,
+          format: "CD",
+          is_default: true,
+        },
       ];
-      const searchSectionsA = [{ title: "Albums", items: [searchItemA] }] as any;
+      const searchSectionsA = [
+        { title: "Albums", items: [searchItemA] },
+      ] as any;
 
       const unsub = initNavigationListener();
       try {
@@ -387,7 +410,9 @@ describe("navigationStore", () => {
           profile: "deep",
         };
         libState = { ...libState, activeView: "SEARCH_RESULTS" };
-        libSubscribers.forEach((fn) => fn(libState, { activeView: "ARTIST_ALBUMS", selectedTab: "" }));
+        libSubscribers.forEach((fn) =>
+          fn(libState, { activeView: "ARTIST_ALBUMS", selectedTab: "" }),
+        );
 
         // 2. User opens Album A from search results
         albumState = {
@@ -398,11 +423,22 @@ describe("navigationStore", () => {
           editions: editionsA,
         };
         libState = { ...libState, activeView: "ALBUM_PREVIEW" };
-        libSubscribers.forEach((fn) => fn(libState, { activeView: "SEARCH_RESULTS", selectedTab: "" }));
+        libSubscribers.forEach((fn) =>
+          fn(libState, { activeView: "SEARCH_RESULTS", selectedTab: "" }),
+        );
 
         // 3. User switches directly to Album B while still in ALBUM_PREVIEW
-        const searchItemB = { ...searchItemA, id: "alb-b", title: "Album B", item_url_path: "https://example.test/album-b" };
-        const previewB = { ...previewA, title: "Album B", url: "https://example.test/album-b" };
+        const searchItemB = {
+          ...searchItemA,
+          id: "alb-b",
+          title: "Album B",
+          item_url_path: "https://example.test/album-b",
+        };
+        const previewB = {
+          ...previewA,
+          title: "Album B",
+          url: "https://example.test/album-b",
+        };
         const prevAlbumState = { ...albumState };
         albumState = {
           ...albumState,
@@ -448,7 +484,9 @@ describe("navigationStore", () => {
       try {
         searchState = { ...searchState, query: "boards" };
         libState = { ...libState, activeView: "SEARCH_RESULTS" };
-        libSubscribers.forEach((fn) => fn(libState, { activeView: "ARTIST_ALBUMS", selectedTab: "" }));
+        libSubscribers.forEach((fn) =>
+          fn(libState, { activeView: "ARTIST_ALBUMS", selectedTab: "" }),
+        );
 
         const prevSearch = { ...searchState };
         searchState = { ...searchState, query: "autechre" };
@@ -456,14 +494,18 @@ describe("navigationStore", () => {
 
         playlistState = { ...playlistState, activePlaylistId: 10 };
         libState = { ...libState, activeView: "PLAYLIST" };
-        libSubscribers.forEach((fn) => fn(libState, { activeView: "SEARCH_RESULTS", selectedTab: "" }));
+        libSubscribers.forEach((fn) =>
+          fn(libState, { activeView: "SEARCH_RESULTS", selectedTab: "" }),
+        );
 
         const prevPlaylist = { ...playlistState };
         playlistState = { ...playlistState, activePlaylistId: 20 };
         playlistSubscribers.forEach((fn) => fn(playlistState, prevPlaylist));
 
         const history = useNavigationStore.getState().history;
-        expect(history.map((h) => [h.view, h.searchQuery ?? h.playlistId])).toEqual([
+        expect(
+          history.map((h) => [h.view, h.searchQuery ?? h.playlistId]),
+        ).toEqual([
           ["ARTIST_ALBUMS", undefined],
           ["SEARCH_RESULTS", "boards"],
           ["SEARCH_RESULTS", "autechre"],
@@ -484,7 +526,9 @@ describe("navigationStore", () => {
           }),
       );
 
-      useNavigationStore.getState().record({ view: "ARTIST_ALBUMS", artistName: "Aphex Twin" });
+      useNavigationStore
+        .getState()
+        .record({ view: "ARTIST_ALBUMS", artistName: "Aphex Twin" });
       useNavigationStore.getState().record({ view: "TRASH" });
       expect(useNavigationStore.getState().currentIndex).toBe(2);
 
@@ -514,7 +558,18 @@ describe("navigationStore", () => {
         cover_url: "doors.jpg",
         year: 1967,
         genres: [],
-        tracks: [{ index: 0, title: "Break On Through", artists: [], track_number: 1, url: "", available: true, note: null, candidates: [] }],
+        tracks: [
+          {
+            index: 0,
+            title: "Break On Through",
+            artists: [],
+            track_number: 1,
+            url: "",
+            available: true,
+            note: null,
+            candidates: [],
+          },
+        ],
       } as any;
 
       const unsub = initNavigationListener();
@@ -528,22 +583,48 @@ describe("navigationStore", () => {
           resolvingCandidates: true,
         };
         libState = { ...libState, activeView: "ALBUM_PREVIEW" };
-        libSubscribers.forEach((fn) => fn(libState, { activeView: "ARTIST_ALBUMS", selectedTab: "" }));
+        libSubscribers.forEach((fn) =>
+          fn(libState, { activeView: "ARTIST_ALBUMS", selectedTab: "" }),
+        );
 
         // 2. User goes Back BEFORE resolution finishes
         await useNavigationStore.getState().goBack();
         expect(useNavigationStore.getState().currentIndex).toBe(0);
 
         // 3. Resolution finishes in the background while user is on Home
-        const resolvedCand = { source: { kind: "http_stream", platform: "youtube", url: "https://yt/bot" }, quality_tier: "high_lossy", codec: "Opus", duration_ms: 149_000, match_confidence: 1, is_strict_match: true, display_label: "YT" };
-        useNavigationStore.getState().syncAlbumCandidates("canonical:rg:doors", (prev) => ({
-          preview: {
-            ...prev,
-            tracks: prev.tracks.map((t, i) => (i === 0 ? { ...t, url: "https://yt/bot", candidates: [resolvedCand as any] } : t)),
+        const resolvedCand = {
+          source: {
+            kind: "http_stream",
+            platform: "youtube",
+            url: "https://yt/bot",
           },
-          resolvingCandidates: true,
-        }));
-        useNavigationStore.getState().syncAlbumCandidatesDone("canonical:rg:doors");
+          quality_tier: "high_lossy",
+          codec: "Opus",
+          duration_ms: 149_000,
+          match_confidence: 1,
+          is_strict_match: true,
+          display_label: "YT",
+        };
+        useNavigationStore
+          .getState()
+          .syncAlbumCandidates("canonical:rg:doors", (prev) => ({
+            preview: {
+              ...prev,
+              tracks: prev.tracks.map((t, i) =>
+                i === 0
+                  ? {
+                      ...t,
+                      url: "https://yt/bot",
+                      candidates: [resolvedCand as any],
+                    }
+                  : t,
+              ),
+            },
+            resolvingCandidates: true,
+          }));
+        useNavigationStore
+          .getState()
+          .syncAlbumCandidatesDone("canonical:rg:doors");
 
         // 4. User goes Forward back to The Doors: must NOT restore resolvingCandidates=true!
         await useNavigationStore.getState().goForward();
@@ -569,26 +650,46 @@ describe("navigationStore", () => {
         Artist: { status: "ready", items: [] },
       };
       const completedSections = {
-        Track: { status: "ready", items: [{ id: "tr-1", title: "Avril 14th" }] },
+        Track: {
+          status: "ready",
+          items: [{ id: "tr-1", title: "Avril 14th" }],
+        },
         Album: { status: "ready", items: [searchItem] },
         Artist: { status: "ready", items: [] },
       };
 
       const unsub = initNavigationListener();
       try {
-        searchState = { ...searchState, query: "drukqs", sections: loadingSections };
+        searchState = {
+          ...searchState,
+          query: "drukqs",
+          sections: loadingSections,
+        };
         libState = { ...libState, activeView: "SEARCH_RESULTS" };
-        libSubscribers.forEach((fn) => fn(libState, { activeView: "ARTIST_ALBUMS", selectedTab: "" }));
+        libSubscribers.forEach((fn) =>
+          fn(libState, { activeView: "ARTIST_ALBUMS", selectedTab: "" }),
+        );
 
         // Navigate into album while Track search is still loading
         albumState = {
           ...albumState,
           status: "ready",
           item: searchItem,
-          preview: { title: "Drukqs", url: "canonical:rg:drukqs", artist: "Aphex Twin", platform: "youtube", tracks: [], genres: [], cover_url: null, year: 2001 },
+          preview: {
+            title: "Drukqs",
+            url: "canonical:rg:drukqs",
+            artist: "Aphex Twin",
+            platform: "youtube",
+            tracks: [],
+            genres: [],
+            cover_url: null,
+            year: 2001,
+          },
         };
         libState = { ...libState, activeView: "ALBUM_PREVIEW" };
-        libSubscribers.forEach((fn) => fn(libState, { activeView: "SEARCH_RESULTS", selectedTab: "" }));
+        libSubscribers.forEach((fn) =>
+          fn(libState, { activeView: "SEARCH_RESULTS", selectedTab: "" }),
+        );
 
         // Track search completes while user is on ALBUM_PREVIEW
         const prevSearch = { ...searchState };
@@ -604,8 +705,12 @@ describe("navigationStore", () => {
     });
 
     it("restores saved startup nav entry via restoreSavedNav", async () => {
-      await useNavigationStore.getState().restoreSavedNav({ view: "FAVORITES" });
-      expect(useNavigationStore.getState().history).toEqual([{ view: "FAVORITES" }]);
+      await useNavigationStore
+        .getState()
+        .restoreSavedNav({ view: "FAVORITES" });
+      expect(useNavigationStore.getState().history).toEqual([
+        { view: "FAVORITES" },
+      ]);
       expect(useNavigationStore.getState().currentIndex).toBe(0);
       expect(useNavigationStore.getState().isApplyingHistory).toBe(false);
       expect(setActiveViewMock).toHaveBeenCalledWith("FAVORITES");

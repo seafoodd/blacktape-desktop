@@ -32,13 +32,19 @@ const COMMANDS: Record<AccountAction, string> = {
   disconnecting: "account_disconnect",
 };
 
-export const EMPTY_ACCOUNT: ProviderAccount = { status: null, action: null, checkedAt: null };
+export const EMPTY_ACCOUNT: ProviderAccount = {
+  status: null,
+  action: null,
+  checkedAt: null,
+};
 
 export const useAccountsStore = create<AccountsState>((set, get) => {
   const run = async (provider: AccountProviderId, action: AccountAction) => {
     const current = get().accounts[provider] ?? EMPTY_ACCOUNT;
     if (current.action) return;
-    set((s) => ({ accounts: { ...s.accounts, [provider]: { ...current, action } } }));
+    set((s) => ({
+      accounts: { ...s.accounts, [provider]: { ...current, action } },
+    }));
 
     let status: AccountStatus;
     try {

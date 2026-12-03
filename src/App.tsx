@@ -60,7 +60,10 @@ function PlayerView() {
     }
 
     const savedNav = loadSavedNavEntry();
-    if (savedNav && (savedNav.view !== "ARTIST_ALBUMS" || savedNav.artistName)) {
+    if (
+      savedNav &&
+      (savedNav.view !== "ARTIST_ALBUMS" || savedNav.artistName)
+    ) {
       void useNavigationStore.getState().restoreSavedNav(savedNav);
     }
 
@@ -74,7 +77,9 @@ function PlayerView() {
 
     const showOnboarding = () => {
       useOnboardingStore.getState().reset();
-      useModalStore.getState().openModal(<WelcomeModal />, { dismissible: false });
+      useModalStore
+        .getState()
+        .openModal(<WelcomeModal />, { dismissible: false });
     };
 
     getOnboardingCompleted()
@@ -86,8 +91,12 @@ function PlayerView() {
       .catch((err) => console.error("Failed to check onboarding state:", err));
 
     if (typeof window !== "undefined") {
-      (window as unknown as { __openWelcomeWizard?: () => void }).__openWelcomeWizard = showOnboarding;
-      (window as unknown as { __resetOnboarding?: () => Promise<void> }).__resetOnboarding = async () => {
+      (
+        window as unknown as { __openWelcomeWizard?: () => void }
+      ).__openWelcomeWizard = showOnboarding;
+      (
+        window as unknown as { __resetOnboarding?: () => Promise<void> }
+      ).__resetOnboarding = async () => {
         await setOnboardingCompleted(false);
         showOnboarding();
       };
@@ -109,22 +118,22 @@ function PlayerView() {
 
   return (
     <>
-    <MainLayout
-      header={<Header />}
-      leftSidebar={<LeftSidebar />}
-      rightSidebar={<RightSidebar />}
-      footer={<PlayerControls />}
-    >
-      <SetupBanner />
-      {activeView === "ARTIST_ALBUMS" && <ArtistAlbums />}
-      {activeView === "SEARCH_RESULTS" && <SearchResults />}
-      {activeView === "ALBUM_PREVIEW" && <AlbumPreview />}
-      {activeView === "PLAYLIST" && <Playlist />}
-      {activeView === "TRASH" && <Trash />}
-      {activeView === "FAVORITES" && <Favorites />}
-    </MainLayout>
-    <RemoteTrackMenuHost />
-    <YouTubeDownloadSignIn />
+      <MainLayout
+        header={<Header />}
+        leftSidebar={<LeftSidebar />}
+        rightSidebar={<RightSidebar />}
+        footer={<PlayerControls />}
+      >
+        <SetupBanner />
+        {activeView === "ARTIST_ALBUMS" && <ArtistAlbums />}
+        {activeView === "SEARCH_RESULTS" && <SearchResults />}
+        {activeView === "ALBUM_PREVIEW" && <AlbumPreview />}
+        {activeView === "PLAYLIST" && <Playlist />}
+        {activeView === "TRASH" && <Trash />}
+        {activeView === "FAVORITES" && <Favorites />}
+      </MainLayout>
+      <RemoteTrackMenuHost />
+      <YouTubeDownloadSignIn />
     </>
   );
 }

@@ -4,8 +4,8 @@
 use crate::db::album_sources::SongSourceRef;
 use crate::library_index::normalize::{item_id_key, normalize_url_key};
 use crate::types::Platform;
-use serde::{Deserialize, Serialize};
 use crate::utils::make_canonical_slug;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
 /// A remote item the frontend asks about.
@@ -92,7 +92,9 @@ pub fn edit_similarity(a: &str, b: &str) -> f32 {
 /// True when both strings have the same digits in the same order: "Track 1" and "Track 2" are different songs
 /// however similar they look.
 fn same_digits(a: &str, b: &str) -> bool {
-    a.chars().filter(char::is_ascii_digit).eq(b.chars().filter(char::is_ascii_digit))
+    a.chars()
+        .filter(char::is_ascii_digit)
+        .eq(b.chars().filter(char::is_ascii_digit))
 }
 
 /// Titles at least this similar (after normalizing) count as the same song.
@@ -105,20 +107,25 @@ impl LibraryIndex {
             if let Some(key) = row.source_url.as_deref().and_then(normalize_url_key) {
                 keys.insert(key);
             }
-            if let (Some(id), Some(platform)) =
-                (row.source_item_id.as_deref(), platform_from_str(&row.source))
-            {
+            if let (Some(id), Some(platform)) = (
+                row.source_item_id.as_deref(),
+                platform_from_str(&row.source),
+            ) {
                 if let Some(key) = item_id_key(platform, id) {
                     keys.insert(key);
                 }
             }
         }
-        Self { keys, ..Self::default() }
+        Self {
+            keys,
+            ..Self::default()
+        }
     }
 
     /// Adds the track slugs of the library (see `contains_by_meta`).
     pub fn with_slugs(mut self, slugs: impl IntoIterator<Item = String>) -> Self {
-        self.slugs.extend(slugs.into_iter().filter(|s| !s.is_empty()));
+        self.slugs
+            .extend(slugs.into_iter().filter(|s| !s.is_empty()));
         self
     }
 
@@ -128,7 +135,10 @@ impl LibraryIndex {
         for (artist, title) in rows {
             let title = normalize_text(&title);
             if !title.is_empty() {
-                self.titles.entry(normalize_text(&artist)).or_default().push(title);
+                self.titles
+                    .entry(normalize_text(&artist))
+                    .or_default()
+                    .push(title);
             }
         }
         self
@@ -150,7 +160,9 @@ impl LibraryIndex {
     /// are ignored: the same track from another platform ("Title (2022 Remaster)" for the library's "Title").
     pub fn contains_numbered(&self, track_number: Option<i32>, title: &str) -> bool {
         use crate::library_index::candidates::normalize_text;
-        let Some(number) = track_number else { return false };
+        let Some(number) = track_number else {
+            return false;
+        };
         let title = normalize_text(title);
         !title.is_empty() && self.numbered.contains(&(number, title))
     }
@@ -165,9 +177,12 @@ impl LibraryIndex {
         }
         let first = artist.split(',').next().unwrap_or(artist);
         [artist, first].iter().any(|a| {
-            self.titles
-                .get(&normalize_text(a))
-                .is_some_and(|titles| titles.iter().any(|t| *t == wanted || (same_digits(t, &wanted) && edit_similarity(t, &wanted) >= TITLE_MATCH)))
+            self.titles.get(&normalize_text(a)).is_some_and(|titles| {
+                titles.iter().any(|t| {
+                    *t == wanted
+                        || (same_digits(t, &wanted) && edit_similarity(t, &wanted) >= TITLE_MATCH)
+                })
+            })
         })
     }
 
@@ -251,16 +266,27 @@ mod tests {
 
     #[test]
     fn from_rows_indexes_normalized_urls() {
-        let index = LibraryIndex::from_rows(&[row("bandcamp", Some("https://a.bandcamp.com/track/x/"), None)]);
-        assert!(index.contains_track(Platform::Bandcamp, "https://a.bandcamp.com/track/x?from=embed"));
+        let index = LibraryIndex::from_rows(&[row(
+            "bandcamp",
+            Some("https://a.bandcamp.com/track/x/"),
+            None,
+        )]);
+        assert!(index.contains_track(
+            Platform::Bandcamp,
+            "https://a.bandcamp.com/track/x?from=embed"
+        ));
         assert!(!index.contains_track(Platform::Bandcamp, "https://a.bandcamp.com/track/y"));
     }
 
     #[test]
     fn meta_match_uses_the_artist_title_slug() {
-        let index = LibraryIndex::default().with_slugs(["aphex-twin-produk-29-101".to_string(), String::new()]);
+        let index = LibraryIndex::default()
+            .with_slugs(["aphex-twin-produk-29-101".to_string(), String::new()]);
         assert!(index.contains_by_meta("Aphex Twin", "produk 29 [101]"));
-        assert!(index.contains_by_meta("Aphex Twin, Someone", "produk 29 [101]"), "first artist is tried");
+        assert!(
+            index.contains_by_meta("Aphex Twin, Someone", "produk 29 [101]"),
+            "first artist is tried"
+        );
         assert!(!index.contains_by_meta("Other Artist", "produk 29 [101]"));
         assert!(!index.contains_by_meta("Aphex Twin", ""));
         assert!(!LibraryIndex::default().contains_by_meta("Aphex Twin", "x"));
@@ -279,14 +305,22 @@ mod tests {
 
     #[test]
     fn contains_track_rejects_empty_urls() {
-        let index = LibraryIndex::from_rows(&[row("bandcamp", Some("https://a.bandcamp.com/track/x"), None)]);
+        let index = LibraryIndex::from_rows(&[row(
+            "bandcamp",
+            Some("https://a.bandcamp.com/track/x"),
+            None,
+        )]);
         assert!(!index.contains_track(Platform::Bandcamp, ""));
         assert!(!index.contains_track(Platform::Bandcamp, "garbage"));
     }
 
     #[test]
     fn youtube_matches_by_item_id_when_the_url_differs() {
-        let index = LibraryIndex::from_rows(&[row("youtube", Some("https://music.youtube.com/something"), Some("abc123"))]);
+        let index = LibraryIndex::from_rows(&[row(
+            "youtube",
+            Some("https://music.youtube.com/something"),
+            Some("abc123"),
+        )]);
         assert!(index.contains_track(Platform::Youtube, "https://www.youtube.com/watch?v=abc123"));
         assert!(index.contains_track(Platform::Youtube, "https://youtu.be/abc123"));
         assert!(!index.contains_track(Platform::Youtube, "https://youtu.be/ABC123"));
@@ -294,8 +328,15 @@ mod tests {
 
     #[test]
     fn youtube_matches_by_url_across_hosts() {
-        let index = LibraryIndex::from_rows(&[row("youtube", Some("https://music.youtube.com/watch?v=abc123"), None)]);
-        assert!(index.contains_track(Platform::Youtube, "https://www.youtube.com/watch?v=abc123&t=5"));
+        let index = LibraryIndex::from_rows(&[row(
+            "youtube",
+            Some("https://music.youtube.com/watch?v=abc123"),
+            None,
+        )]);
+        assert!(index.contains_track(
+            Platform::Youtube,
+            "https://www.youtube.com/watch?v=abc123&t=5"
+        ));
     }
 
     #[test]
@@ -313,7 +354,12 @@ mod tests {
 
     #[test]
     fn platform_round_trips() {
-        for p in [Platform::Youtube, Platform::Bandcamp, Platform::Soundcloud, Platform::Local] {
+        for p in [
+            Platform::Youtube,
+            Platform::Bandcamp,
+            Platform::Soundcloud,
+            Platform::Local,
+        ] {
             assert_eq!(platform_from_str(platform_to_str(p)), Some(p));
         }
         assert_eq!(platform_from_str(" YouTube "), Some(Platform::Youtube));
@@ -324,15 +370,30 @@ mod tests {
     #[test]
     fn serde_shapes_are_snake_case() {
         assert_eq!(serde_json::to_value(DownloadState::None).unwrap(), "none");
-        assert_eq!(serde_json::to_value(DownloadState::Partial).unwrap(), "partial");
-        assert_eq!(serde_json::to_value(DownloadState::Downloaded).unwrap(), "downloaded");
-        let json = serde_json::to_value(AlbumStatus { state: DownloadState::Partial, owned: 2, total: 5 }).unwrap();
-        assert_eq!(json, serde_json::json!({"state": "partial", "owned": 2, "total": 5}));
+        assert_eq!(
+            serde_json::to_value(DownloadState::Partial).unwrap(),
+            "partial"
+        );
+        assert_eq!(
+            serde_json::to_value(DownloadState::Downloaded).unwrap(),
+            "downloaded"
+        );
+        let json = serde_json::to_value(AlbumStatus {
+            state: DownloadState::Partial,
+            owned: 2,
+            total: 5,
+        })
+        .unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({"state": "partial", "owned": 2, "total": 5})
+        );
     }
 
     #[test]
     fn remote_ref_deserializes_lowercase_platform() {
-        let r: RemoteRef = serde_json::from_str(r#"{"platform":"soundcloud","url":"https://x"}"#).unwrap();
+        let r: RemoteRef =
+            serde_json::from_str(r#"{"platform":"soundcloud","url":"https://x"}"#).unwrap();
         assert_eq!(r.platform, Platform::Soundcloud);
         assert_eq!(r.url, "https://x");
     }
@@ -349,8 +410,10 @@ mod tests {
 
     #[test]
     fn contains_numbered_ignores_brackets_on_the_library_side_too() {
-        let index = LibraryIndex::default()
-            .with_numbered_titles([(6, "Pipe Dream (Live In Cornwall) (Cr7e Version)".to_string())]);
+        let index = LibraryIndex::default().with_numbered_titles([(
+            6,
+            "Pipe Dream (Live In Cornwall) (Cr7e Version)".to_string(),
+        )]);
         assert!(index.contains_numbered(Some(6), "Pipe Dream (Cr7E Version, Live In Cornwall)"));
     }
 
@@ -368,7 +431,10 @@ mod tests {
         assert!(!index.contains_numbered(Some(1), "Digeridoo Two"));
         assert!(!index.contains_numbered(Some(1), ""));
         assert!(!index.contains_numbered(Some(1), "(Remaster)"));
-        assert!(!index.contains_numbered(Some(2), "(Live)"), "a library title without base text is never stored");
+        assert!(
+            !index.contains_numbered(Some(2), "(Live)"),
+            "a library title without base text is never stored"
+        );
     }
 
     #[test]
@@ -389,7 +455,11 @@ mod tests {
         let a = "abcdefghijklmnopqrstuvwxy";
         assert_eq!(a.chars().count(), 25);
         let b = "abcdefghijklmnopqrstuvwxz"; // one substitution
-        assert!(edit_similarity(a, b) >= 0.85, "got {}", edit_similarity(a, b));
+        assert!(
+            edit_similarity(a, b) >= 0.85,
+            "got {}",
+            edit_similarity(a, b)
+        );
     }
 
     #[test]
@@ -424,15 +494,19 @@ mod tests {
 
     #[test]
     fn fuzzy_title_rejects_a_different_title() {
-        let index = LibraryIndex::default()
-            .with_titles([("Артист".to_string(), "Небуторуеная Палочка Коха".to_string())]);
+        let index = LibraryIndex::default().with_titles([(
+            "Артист".to_string(),
+            "Небуторуеная Палочка Коха".to_string(),
+        )]);
         assert!(!index.contains_by_fuzzy_title("Артист", "Совсем Другая Песня"));
     }
 
     #[test]
     fn fuzzy_title_rejects_another_artist() {
-        let index = LibraryIndex::default()
-            .with_titles([("Артист".to_string(), "Небуторуеная Палочка Коха".to_string())]);
+        let index = LibraryIndex::default().with_titles([(
+            "Артист".to_string(),
+            "Небуторуеная Палочка Коха".to_string(),
+        )]);
         assert!(!index.contains_by_fuzzy_title("Другой Артист", "Небутоуреная Палочка Коха"));
     }
 
@@ -449,8 +523,8 @@ mod tests {
 
     #[test]
     fn fuzzy_title_also_tries_the_first_of_several_artists() {
-        let index = LibraryIndex::default()
-            .with_titles([("A".to_string(), "Song Title".to_string())]);
+        let index =
+            LibraryIndex::default().with_titles([("A".to_string(), "Song Title".to_string())]);
         assert!(index.contains_by_fuzzy_title("A, B", "Song Title"));
         assert!(!index.contains_by_fuzzy_title("B, C", "Song Title"));
     }
@@ -463,12 +537,20 @@ mod tests {
 
     #[test]
     fn slugs_contain_finds_the_exact_artist_and_title() {
-        assert!(slugs_contain(&slugs_of("Black Sabbath", "Iron Man"), "Black Sabbath", "Iron Man"));
+        assert!(slugs_contain(
+            &slugs_of("Black Sabbath", "Iron Man"),
+            "Black Sabbath",
+            "Iron Man"
+        ));
     }
 
     #[test]
     fn slugs_contain_finds_the_first_of_several_artists() {
-        assert!(slugs_contain(&slugs_of("Black Sabbath", "Iron Man"), "Black Sabbath, Ozzy Osbourne", "Iron Man"));
+        assert!(slugs_contain(
+            &slugs_of("Black Sabbath", "Iron Man"),
+            "Black Sabbath, Ozzy Osbourne",
+            "Iron Man"
+        ));
     }
 
     #[test]
@@ -478,12 +560,24 @@ mod tests {
 
     #[test]
     fn slugs_contain_is_false_for_an_empty_title() {
-        assert!(!slugs_contain(&slugs_of("Black Sabbath", "Iron Man"), "Black Sabbath", "   "));
+        assert!(!slugs_contain(
+            &slugs_of("Black Sabbath", "Iron Man"),
+            "Black Sabbath",
+            "   "
+        ));
     }
 
     #[test]
     fn slugs_contain_is_false_for_another_artist() {
-        assert!(!slugs_contain(&slugs_of("Black Sabbath", "Iron Man"), "Other Artist", "Iron Man"));
-        assert!(!slugs_contain(&slugs_of("Black Sabbath", "Iron Man"), "Other Artist, Someone", "Iron Man"));
+        assert!(!slugs_contain(
+            &slugs_of("Black Sabbath", "Iron Man"),
+            "Other Artist",
+            "Iron Man"
+        ));
+        assert!(!slugs_contain(
+            &slugs_of("Black Sabbath", "Iron Man"),
+            "Other Artist, Someone",
+            "Iron Man"
+        ));
     }
 }

@@ -1,5 +1,9 @@
 /** Small floating label shown under the cursor while dragging (e.g. an album). */
-export function setDragGhost(e: React.DragEvent, title: string, subtitle: string) {
+export function setDragGhost(
+  e: React.DragEvent,
+  title: string,
+  subtitle: string,
+) {
   const ghost = document.createElement("div");
   ghost.style.cssText =
     "position:absolute;top:-9999px;left:-9999px;display:flex;flex-direction:column;gap:2px;" +

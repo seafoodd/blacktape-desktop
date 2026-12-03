@@ -4,8 +4,8 @@
 use serde::{Deserialize, Serialize};
 use std::future::Future;
 use std::sync::Arc;
-use std::time::Instant;
 use std::time::Duration;
+use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -25,14 +25,19 @@ pub fn dropdown_deadline(source: Source) -> Duration {
 }
 
 pub fn page_deadline(source: Source) -> Duration {
-    if source == Source::Youtube { Duration::from_secs(12) } else { dropdown_deadline(source) }
+    if source == Source::Youtube {
+        Duration::from_secs(12)
+    } else {
+        dropdown_deadline(source)
+    }
 }
 
 pub async fn with_deadline<T, E: std::fmt::Display>(
     limit: Duration,
     request: impl Future<Output = Result<T, E>>,
 ) -> Result<T, String> {
-    tokio::time::timeout(limit, request).await
+    tokio::time::timeout(limit, request)
+        .await
         .map_err(|_| "Source request timed out".to_string())?
         .map_err(|error| error.to_string())
 }
@@ -70,7 +75,12 @@ pub fn ignore() -> Report {
 }
 
 pub fn waiting(report: &Report, source: Source) {
-    report(SourceProgress { source, state: State::Waiting, elapsed_ms: None, count: None });
+    report(SourceProgress {
+        source,
+        state: State::Waiting,
+        elapsed_ms: None,
+        count: None,
+    });
 }
 
 /// Runs the request of one source, reporting when it starts and how it ends. Returns what it returned.
@@ -90,15 +100,32 @@ pub async fn track_checked<T, E>(
     count: impl FnOnce(&T) -> usize,
     complete: impl FnOnce(&T) -> bool,
 ) -> Result<T, E> {
-    report(SourceProgress { source, state: State::Running, elapsed_ms: None, count: None });
+    report(SourceProgress {
+        source,
+        state: State::Running,
+        elapsed_ms: None,
+        count: None,
+    });
     let started = Instant::now();
     let result = request.await;
     let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     let (state, count) = match &result {
-        Ok(value) => (if complete(value) { State::Done } else { State::Failed }, Some(count(value))),
+        Ok(value) => (
+            if complete(value) {
+                State::Done
+            } else {
+                State::Failed
+            },
+            Some(count(value)),
+        ),
         Err(_) => (State::Failed, None),
     };
-    report(SourceProgress { source, state, elapsed_ms: Some(elapsed_ms), count });
+    report(SourceProgress {
+        source,
+        state,
+        elapsed_ms: Some(elapsed_ms),
+        count,
+    });
     result
 }
 

@@ -80,7 +80,9 @@ fn source_from(platform: Option<&str>, id: Option<&str>) -> Option<SourceRef> {
 }
 
 fn web_url(url: Option<&str>) -> Option<String> {
-    url.map(str::trim).filter(|u| is_web_url(u)).map(str::to_string)
+    url.map(str::trim)
+        .filter(|u| is_web_url(u))
+        .map(str::to_string)
 }
 
 /// Parses the old `blacktape_source:YouTube|id:abc` comment.
@@ -103,7 +105,10 @@ fn woas() -> FrameId<'static> {
 }
 
 fn id3_source(tag: &Id3v2Tag) -> Option<SourceRef> {
-    let mut source = source_from(tag.get_user_text(SOURCE_KEY), tag.get_user_text(SOURCE_ID_KEY))?;
+    let mut source = source_from(
+        tag.get_user_text(SOURCE_KEY),
+        tag.get_user_text(SOURCE_ID_KEY),
+    )?;
     let woas_url = match tag.get(&woas()) {
         Some(Frame::Url(link)) => Some(link.url()),
         _ => None,
@@ -193,7 +198,10 @@ fn mp4_legacy(tag: &Ilst) -> Option<SourceRef> {
 }
 
 fn set_mp4(tag: &mut Ilst, source: &SourceRef, key: &str) {
-    tag.replace_atom(Atom::new(mp4_ident(SOURCE_KEY), AtomData::UTF8(key.to_string())));
+    tag.replace_atom(Atom::new(
+        mp4_ident(SOURCE_KEY),
+        AtomData::UTF8(key.to_string()),
+    ));
     tag.replace_atom(Atom::new(
         mp4_ident(SOURCE_ID_KEY),
         AtomData::UTF8(source.id.clone()),
@@ -201,16 +209,20 @@ fn set_mp4(tag: &mut Ilst, source: &SourceRef, key: &str) {
     if let Some(url) = web_url(source.url.as_deref()) {
         tag.replace_atom(Atom::new(mp4_ident(SOURCE_URL_KEY), AtomData::UTF8(url)));
     }
-    let legacy = tag
-        .get(&MP4_COMMENT)
-        .is_some_and(|atom| atom.data().any(|d| matches!(d, AtomData::UTF8(s) | AtomData::UTF16(s) if is_legacy_marker(s))));
+    let legacy = tag.get(&MP4_COMMENT).is_some_and(|atom| {
+        atom.data()
+            .any(|d| matches!(d, AtomData::UTF8(s) | AtomData::UTF16(s) if is_legacy_marker(s)))
+    });
     if legacy {
         let _ = tag.remove(&MP4_COMMENT).count();
     }
 }
 
 /// (source, came from the old comment)
-fn pick(current: Option<SourceRef>, legacy: impl FnOnce() -> Option<SourceRef>) -> (Option<SourceRef>, bool) {
+fn pick(
+    current: Option<SourceRef>,
+    legacy: impl FnOnce() -> Option<SourceRef>,
+) -> (Option<SourceRef>, bool) {
     match current {
         Some(source) => (Some(source), false),
         None => match legacy() {
@@ -239,14 +251,16 @@ pub fn read_file(path: &Path) -> Result<ReadFile, String> {
     let (tagged, (source, legacy)) = match file_type(path)? {
         Some(FileType::Mpeg) => {
             let file = MpegFile::read_from(&mut open()?, options).map_err(err)?;
-            let found = file.id3v2().map_or((None, false), |t| pick(id3_source(t), || id3_legacy(t)));
+            let found = file
+                .id3v2()
+                .map_or((None, false), |t| pick(id3_source(t), || id3_legacy(t)));
             (TaggedFile::from(file), found)
         }
         Some(FileType::Flac) => {
             let file = FlacFile::read_from(&mut open()?, options).map_err(err)?;
-            let found = file
-                .vorbis_comments()
-                .map_or((None, false), |t| pick(vorbis_source(t), || vorbis_legacy(t)));
+            let found = file.vorbis_comments().map_or((None, false), |t| {
+                pick(vorbis_source(t), || vorbis_legacy(t))
+            });
             (TaggedFile::from(file), found)
         }
         Some(FileType::Opus) => {
@@ -269,7 +283,9 @@ pub fn read_file(path: &Path) -> Result<ReadFile, String> {
         }
         Some(FileType::Mp4) => {
             let file = Mp4File::read_from(&mut open()?, options).map_err(err)?;
-            let found = file.ilst().map_or((None, false), |t| pick(mp4_source(t), || mp4_legacy(t)));
+            let found = file
+                .ilst()
+                .map_or((None, false), |t| pick(mp4_source(t), || mp4_legacy(t)));
             (TaggedFile::from(file), found)
         }
         // Other formats (WAV, AIFF, …) are never downloaded; only the old comment can carry a source there.
@@ -335,7 +351,9 @@ pub fn write_source(path: &Path, source: &SourceRef) -> Result<bool, String> {
     macro_rules! save {
         ($file:expr) => {{
             handle.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
-            $file.save_to(&mut handle, WriteOptions::default()).map_err(err)?;
+            $file
+                .save_to(&mut handle, WriteOptions::default())
+                .map_err(err)?;
         }};
     }
 
@@ -401,7 +419,8 @@ mod tests {
 
     /// Copies a fixture into `dir` so the checked-in file is never written to.
     fn copy_fixture(dir: &tempfile::TempDir, ext: &str) -> PathBuf {
-        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/fixtures/audio/silence.{ext}"));
+        let from = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("tests/fixtures/audio/silence.{ext}"));
         let to = dir.path().join(format!("track.{ext}"));
         std::fs::copy(&from, &to).unwrap_or_else(|e| panic!("copy {} : {e}", from.display()));
         to
@@ -492,7 +511,11 @@ mod tests {
         for ext in FORMATS {
             let dir = tempfile::tempdir().unwrap();
             let p = copy_fixture(&dir, ext);
-            assert_eq!(read_source(&p), Ok(None), "fresh .{ext} should have no source");
+            assert_eq!(
+                read_source(&p),
+                Ok(None),
+                "fresh .{ext} should have no source"
+            );
 
             let source = yt("abc123");
             assert_eq!(write_source(&p, &source), Ok(true), "write .{ext}");
@@ -512,8 +535,16 @@ mod tests {
         for ext in FORMATS {
             let dir = tempfile::tempdir().unwrap();
             let p = copy_fixture(&dir, ext);
-            assert_eq!(write_source(&p, &yt("first")), Ok(true), "first write .{ext}");
-            assert_eq!(write_source(&p, &yt("second")), Ok(true), "second write .{ext}");
+            assert_eq!(
+                write_source(&p, &yt("first")),
+                Ok(true),
+                "first write .{ext}"
+            );
+            assert_eq!(
+                write_source(&p, &yt("second")),
+                Ok(true),
+                "second write .{ext}"
+            );
 
             let read = read_source(&p).unwrap().expect("source present");
             assert_eq!(read.id, "second", ".{ext} id after two writes");
@@ -571,7 +602,9 @@ mod tests {
 
             let read = read_file(&p).unwrap();
             let legacy = read.legacy;
-            let source = read.source.unwrap_or_else(|| panic!("legacy source .{ext}"));
+            let source = read
+                .source
+                .unwrap_or_else(|| panic!("legacy source .{ext}"));
             assert_eq!(source.id, "legacy1", ".{ext} legacy id");
             assert_eq!(source.platform, Platform::Youtube, ".{ext} legacy platform");
             assert!(legacy, ".{ext} legacy flag set on read");
@@ -580,8 +613,16 @@ mod tests {
 
             let after = read_file(&p).unwrap();
             assert!(!after.legacy, ".{ext} legacy flag cleared after migration");
-            assert_eq!(after.source.map(|s| s.id), Some("legacy1".to_string()), ".{ext} id kept");
-            assert_eq!(generic_comment(&p), None, ".{ext} marker removed from comment");
+            assert_eq!(
+                after.source.map(|s| s.id),
+                Some("legacy1".to_string()),
+                ".{ext} id kept"
+            );
+            assert_eq!(
+                generic_comment(&p),
+                None,
+                ".{ext} marker removed from comment"
+            );
         }
     }
 
@@ -594,10 +635,18 @@ mod tests {
 
             assert_eq!(write_source(&p, &yt("new1")), Ok(true), "write .{ext}");
 
-            assert_eq!(generic_comment(&p).as_deref(), Some("my note"), ".{ext} user comment kept");
+            assert_eq!(
+                generic_comment(&p).as_deref(),
+                Some("my note"),
+                ".{ext} user comment kept"
+            );
             let read = read_file(&p).unwrap();
             assert!(!read.legacy, ".{ext} not legacy");
-            assert_eq!(read.source.map(|s| s.id), Some("new1".to_string()), ".{ext} new source");
+            assert_eq!(
+                read.source.map(|s| s.id),
+                Some("new1".to_string()),
+                ".{ext} new source"
+            );
         }
     }
 
@@ -627,7 +676,11 @@ mod tests {
 
             let after = read_source(&p).unwrap().expect("source still present");
             assert_eq!(after, before, ".{ext} source and url preserved");
-            assert_eq!(generic_title(&p).as_deref(), Some("New"), ".{ext} title written");
+            assert_eq!(
+                generic_title(&p).as_deref(),
+                Some("New"),
+                ".{ext} title written"
+            );
         }
     }
 

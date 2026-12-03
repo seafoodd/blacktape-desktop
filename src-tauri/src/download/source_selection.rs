@@ -98,7 +98,11 @@ pub fn pick_candidate_entry_for_tier(
         candidates
             .iter()
             .position(|c| c.quality_tier == AudioQualityTier::StandardLossy)
-            .or_else(|| candidates.iter().position(|c| c.quality_tier == AudioQualityTier::Low))
+            .or_else(|| {
+                candidates
+                    .iter()
+                    .position(|c| c.quality_tier == AudioQualityTier::Low)
+            })
             .unwrap_or(0)
     } else if fmt.eq_ignore_ascii_case("high") {
         candidates
@@ -164,16 +168,43 @@ mod tests {
             matched_artist: Some("Artist".into()),
         };
         let list = vec![
-            cand("bandcamp", "https://bc.bandcamp.com/track/1", AudioQualityTier::Lossless),
-            cand("youtube", "https://youtube.com/watch?v=1", AudioQualityTier::HighLossy),
-            cand("soundcloud", "https://soundcloud.com/a/1", AudioQualityTier::StandardLossy),
+            cand(
+                "bandcamp",
+                "https://bc.bandcamp.com/track/1",
+                AudioQualityTier::Lossless,
+            ),
+            cand(
+                "youtube",
+                "https://youtube.com/watch?v=1",
+                AudioQualityTier::HighLossy,
+            ),
+            cand(
+                "soundcloud",
+                "https://soundcloud.com/a/1",
+                AudioQualityTier::StandardLossy,
+            ),
         ];
 
-        assert_eq!(pick_candidate_urls_for_tier(&list, Some("best"), 0).0, "https://bc.bandcamp.com/track/1");
-        assert_eq!(pick_candidate_urls_for_tier(&list, Some("high"), 0).0, "https://youtube.com/watch?v=1");
-        assert_eq!(pick_candidate_urls_for_tier(&list, Some("standard"), 0).0, "https://soundcloud.com/a/1");
-        assert_eq!(pick_candidate_urls_for_tier(&list, Some("source:youtube"), 0).0, "https://youtube.com/watch?v=1");
-        assert_eq!(pick_candidate_urls_for_tier(&list, Some("best"), 1).0, "https://youtube.com/watch?v=1");
+        assert_eq!(
+            pick_candidate_urls_for_tier(&list, Some("best"), 0).0,
+            "https://bc.bandcamp.com/track/1"
+        );
+        assert_eq!(
+            pick_candidate_urls_for_tier(&list, Some("high"), 0).0,
+            "https://youtube.com/watch?v=1"
+        );
+        assert_eq!(
+            pick_candidate_urls_for_tier(&list, Some("standard"), 0).0,
+            "https://soundcloud.com/a/1"
+        );
+        assert_eq!(
+            pick_candidate_urls_for_tier(&list, Some("source:youtube"), 0).0,
+            "https://youtube.com/watch?v=1"
+        );
+        assert_eq!(
+            pick_candidate_urls_for_tier(&list, Some("best"), 1).0,
+            "https://youtube.com/watch?v=1"
+        );
     }
 
     #[test]
@@ -182,18 +213,50 @@ mod tests {
         use crate::types::QualityTier;
 
         // Missing local file should always be re-downloadable regardless of recorded tier.
-        assert!(candidate_improves_local(QualityTier::Lossless, false, AudioQualityTier::StandardLossy));
+        assert!(candidate_improves_local(
+            QualityTier::Lossless,
+            false,
+            AudioQualityTier::StandardLossy
+        ));
 
         // Same or lower tier when local file exists should skip upgrade.
-        assert!(!candidate_improves_local(QualityTier::High, true, AudioQualityTier::HighLossy));
-        assert!(!candidate_improves_local(QualityTier::High, true, AudioQualityTier::StandardLossy));
-        assert!(!candidate_improves_local(QualityTier::Lossless, true, AudioQualityTier::HighLossy));
-        assert!(!candidate_improves_local(QualityTier::Lossless, true, AudioQualityTier::Lossless));
+        assert!(!candidate_improves_local(
+            QualityTier::High,
+            true,
+            AudioQualityTier::HighLossy
+        ));
+        assert!(!candidate_improves_local(
+            QualityTier::High,
+            true,
+            AudioQualityTier::StandardLossy
+        ));
+        assert!(!candidate_improves_local(
+            QualityTier::Lossless,
+            true,
+            AudioQualityTier::HighLossy
+        ));
+        assert!(!candidate_improves_local(
+            QualityTier::Lossless,
+            true,
+            AudioQualityTier::Lossless
+        ));
 
         // Strictly higher tier improves the local file.
-        assert!(candidate_improves_local(QualityTier::Low, true, AudioQualityTier::StandardLossy));
-        assert!(candidate_improves_local(QualityTier::Standard, true, AudioQualityTier::HighLossy));
-        assert!(candidate_improves_local(QualityTier::High, true, AudioQualityTier::Lossless));
+        assert!(candidate_improves_local(
+            QualityTier::Low,
+            true,
+            AudioQualityTier::StandardLossy
+        ));
+        assert!(candidate_improves_local(
+            QualityTier::Standard,
+            true,
+            AudioQualityTier::HighLossy
+        ));
+        assert!(candidate_improves_local(
+            QualityTier::High,
+            true,
+            AudioQualityTier::Lossless
+        ));
     }
 
     #[test]
@@ -220,8 +283,16 @@ mod tests {
             matched_artist: Some("Artist".into()),
         };
         let list = vec![
-            cand("bandcamp", "https://bc.bandcamp.com/track/1", AudioQualityTier::Lossless),
-            cand("youtube", "https://youtube.com/watch?v=1", AudioQualityTier::HighLossy),
+            cand(
+                "bandcamp",
+                "https://bc.bandcamp.com/track/1",
+                AudioQualityTier::Lossless,
+            ),
+            cand(
+                "youtube",
+                "https://youtube.com/watch?v=1",
+                AudioQualityTier::HighLossy,
+            ),
         ];
 
         let (idx_best, primary_best, fallbacks_best) =
@@ -319,5 +390,4 @@ mod tests {
         assert_eq!(primary, "magnet:?xt=urn:btih:archive-hash");
         assert_eq!(fallbacks, vec!["https://youtube.com/watch?v=1"]);
     }
-
 }

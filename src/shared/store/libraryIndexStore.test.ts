@@ -13,52 +13,63 @@ import {
   WATCH_LIMIT,
 } from "./libraryIndexStore.ts";
 
-const { getDownloadStatusMock, getAlbumStatusMock, listenMock, libraryFake } = vi.hoisted(() => {
-  type Listener = (state: Record<string, unknown>, previous: Record<string, unknown>) => void;
-  const initial = (): Record<string, unknown> => ({
-    tabs: [],
-    albums: [],
-    activeView: "ARTIST_ALBUMS",
+const { getDownloadStatusMock, getAlbumStatusMock, listenMock, libraryFake } =
+  vi.hoisted(() => {
+    type Listener = (
+      state: Record<string, unknown>,
+      previous: Record<string, unknown>,
+    ) => void;
+    const initial = (): Record<string, unknown> => ({
+      tabs: [],
+      albums: [],
+      activeView: "ARTIST_ALBUMS",
+    });
+    let state = initial();
+    let listeners = new Set<Listener>();
+    // A minimal stand-in for the zustand library store; reset() drops the listeners of earlier store instances.
+    const libraryFake = {
+      getState: () => state,
+      setState(patch: Record<string, unknown>) {
+        const previous = state;
+        state = { ...state, ...patch };
+        for (const listener of [...listeners]) listener(state, previous);
+      },
+      subscribe(listener: Listener) {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+      reset() {
+        state = initial();
+        listeners = new Set();
+      },
+    };
+    return {
+      getDownloadStatusMock: vi.fn(),
+      getAlbumStatusMock: vi.fn(),
+      listenMock: vi.fn(),
+      libraryFake,
+    };
   });
-  let state = initial();
-  let listeners = new Set<Listener>();
-  // A minimal stand-in for the zustand library store; reset() drops the listeners of earlier store instances.
-  const libraryFake = {
-    getState: () => state,
-    setState(patch: Record<string, unknown>) {
-      const previous = state;
-      state = { ...state, ...patch };
-      for (const listener of [...listeners]) listener(state, previous);
-    },
-    subscribe(listener: Listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    reset() {
-      state = initial();
-      listeners = new Set();
-    },
-  };
-  return {
-    getDownloadStatusMock: vi.fn(),
-    getAlbumStatusMock: vi.fn(),
-    listenMock: vi.fn(),
-    libraryFake,
-  };
-});
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: listenMock }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@/shared/lib/library/libraryIndex.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/shared/lib/library/libraryIndex.ts")>()),
+  ...(await importOriginal<
+    typeof import("@/shared/lib/library/libraryIndex.ts")
+  >()),
   getDownloadStatus: getDownloadStatusMock,
   getAlbumStatus: getAlbumStatusMock,
 }));
-vi.mock("@/shared/store/libraryStore.ts", () => ({ useLibraryStore: libraryFake }));
+vi.mock("@/shared/store/libraryStore.ts", () => ({
+  useLibraryStore: libraryFake,
+}));
 
-const ref = (url: string, platform: Platform = "youtube"): RemoteRef => ({ platform, url });
+const ref = (url: string, platform: Platform = "youtube"): RemoteRef => ({
+  platform,
+  url,
+});
 
 /** Fresh module instance: the batcher keeps its queue and watched set per module instance. */
 async function loadStore() {
@@ -118,7 +129,9 @@ describe("touchWatched", () => {
 
 describe("keepKeys", () => {
   it("keeps only the entries whose key is in the set", () => {
-    expect(keepKeys({ a: "none", b: "downloaded" }, new Set(["b", "z"]))).toEqual({
+    expect(
+      keepKeys({ a: "none", b: "downloaded" }, new Set(["b", "z"])),
+    ).toEqual({
       b: "downloaded",
     });
   });
@@ -138,7 +151,11 @@ describe("answersFor", () => {
 describe("library index store: batching", () => {
   it("sends one backend call for the refs requested in one window, without duplicates", async () => {
     const { index } = await loadStore();
-    getDownloadStatusMock.mockResolvedValue({ u1: "downloaded", u2: "none", u3: "partial" });
+    getDownloadStatusMock.mockResolvedValue({
+      u1: "downloaded",
+      u2: "none",
+      u3: "partial",
+    });
 
     index.getState().requestTracks([ref("u1"), ref("u2")]);
     index.getState().requestTracks([ref("u3"), ref("u1")]);
@@ -146,12 +163,14 @@ describe("library index store: batching", () => {
 
     await vi.advanceTimersByTimeAsync(REQUEST_WINDOW_MS);
     expect(getDownloadStatusMock).toHaveBeenCalledTimes(1);
-    expect(getDownloadStatusMock.mock.calls[0][0].map((r: RemoteRef) => r.url)).toEqual([
-      "u1",
-      "u2",
-      "u3",
-    ]);
-    expect(index.getState().tracks).toEqual({ u1: "downloaded", u2: "none", u3: "partial" });
+    expect(
+      getDownloadStatusMock.mock.calls[0][0].map((r: RemoteRef) => r.url),
+    ).toEqual(["u1", "u2", "u3"]);
+    expect(index.getState().tracks).toEqual({
+      u1: "downloaded",
+      u2: "none",
+      u3: "partial",
+    });
   });
 
   it("does not ask again for cached urls", async () => {
@@ -167,7 +186,9 @@ describe("library index store: batching", () => {
 
   it("splits large batches into chunks of CHUNK_SIZE refs", async () => {
     const { index } = await loadStore();
-    const refs = Array.from({ length: CHUNK_SIZE + 50 }, (_, i) => ref(`x${i}`));
+    const refs = Array.from({ length: CHUNK_SIZE + 50 }, (_, i) =>
+      ref(`x${i}`),
+    );
     index.getState().requestTracks(refs);
     await vi.advanceTimersByTimeAsync(REQUEST_WINDOW_MS);
 
@@ -231,10 +252,9 @@ describe("library index store: invalidate", () => {
 
     await vi.advanceTimersByTimeAsync(REQUEST_WINDOW_MS);
     expect(getDownloadStatusMock).toHaveBeenCalledTimes(2);
-    expect(getDownloadStatusMock.mock.calls[1][0].map((r: RemoteRef) => r.url)).toEqual([
-      "u1",
-      "u2",
-    ]);
+    expect(
+      getDownloadStatusMock.mock.calls[1][0].map((r: RemoteRef) => r.url),
+    ).toEqual(["u1", "u2"]);
     expect(index.getState().tracks).toEqual({ u1: "downloaded", u2: "none" });
   });
 
@@ -255,7 +275,9 @@ describe("library index store: invalidate", () => {
   it("drops cached answers of urls that are no longer watched", async () => {
     const { index } = await loadStore();
     // WATCH_LIMIT + 1 urls: the first one falls out of the watched set.
-    const refs = Array.from({ length: WATCH_LIMIT + 1 }, (_, i) => ref(`x${i}`));
+    const refs = Array.from({ length: WATCH_LIMIT + 1 }, (_, i) =>
+      ref(`x${i}`),
+    );
     index.getState().requestTracks(refs);
     await vi.advanceTimersByTimeAsync(REQUEST_WINDOW_MS);
     expect(Object.keys(index.getState().tracks)).toHaveLength(WATCH_LIMIT + 1);
@@ -317,17 +339,21 @@ describe("library index store: invalidate", () => {
   it("runs when a download task completes", async () => {
     const handlers: Record<string, (event: { payload: unknown }) => void> = {};
     vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
-    listenMock.mockImplementation((name: string, handler: (event: { payload: unknown }) => void) => {
-      handlers[name] = handler;
-      return Promise.resolve(() => {});
-    });
+    listenMock.mockImplementation(
+      (name: string, handler: (event: { payload: unknown }) => void) => {
+        handlers[name] = handler;
+        return Promise.resolve(() => {});
+      },
+    );
 
     const { index } = await loadStore();
     getDownloadStatusMock.mockResolvedValue({ u1: "none" });
     index.getState().requestTracks([ref("u1")]);
     await vi.advanceTimersByTimeAsync(REQUEST_WINDOW_MS);
 
-    handlers["download-task-completed"]({ payload: { task_id: "t1", message: "done" } });
+    handlers["download-task-completed"]({
+      payload: { task_id: "t1", message: "done" },
+    });
     await vi.advanceTimersByTimeAsync(LIBRARY_DEBOUNCE_MS + REQUEST_WINDOW_MS);
     expect(getDownloadStatusMock).toHaveBeenCalledTimes(2);
   });

@@ -41,12 +41,7 @@ pub fn bucket_size(requested: u32) -> u32 {
 
 /// MIME type for a supported image extension, `None` for anything else.
 pub fn mime_for(path: &Path) -> Option<&'static str> {
-    match path
-        .extension()?
-        .to_str()?
-        .to_ascii_lowercase()
-        .as_str()
-    {
+    match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
         "jpg" | "jpeg" => Some("image/jpeg"),
         "png" => Some("image/png"),
         "webp" => Some("image/webp"),
@@ -94,7 +89,8 @@ pub fn cache_file_name(src: &Path, mtime_secs: u64, size: u32) -> String {
 fn encode_jpeg(img: &DynamicImage) -> Result<Vec<u8>, String> {
     let rgb = DynamicImage::ImageRgb8(img.to_rgb8());
     let mut out = Vec::new();
-    let encoder = JpegEncoder::new_with_quality(BufWriter::new(Cursor::new(&mut out)), JPEG_QUALITY);
+    let encoder =
+        JpegEncoder::new_with_quality(BufWriter::new(Cursor::new(&mut out)), JPEG_QUALITY);
     rgb.write_with_encoder(encoder).map_err(|e| e.to_string())?;
     Ok(out)
 }
@@ -120,7 +116,10 @@ fn open_sniffed(src: &Path) -> Result<ImageReader<std::io::BufReader<fs::File>>,
     let n = file.read(&mut head).map_err(|e| e.to_string())?;
     let format = image::guess_format(&head[..n]).map_err(|_| "not an image".to_string())?;
     let file = fs::File::open(src).map_err(|e| e.to_string())?;
-    Ok(ImageReader::with_format(std::io::BufReader::new(file), format))
+    Ok(ImageReader::with_format(
+        std::io::BufReader::new(file),
+        format,
+    ))
 }
 
 /// Returns the original bytes when the image already fits in `size`, otherwise
@@ -517,7 +516,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("cache");
         let src = write_image(dir.path(), "big.png", 800, 600);
-        let resp = handle(Some(cache), &format!("/{}", encode(&src)), Some("s=192"), None, |_| true);
+        let resp = handle(
+            Some(cache),
+            &format!("/{}", encode(&src)),
+            Some("s=192"),
+            None,
+            |_| true,
+        );
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
             resp.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -539,7 +544,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("cache");
         let missing = dir.path().join("missing.jpg");
-        let resp = handle(Some(cache), &format!("/{}", encode(&missing)), Some("s=192"), None, |_| true);
+        let resp = handle(
+            Some(cache),
+            &format!("/{}", encode(&missing)),
+            Some("s=192"),
+            None,
+            |_| true,
+        );
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
     }
 
@@ -547,13 +558,22 @@ mod tests {
     fn handle_returns_500_without_cache_dir() {
         let dir = tempfile::tempdir().unwrap();
         let src = write_image(dir.path(), "big.png", 800, 600);
-        let resp = handle(None, &format!("/{}", encode(&src)), Some("s=192"), None, |_| true);
+        let resp = handle(
+            None,
+            &format!("/{}", encode(&src)),
+            Some("s=192"),
+            None,
+            |_| true,
+        );
         assert_eq!(resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
     }
 
     #[test]
     fn cors_origin_echoes_only_app_origins() {
-        assert_eq!(cors_origin(Some("http://tauri.localhost")), Some("http://tauri.localhost"));
+        assert_eq!(
+            cors_origin(Some("http://tauri.localhost")),
+            Some("http://tauri.localhost")
+        );
         assert_eq!(cors_origin(Some("https://www.youtube.com")), None);
         assert_eq!(cors_origin(None), None);
     }
@@ -563,7 +583,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("cache");
         let src = write_image(dir.path(), "big.png", 800, 600);
-        let resp = handle(Some(cache), &format!("/{}", encode(&src)), Some("s=192"), None, |_| false);
+        let resp = handle(
+            Some(cache),
+            &format!("/{}", encode(&src)),
+            Some("s=192"),
+            None,
+            |_| false,
+        );
         assert_eq!(resp.status(), StatusCode::FORBIDDEN);
     }
 
@@ -581,7 +607,9 @@ mod tests {
         );
         assert_eq!(resp.status(), StatusCode::OK);
         assert_eq!(
-            resp.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN).unwrap(),
+            resp.headers()
+                .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+                .unwrap(),
             "http://tauri.localhost"
         );
     }
@@ -599,7 +627,10 @@ mod tests {
             |_| true,
         );
         assert_eq!(resp.status(), StatusCode::OK);
-        assert!(resp.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN).is_none());
+        assert!(resp
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .is_none());
     }
 }
 
@@ -608,9 +639,11 @@ mod format_tests {
     use super::*;
 
     fn write_png(path: &Path, w: u32, h: u32) {
-        image::RgbImage::from_fn(w, h, |x, y| image::Rgb([(x % 256) as u8, (y % 256) as u8, 90]))
-            .save_with_format(path, image::ImageFormat::Png)
-            .unwrap();
+        image::RgbImage::from_fn(w, h, |x, y| {
+            image::Rgb([(x % 256) as u8, (y % 256) as u8, 90])
+        })
+        .save_with_format(path, image::ImageFormat::Png)
+        .unwrap();
     }
 
     #[test]

@@ -12,7 +12,10 @@ import {
   type AlbumTrackInfo,
   type MetadataSnapshot,
 } from "@/shared/lib/remote/albumPreview.ts";
-import type { AudioCandidate, ReleaseEditionOption } from "@/shared/types/canonical.ts";
+import type {
+  AudioCandidate,
+  ReleaseEditionOption,
+} from "@/shared/types/canonical.ts";
 import type { Platform } from "@/shared/types.ts";
 import { getReleaseGroupReleases } from "@/shared/lib/audio.ts";
 import {
@@ -22,7 +25,12 @@ import {
   type ClickModifiers,
   type SelectionState,
 } from "@/shared/lib/ui/selection.ts";
-import { ItemType, useLibraryStore, type DownloadOverrides, type SearchSuggestion } from "@/shared/store/libraryStore.ts";
+import {
+  ItemType,
+  useLibraryStore,
+  type DownloadOverrides,
+  type SearchSuggestion,
+} from "@/shared/store/libraryStore.ts";
 import { useNavigationStore } from "@/features/navigation/model/navigationStore.ts";
 
 export type AlbumPreviewStatus = "idle" | "loading" | "ready" | "error";
@@ -86,12 +94,20 @@ const guard = createLatestGuard();
 
 const resolvedCandidatesByUrl = new Map<
   string,
-  { tracks: Record<number, AlbumTrackInfo>; total_duration_ms: number | null; done: boolean }
+  {
+    tracks: Record<number, AlbumTrackInfo>;
+    total_duration_ms: number | null;
+    done: boolean;
+  }
 >();
 const incompleteCandidateUrls = new Set<string>();
 
 function hasNonTorrentCandidates(track: AlbumTrackInfo): boolean {
-  return track.candidates?.some((candidate) => candidate.source.kind !== "torrent") ?? false;
+  return (
+    track.candidates?.some(
+      (candidate) => candidate.source.kind !== "torrent",
+    ) ?? false
+  );
 }
 
 function withResolvedCandidates(
@@ -99,19 +115,28 @@ function withResolvedCandidates(
   candidates: NonNullable<AlbumTrackInfo["candidates"]>,
   selectedIndex: number,
 ) {
-  const resolved = candidates.filter((candidate) => candidate.source.kind !== "torrent");
-  const torrents = track.candidates?.filter((candidate) => candidate.source.kind === "torrent") ?? [];
+  const resolved = candidates.filter(
+    (candidate) => candidate.source.kind !== "torrent",
+  );
+  const torrents =
+    track.candidates?.filter(
+      (candidate) => candidate.source.kind === "torrent",
+    ) ?? [];
   const selected = track.candidates?.[track.selected_candidate_idx ?? 0];
   const retainedIndex = selected ? torrents.indexOf(selected) : -1;
   return {
     candidates: [...resolved, ...torrents],
-    selected_candidate_idx: retainedIndex < 0
-      ? Math.max(0, resolved.indexOf(candidates[selectedIndex]))
-      : resolved.length + retainedIndex,
+    selected_candidate_idx:
+      retainedIndex < 0
+        ? Math.max(0, resolved.indexOf(candidates[selectedIndex]))
+        : resolved.length + retainedIndex,
   };
 }
 
-function mergeTracksFromCache(preview: AlbumPreview): { preview: AlbumPreview; cacheDone: boolean } {
+function mergeTracksFromCache(preview: AlbumPreview): {
+  preview: AlbumPreview;
+  cacheDone: boolean;
+} {
   const cached = resolvedCandidatesByUrl.get(preview.url);
   if (!cached) return { preview, cacheDone: false };
   let changed = false;
@@ -125,31 +150,48 @@ function mergeTracksFromCache(preview: AlbumPreview): { preview: AlbumPreview; c
     return {
       ...tr,
       ...(trMissingCands && hasFreshCands && ct.candidates
-        ? withResolvedCandidates(tr, ct.candidates, ct.selected_candidate_idx ?? 0)
+        ? withResolvedCandidates(
+            tr,
+            ct.candidates,
+            ct.selected_candidate_idx ?? 0,
+          )
         : {}),
       url: trMissingCands && hasFreshCands ? ct.url || tr.url : tr.url,
-      duration_ms: tr.duration_ms && tr.duration_ms > 0 ? tr.duration_ms : ct.duration_ms,
+      duration_ms:
+        tr.duration_ms && tr.duration_ms > 0 ? tr.duration_ms : ct.duration_ms,
     };
   });
   if (!changed) return { preview, cacheDone: cached.done };
   const totalSum = tracks.reduce(
-    (sum, tr) => sum + (typeof tr.duration_ms === "number" && tr.duration_ms > 0 ? tr.duration_ms : 0),
+    (sum, tr) =>
+      sum +
+      (typeof tr.duration_ms === "number" && tr.duration_ms > 0
+        ? tr.duration_ms
+        : 0),
     0,
   );
   return {
     preview: {
       ...preview,
       tracks,
-      total_duration_ms: totalSum > 0 ? totalSum : cached.total_duration_ms ?? preview.total_duration_ms,
+      total_duration_ms:
+        totalSum > 0
+          ? totalSum
+          : (cached.total_duration_ms ?? preview.total_duration_ms),
     },
     cacheDone: cached.done,
   };
 }
 
-function shouldResolveCandidates(preview: AlbumPreview, cacheDone: boolean): boolean {
+function shouldResolveCandidates(
+  preview: AlbumPreview,
+  cacheDone: boolean,
+): boolean {
   if (incompleteCandidateUrls.has(preview.url)) return true;
   if (preview.candidates_resolved || cacheDone) return false;
-  return preview.tracks.some((t) => t.available && (!t.candidates || t.candidates.length === 0));
+  return preview.tracks.some(
+    (t) => t.available && (!t.candidates || t.candidates.length === 0),
+  );
 }
 
 /** Keeps the entries whose task the library still knows (finished tasks leave `activeDownloads`). */
@@ -157,11 +199,15 @@ function pruneTasks(
   tasks: Record<string, string[]>,
   active: Record<string, unknown>,
 ): Record<string, string[]> {
-  return Object.fromEntries(Object.entries(tasks).filter(([id]) => active[id] !== undefined));
+  return Object.fromEntries(
+    Object.entries(tasks).filter(([id]) => active[id] !== undefined),
+  );
 }
 
 /** Builds backend `DownloadOverrides` from staged `MetadataEditModal` edits and `CandidateSelector` picks. Pure. */
-export function buildDownloadOverrides(preview: AlbumPreview): DownloadOverrides {
+export function buildDownloadOverrides(
+  preview: AlbumPreview,
+): DownloadOverrides {
   return {
     title: preview.title,
     artist: preview.artist,
@@ -169,7 +215,8 @@ export function buildDownloadOverrides(preview: AlbumPreview): DownloadOverrides
     tracks: preview.tracks.map((track) => {
       const cands = track.candidates ?? [];
       const chosenIdx =
-        typeof track.selected_candidate_idx === "number" && track.selected_candidate_idx < cands.length
+        typeof track.selected_candidate_idx === "number" &&
+        track.selected_candidate_idx < cands.length
           ? track.selected_candidate_idx
           : 0;
       const chosen = cands[chosenIdx];
@@ -217,7 +264,10 @@ async function startAlbumDownload(
   const taskId = Object.keys(active).find((id) => !before.has(id));
   if (taskId !== undefined) {
     useAlbumPreviewStore.setState((s) => ({
-      trackTasks: { ...pruneTasks(s.trackTasks, active), [taskId]: request.rows },
+      trackTasks: {
+        ...pruneTasks(s.trackTasks, active),
+        [taskId]: request.rows,
+      },
     }));
   }
   await started;
@@ -254,11 +304,16 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
     });
     useLibraryStore.getState().setActiveView("ALBUM_PREVIEW");
     try {
-      const rawPreview = await getAlbumPreview(item.platform, item.item_url_path, undefined, {
-        artist: item.band_name,
-        title: item.name,
-        coverUrl: item.img,
-      });
+      const rawPreview = await getAlbumPreview(
+        item.platform,
+        item.item_url_path,
+        undefined,
+        {
+          artist: item.band_name,
+          title: item.name,
+          coverUrl: item.img,
+        },
+      );
       if (!guard.isLatest(token)) return;
       const { preview, cacheDone } = mergeTracksFromCache(rawPreview);
       const needsResolution = shouldResolveCandidates(preview, cacheDone);
@@ -276,25 +331,38 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
         status: "ready",
         resolvingCandidates: needsResolution,
       });
-      useNavigationStore.getState().syncAlbumSnapshotByItem?.(item.item_url_path, snapshotData);
+      useNavigationStore
+        .getState()
+        .syncAlbumSnapshotByItem?.(item.item_url_path, snapshotData);
       const rgId = preview.release_group_id;
-      if ((rgId && preview.metadata_source === "musicbrainz") || (preview.artist && preview.title)) {
+      if (
+        (rgId && preview.metadata_source === "musicbrainz") ||
+        (preview.artist && preview.title)
+      ) {
         set({ loadingEditions: true });
-        Promise.resolve(getReleaseGroupReleases(rgId ?? null, preview.artist, preview.title))
+        Promise.resolve(
+          getReleaseGroupReleases(rgId ?? null, preview.artist, preview.title),
+        )
           .then((editions) => {
             if (!guard.isLatest(token)) return;
             const curState = get();
             const curPreview =
-              curState.preview?.url === preview.url ? curState.preview : snapshotData.preview;
+              curState.preview?.url === preview.url
+                ? curState.preview
+                : snapshotData.preview;
             const curResolving =
-              curState.preview?.url === preview.url ? curState.resolvingCandidates : needsResolution;
+              curState.preview?.url === preview.url
+                ? curState.resolvingCandidates
+                : needsResolution;
             set({ editions, loadingEditions: false });
-            useNavigationStore.getState().syncAlbumSnapshotByItem?.(item.item_url_path, {
-              ...snapshotData,
-              preview: curPreview,
-              resolvingCandidates: curResolving,
-              editions,
-            });
+            useNavigationStore
+              .getState()
+              .syncAlbumSnapshotByItem?.(item.item_url_path, {
+                ...snapshotData,
+                preview: curPreview,
+                resolvingCandidates: curResolving,
+                editions,
+              });
           })
           .catch(() => {
             if (!guard.isLatest(token)) return;
@@ -303,7 +371,11 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
       }
     } catch (e) {
       if (!guard.isLatest(token)) return;
-      set({ status: "error", error: typeof e === "string" ? e : String(e), resolvingCandidates: false });
+      set({
+        status: "error",
+        error: typeof e === "string" ? e : String(e),
+        resolvingCandidates: false,
+      });
     }
   },
 
@@ -312,16 +384,20 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
     if (!preview) return;
     const edition =
       typeof editionOrId === "string"
-        ? editions.find((e) => e.id === editionOrId) ?? {
+        ? (editions.find((e) => e.id === editionOrId) ?? {
             id: editionOrId,
             source_kind: "musicbrainz",
             url: `canonical:${editionOrId}`,
-          }
+          })
         : editionOrId;
 
     const isPlatformRelease =
-      Boolean(edition.source_kind) && edition.source_kind !== "musicbrainz" && Boolean(edition.url);
-    const targetUrl = isPlatformRelease ? edition.url! : `canonical:${edition.id}`;
+      Boolean(edition.source_kind) &&
+      edition.source_kind !== "musicbrainz" &&
+      Boolean(edition.url);
+    const targetUrl = isPlatformRelease
+      ? edition.url!
+      : `canonical:${edition.id}`;
     const targetPlatform = isPlatformRelease
       ? (edition.source_kind as Platform)
       : preview.platform;
@@ -348,15 +424,17 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
         isPlatformRelease,
       );
       if (!guard.isLatest(token)) return;
-      const { preview: mergedNext, cacheDone } = mergeTracksFromCache(rawNextPreview);
+      const { preview: mergedNext, cacheDone } =
+        mergeTracksFromCache(rawNextPreview);
       const needsResolution = shouldResolveCandidates(mergedNext, cacheDone);
       const nextPreview: AlbumPreview = {
         ...mergedNext,
         cover_url: mergedNext.cover_url ?? preview.cover_url,
-        release_group_id: mergedNext.release_group_id ?? preview.release_group_id ?? null,
+        release_group_id:
+          mergedNext.release_group_id ?? preview.release_group_id ?? null,
         selected_release_id: isPlatformRelease
           ? edition.id
-          : mergedNext.selected_release_id ?? edition.id,
+          : (mergedNext.selected_release_id ?? edition.id),
       };
       const nextOriginalMetadata = snapshotMetadata(mergedNext);
       set({
@@ -368,14 +446,16 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
       });
       const currentItem = get().item;
       if (currentItem) {
-        useNavigationStore.getState().syncAlbumSnapshotByItem?.(currentItem.item_url_path, {
-          item: currentItem,
-          preview: nextPreview,
-          originalMetadata: nextOriginalMetadata,
-          editions: get().editions,
-          resolvingCandidates: needsResolution,
-          isEditingMetadata: false,
-        });
+        useNavigationStore
+          .getState()
+          .syncAlbumSnapshotByItem?.(currentItem.item_url_path, {
+            item: currentItem,
+            preview: nextPreview,
+            originalMetadata: nextOriginalMetadata,
+            editions: get().editions,
+            resolvingCandidates: needsResolution,
+            isEditingMetadata: false,
+          });
       }
     } catch (e) {
       if (!guard.isLatest(token)) return;
@@ -410,7 +490,9 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
     const nextTracks =
       patch.trackIndex !== undefined && patch.trackTitle !== undefined
         ? preview.tracks.map((t) =>
-            t.index === patch.trackIndex ? { ...t, title: patch.trackTitle! } : t,
+            t.index === patch.trackIndex
+              ? { ...t, title: patch.trackTitle! }
+              : t,
           )
         : preview.tracks;
     set({
@@ -452,7 +534,9 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
   selectAll: () => {
     const { preview, selection } = get();
     if (!preview) return;
-    set({ selection: selectGroup(selection, selectableIndexes(preview), false) });
+    set({
+      selection: selectGroup(selection, selectableIndexes(preview), false),
+    });
   },
 
   clearSelection: () => set({ selection: EMPTY_SELECTION }),
@@ -464,8 +548,14 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
     const urls = selectedUrls(preview, selection.selected);
     // Nothing selected, or everything: the plain album download (same folder and metadata).
     const wholeAlbum = urls.length === 0 || urls.length >= available.length;
-    const rows = wholeAlbum ? selectableTracks(preview).map((t) => t.url) : urls;
-    await startAlbumDownload(preview, { trackUrls: wholeAlbum ? undefined : urls, rows, format });
+    const rows = wholeAlbum
+      ? selectableTracks(preview).map((t) => t.url)
+      : urls;
+    await startAlbumDownload(preview, {
+      trackUrls: wholeAlbum ? undefined : urls,
+      rows,
+      format,
+    });
   },
 
   downloadUrls: async (urls, format) => {
@@ -477,7 +567,11 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
   downloadTrack: async (track, format) => {
     const { preview } = get();
     if (!preview || !track.available || track.url === "") return;
-    await startAlbumDownload(preview, { trackUrls: [track.url], rows: [track.url], format });
+    await startAlbumDownload(preview, {
+      trackUrls: [track.url],
+      rows: [track.url],
+      format,
+    });
   },
 
   invalidatePending: () => {
@@ -489,8 +583,13 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
     const { preview, editions, resolvingCandidates, status } = get();
     if (status !== "ready" || !preview) return;
 
-    const { preview: mergedFromCache, cacheDone } = mergeTracksFromCache(preview);
-    const nextResolving = incompleteCandidateUrls.has(preview.url) || (cacheDone || mergedFromCache.candidates_resolved ? false : resolvingCandidates);
+    const { preview: mergedFromCache, cacheDone } =
+      mergeTracksFromCache(preview);
+    const nextResolving =
+      incompleteCandidateUrls.has(preview.url) ||
+      (cacheDone || mergedFromCache.candidates_resolved
+        ? false
+        : resolvingCandidates);
     if (mergedFromCache !== preview || nextResolving !== resolvingCandidates) {
       set({ preview: mergedFromCache, resolvingCandidates: nextResolving });
     }
@@ -507,7 +606,13 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
 
     if (needsEditions) {
       set({ loadingEditions: true });
-      Promise.resolve(getReleaseGroupReleases(rgId ?? null, mergedFromCache.artist, mergedFromCache.title))
+      Promise.resolve(
+        getReleaseGroupReleases(
+          rgId ?? null,
+          mergedFromCache.artist,
+          mergedFromCache.title,
+        ),
+      )
         .then((nextEditions) => {
           if (!guard.isLatest(token)) return;
           set({ editions: nextEditions, loadingEditions: false });
@@ -515,14 +620,16 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
           const curItem = curState.item;
           const curPreview = curState.preview;
           if (curItem && curPreview && curPreview.url === targetUrl) {
-            useNavigationStore.getState().syncAlbumSnapshotByItem?.(curItem.item_url_path, {
-              item: curItem,
-              preview: curPreview,
-              originalMetadata: curState.originalMetadata,
-              editions: nextEditions,
-              resolvingCandidates: curState.resolvingCandidates,
-              isEditingMetadata: curState.isEditingMetadata,
-            });
+            useNavigationStore
+              .getState()
+              .syncAlbumSnapshotByItem?.(curItem.item_url_path, {
+                item: curItem,
+                preview: curPreview,
+                originalMetadata: curState.originalMetadata,
+                editions: nextEditions,
+                resolvingCandidates: curState.resolvingCandidates,
+                isEditingMetadata: curState.isEditingMetadata,
+              });
           }
         })
         .catch(() => {
@@ -537,13 +644,18 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
         mergedFromCache.metadata_source !== "musicbrainz" &&
         !targetUrl.startsWith("canonical:");
       try {
-        const fresh = await getAlbumPreview(mergedFromCache.platform, targetUrl, isPlatformRelease);
+        const fresh = await getAlbumPreview(
+          mergedFromCache.platform,
+          targetUrl,
+          isPlatformRelease,
+        );
         if (!guard.isLatest(token)) return;
         const cur = get();
         if (!cur.preview || cur.preview.url !== targetUrl) return;
 
         const mergedTracks = cur.preview.tracks.map((tr, idx) => {
-          const ft = fresh.tracks.find((x) => x.index === tr.index) ?? fresh.tracks[idx];
+          const ft =
+            fresh.tracks.find((x) => x.index === tr.index) ?? fresh.tracks[idx];
           if (!ft) return tr;
           const trMissingCands = !hasNonTorrentCandidates(tr);
           const freshHasCands = hasNonTorrentCandidates(ft);
@@ -551,20 +663,32 @@ export const useAlbumPreviewStore = create<AlbumPreviewStore>((set, get) => ({
           return {
             ...tr,
             ...(trMissingCands && freshHasCands && ft.candidates
-              ? withResolvedCandidates(tr, ft.candidates, ft.selected_candidate_idx ?? 0)
+              ? withResolvedCandidates(
+                  tr,
+                  ft.candidates,
+                  ft.selected_candidate_idx ?? 0,
+                )
               : {}),
             url: trMissingCands && freshHasCands ? ft.url || tr.url : tr.url,
-            duration_ms: tr.duration_ms && tr.duration_ms > 0 ? tr.duration_ms : ft.duration_ms,
+            duration_ms:
+              tr.duration_ms && tr.duration_ms > 0
+                ? tr.duration_ms
+                : ft.duration_ms,
           };
         });
         const totalSum = mergedTracks.reduce(
-          (sum, tr) => sum + (typeof tr.duration_ms === "number" && tr.duration_ms > 0 ? tr.duration_ms : 0),
+          (sum, tr) =>
+            sum +
+            (typeof tr.duration_ms === "number" && tr.duration_ms > 0
+              ? tr.duration_ms
+              : 0),
           0,
         );
         const updatedPreview: AlbumPreview = {
           ...cur.preview,
           tracks: mergedTracks,
-          total_duration_ms: totalSum > 0 ? totalSum : cur.preview.total_duration_ms,
+          total_duration_ms:
+            totalSum > 0 ? totalSum : cur.preview.total_duration_ms,
           candidates_resolved: fresh.candidates_resolved,
         };
         const doneNow =
@@ -602,7 +726,11 @@ export interface AlbumTrackCandidatesEvent {
 function applyCandidateEventToPreview(
   preview: AlbumPreview,
   payload: AlbumTrackCandidatesEvent,
-): { nextPreview: AlbumPreview; resolvingCandidates: boolean; updatedTrack: AlbumTrackInfo } | null {
+): {
+  nextPreview: AlbumPreview;
+  resolvingCandidates: boolean;
+  updatedTrack: AlbumTrackInfo;
+} | null {
   const tracks = [...preview.tracks];
   const t = tracks[payload.track_index];
   if (!t) return null;
@@ -614,11 +742,17 @@ function applyCandidateEventToPreview(
         ? bestCandidate.duration_ms
         : null;
   const nextDurationMs =
-    t.duration_ms && t.duration_ms > 0 ? t.duration_ms : resolvedDurationMs ?? t.duration_ms;
+    t.duration_ms && t.duration_ms > 0
+      ? t.duration_ms
+      : (resolvedDurationMs ?? t.duration_ms);
 
   const updatedTrack: AlbumTrackInfo = {
     ...t,
-    ...withResolvedCandidates(t, payload.candidates, payload.selected_candidate_idx),
+    ...withResolvedCandidates(
+      t,
+      payload.candidates,
+      payload.selected_candidate_idx,
+    ),
     duration_ms: nextDurationMs,
     url:
       bestCandidate && bestCandidate.source.kind === "http_stream"
@@ -627,7 +761,11 @@ function applyCandidateEventToPreview(
   };
   tracks[payload.track_index] = updatedTrack;
   const totalSum = tracks.reduce(
-    (sum, tr) => sum + (typeof tr.duration_ms === "number" && tr.duration_ms > 0 ? tr.duration_ms : 0),
+    (sum, tr) =>
+      sum +
+      (typeof tr.duration_ms === "number" && tr.duration_ms > 0
+        ? tr.duration_ms
+        : 0),
     0,
   );
   const nextPreview: AlbumPreview = {
@@ -672,11 +810,11 @@ if (typeof window !== "undefined") {
       duration_ms:
         existingCached?.duration_ms && existingCached.duration_ms > 0
           ? existingCached.duration_ms
-          : resolvedDurationMs ?? existingCached?.duration_ms,
+          : (resolvedDurationMs ?? existingCached?.duration_ms),
       url:
         bestCandidate && bestCandidate.source.kind === "http_stream"
           ? bestCandidate.source.url
-          : existingCached?.url ?? "",
+          : (existingCached?.url ?? ""),
     };
     resolvedCandidatesByUrl.set(album_url, cached);
 
@@ -691,41 +829,58 @@ if (typeof window !== "undefined") {
       }
     }
 
-    useNavigationStore.getState().syncAlbumCandidates?.(album_url, (snapPreview) => {
-      const applied = applyCandidateEventToPreview(snapPreview, event.payload);
-      return applied
-        ? { preview: applied.nextPreview, resolvingCandidates: applied.resolvingCandidates }
-        : null;
-    });
+    useNavigationStore
+      .getState()
+      .syncAlbumCandidates?.(album_url, (snapPreview) => {
+        const applied = applyCandidateEventToPreview(
+          snapPreview,
+          event.payload,
+        );
+        return applied
+          ? {
+              preview: applied.nextPreview,
+              resolvingCandidates: applied.resolvingCandidates,
+            }
+          : null;
+      });
   })?.catch(console.error);
 
-  listen<{ album_url: string; complete?: boolean }>("album-candidates-done", (event) => {
-    const albumUrl = event.payload.album_url;
-    if (event.payload.complete === false) {
-      incompleteCandidateUrls.add(albumUrl);
-      resolvedCandidatesByUrl.delete(albumUrl);
-      const { preview } = useAlbumPreviewStore.getState();
-      if (preview?.url === albumUrl) {
-        useAlbumPreviewStore.setState({ preview: { ...preview, candidates_resolved: false }, resolvingCandidates: false });
+  listen<{ album_url: string; complete?: boolean }>(
+    "album-candidates-done",
+    (event) => {
+      const albumUrl = event.payload.album_url;
+      if (event.payload.complete === false) {
+        incompleteCandidateUrls.add(albumUrl);
+        resolvedCandidatesByUrl.delete(albumUrl);
+        const { preview } = useAlbumPreviewStore.getState();
+        if (preview?.url === albumUrl) {
+          useAlbumPreviewStore.setState({
+            preview: { ...preview, candidates_resolved: false },
+            resolvingCandidates: false,
+          });
+        }
+        useNavigationStore
+          .getState()
+          .syncAlbumCandidates?.(albumUrl, (snapshot) => ({
+            preview: { ...snapshot, candidates_resolved: false },
+            resolvingCandidates: false,
+          }));
+        return;
       }
-      useNavigationStore.getState().syncAlbumCandidates?.(albumUrl, (snapshot) => ({
-        preview: { ...snapshot, candidates_resolved: false }, resolvingCandidates: false,
-      }));
-      return;
-    }
-    incompleteCandidateUrls.delete(albumUrl);
-    const cached = resolvedCandidatesByUrl.get(albumUrl) ?? {
-      tracks: {},
-      total_duration_ms: null,
-      done: true,
-    };
-    cached.done = true;
-    resolvedCandidatesByUrl.set(albumUrl, cached);
+      incompleteCandidateUrls.delete(albumUrl);
+      const cached = resolvedCandidatesByUrl.get(albumUrl) ?? {
+        tracks: {},
+        total_duration_ms: null,
+        done: true,
+      };
+      cached.done = true;
+      resolvedCandidatesByUrl.set(albumUrl, cached);
 
-    const { preview } = useAlbumPreviewStore.getState();
-    if (preview && preview.url === albumUrl) {
-      useAlbumPreviewStore.setState({ resolvingCandidates: false });
-    }
-    useNavigationStore.getState().syncAlbumCandidatesDone?.(albumUrl);
-  })?.catch(console.error);
+      const { preview } = useAlbumPreviewStore.getState();
+      if (preview && preview.url === albumUrl) {
+        useAlbumPreviewStore.setState({ resolvingCandidates: false });
+      }
+      useNavigationStore.getState().syncAlbumCandidatesDone?.(albumUrl);
+    },
+  )?.catch(console.error);
 }

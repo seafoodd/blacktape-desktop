@@ -1,4 +1,7 @@
-import type { DownloadProgress, TrackDownloadProgress } from "@/shared/store/downloadStore.ts";
+import type {
+  DownloadProgress,
+  TrackDownloadProgress,
+} from "@/shared/store/downloadStore.ts";
 import type { Song } from "@/shared/types.ts";
 
 interface Outcome {
@@ -19,17 +22,34 @@ export type DownloadEvent =
   | { type: "cancelled"; task_id: string }
   | { type: "track-cancelled"; task_id: string; track_index: number }
   | {
-    type: "metadata";
-    task_id: string;
-    title: string;
-    artist: string;
-    cover_url?: string;
-    release_year?: number;
-    tracks: { title: string; track_number?: number; disc_number?: number; url?: string }[];
-  }
-  | { type: "track-progress"; task_id: string; track_index: number; track_title: string; percent: number }
+      type: "metadata";
+      task_id: string;
+      title: string;
+      artist: string;
+      cover_url?: string;
+      release_year?: number;
+      tracks: {
+        title: string;
+        track_number?: number;
+        disc_number?: number;
+        url?: string;
+      }[];
+    }
+  | {
+      type: "track-progress";
+      task_id: string;
+      track_index: number;
+      track_title: string;
+      percent: number;
+    }
   | { type: "saved"; task_id: string; track_index: number; song: Song }
-  | { type: "progress"; task_id: string; current: number; total: number; track_title: string };
+  | {
+      type: "progress";
+      task_id: string;
+      current: number;
+      total: number;
+      track_title: string;
+    };
 
 /** Rust outcomes are final. Buffered transfer progress can only advance an active task. */
 export function reduceDownloadEvent(
@@ -44,7 +64,8 @@ export function reduceDownloadEvent(
     return next;
   }
   const terminal = task.status === "completed" || task.status === "failed";
-  if (terminal && event.type !== "completed" && event.type !== "failed") return active;
+  if (terminal && event.type !== "completed" && event.type !== "failed")
+    return active;
 
   let updated: DownloadProgress;
   switch (event.type) {
@@ -89,14 +110,17 @@ export function reduceDownloadEvent(
       updated = {
         ...task,
         tracks,
-        overallPercent: Math.round(tracks.reduce((sum, track) => sum + track.percent, 0) / tracks.length),
+        overallPercent: Math.round(
+          tracks.reduce((sum, track) => sum + track.percent, 0) / tracks.length,
+        ),
       };
       break;
     }
     case "track-progress":
     case "saved": {
       const tracks = [...task.tracks];
-      const title = event.type === "saved" ? event.song.title : event.track_title;
+      const title =
+        event.type === "saved" ? event.song.title : event.track_title;
       while (tracks.length <= event.track_index) {
         tracks.push({
           title: title || `Track ${tracks.length + 1}`,
@@ -112,13 +136,17 @@ export function reduceDownloadEvent(
       tracks[event.track_index] = {
         ...previous,
         title: title || previous.title,
-        percent: saved ? 100 : Math.max(previous.percent, Math.min(100, Math.max(0, percent))),
+        percent: saved
+          ? 100
+          : Math.max(previous.percent, Math.min(100, Math.max(0, percent))),
         status: saved ? "completed" : "downloading",
       };
       updated = {
         ...task,
         tracks,
-        overallPercent: Math.round(tracks.reduce((sum, track) => sum + track.percent, 0) / tracks.length),
+        overallPercent: Math.round(
+          tracks.reduce((sum, track) => sum + track.percent, 0) / tracks.length,
+        ),
       };
       break;
     }
@@ -129,9 +157,13 @@ export function reduceDownloadEvent(
         current: Math.max(task.current, event.current),
         total: event.total > 0 ? event.total : task.total,
         message: event.track_title,
-        overallPercent: task.tracks.length > 0 || event.total <= 0
-          ? task.overallPercent
-          : Math.max(task.overallPercent, Math.round(event.current / event.total * 100)),
+        overallPercent:
+          task.tracks.length > 0 || event.total <= 0
+            ? task.overallPercent
+            : Math.max(
+                task.overallPercent,
+                Math.round((event.current / event.total) * 100),
+              ),
       };
       break;
     case "completed":
@@ -141,13 +173,14 @@ export function reduceDownloadEvent(
         status: event.type,
         message: event.message,
         overallPercent: event.type === "completed" ? 100 : task.overallPercent,
-        tracks: event.tracks?.map((track) => ({
-          title: track.title,
-          percent: track.percent,
-          status: track.status,
-          trackNumber: track.track_number,
-          discNumber: track.disc_number,
-        })) ?? task.tracks,
+        tracks:
+          event.tracks?.map((track) => ({
+            title: track.title,
+            percent: track.percent,
+            status: track.status,
+            trackNumber: track.track_number,
+            discNumber: track.disc_number,
+          })) ?? task.tracks,
       };
       break;
   }

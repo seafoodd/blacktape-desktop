@@ -8,12 +8,21 @@ import {
   type DownloadState,
   type RemoteRef,
 } from "@/shared/lib/library/libraryIndex.ts";
-import { formatTotalDuration, formatTrackDuration } from "@/shared/lib/library/trackDuration.ts";
+import {
+  formatTotalDuration,
+  formatTrackDuration,
+} from "@/shared/lib/library/trackDuration.ts";
 import { sameUrl } from "@/shared/lib/remote/urlKey.ts";
-import { ItemType, type SearchSuggestion } from "@/shared/store/libraryStore.ts";
+import {
+  ItemType,
+  type SearchSuggestion,
+} from "@/shared/store/libraryStore.ts";
 import type { Platform } from "@/shared/types.ts";
 import { platformForUrl } from "@/shared/lib/remote/platforms.ts";
-import type { AudioCandidate, ReleaseEditionOption } from "@/shared/types/canonical.ts";
+import type {
+  AudioCandidate,
+  ReleaseEditionOption,
+} from "@/shared/types/canonical.ts";
 
 export interface AlbumTrackInfo {
   /** Position in the album (0-based, also for unavailable rows). */
@@ -51,11 +60,15 @@ export interface AlbumPreview {
   candidates_resolved?: boolean;
 }
 
-export function formatEditionSubtext(edition: Pick<ReleaseEditionOption, "year" | "track_count" | "format">): string {
+export function formatEditionSubtext(
+  edition: Pick<ReleaseEditionOption, "year" | "track_count" | "format">,
+): string {
   const parts: string[] = [];
   if (edition.year) parts.push(String(edition.year));
   if (edition.track_count > 0) {
-    parts.push(`${edition.track_count} ${edition.track_count === 1 ? "track" : "tracks"}`);
+    parts.push(
+      `${edition.track_count} ${edition.track_count === 1 ? "track" : "tracks"}`,
+    );
   }
   if (edition.format) parts.push(edition.format);
   return parts.join(" · ");
@@ -72,7 +85,15 @@ function normalizeMatchText(raw: string | null | undefined): string {
 export function isTrackRowActive(
   track: Pick<AlbumTrackInfo, "available" | "url" | "title" | "candidates">,
   localSongId: number | undefined,
-  currentSong: { id?: number; title?: string | null; album?: string | null; source_url?: string | null } | null | undefined,
+  currentSong:
+    | {
+        id?: number;
+        title?: string | null;
+        album?: string | null;
+        source_url?: string | null;
+      }
+    | null
+    | undefined,
   albumTitle?: string | null,
 ): boolean {
   if (!track.available || !currentSong) return false;
@@ -86,7 +107,9 @@ export function isTrackRowActive(
   const candidateMatched =
     !!currentSong.source_url &&
     (track.candidates?.some(
-      (c) => c.source.kind === "http_stream" && sameUrl(currentSong.source_url, c.source.url),
+      (c) =>
+        c.source.kind === "http_stream" &&
+        sameUrl(currentSong.source_url, c.source.url),
     ) ??
       false);
   if (candidateMatched) return true;
@@ -108,10 +131,18 @@ export function albumMetadataSourceBadge(
   if (src === "musicbrainz" || preview.url.startsWith("canonical:rg:")) {
     return { label: "MusicBrainz", kind: "musicbrainz" };
   }
-  if (src === "bandcamp" || src.startsWith("bandcamp") || String(preview.platform).toLowerCase() === "bandcamp") {
+  if (
+    src === "bandcamp" ||
+    src.startsWith("bandcamp") ||
+    String(preview.platform).toLowerCase() === "bandcamp"
+  ) {
     return { label: "Bandcamp", kind: "bandcamp" };
   }
-  if (src === "soundcloud" || src.startsWith("soundcloud") || String(preview.platform).toLowerCase() === "soundcloud") {
+  if (
+    src === "soundcloud" ||
+    src.startsWith("soundcloud") ||
+    String(preview.platform).toLowerCase() === "soundcloud"
+  ) {
     return { label: "SoundCloud", kind: "soundcloud" };
   }
   return { label: "YouTube", kind: "youtube" };
@@ -123,10 +154,16 @@ export interface EstimatedTrackQuality {
 }
 
 export function estimatedPlatformQuality(
-  preview: Pick<AlbumPreview, "platform" | "metadata_source" | "is_free_download">,
+  preview: Pick<
+    AlbumPreview,
+    "platform" | "metadata_source" | "is_free_download"
+  >,
   trackUrl: string,
 ): EstimatedTrackQuality {
-  const fallback = (preview.metadata_source ?? "").toLowerCase() === "musicbrainz" ? "youtube" : preview.platform;
+  const fallback =
+    (preview.metadata_source ?? "").toLowerCase() === "musicbrainz"
+      ? "youtube"
+      : preview.platform;
   const plat = platformForUrl(trackUrl, fallback);
 
   if (plat === "bandcamp") {
@@ -195,7 +232,9 @@ export function hasMetadataChanges(
   ) {
     return true;
   }
-  return preview.tracks.some((t) => t.title !== (original.trackTitles[t.index] ?? t.title));
+  return preview.tracks.some(
+    (t) => t.title !== (original.trackTitles[t.index] ?? t.title),
+  );
 }
 
 export interface AlbumPreviewFallbackMeta {
@@ -217,16 +256,22 @@ export const getAlbumPreview = (
     ...(skipMbUpgrade ? { skipMbUpgrade } : {}),
     ...(fallbackMeta?.artist ? { fallbackArtist: fallbackMeta.artist } : {}),
     ...(fallbackMeta?.title ? { fallbackTitle: fallbackMeta.title } : {}),
-    ...(fallbackMeta?.coverUrl ? { fallbackCoverUrl: fallbackMeta.coverUrl } : {}),
+    ...(fallbackMeta?.coverUrl
+      ? { fallbackCoverUrl: fallbackMeta.coverUrl }
+      : {}),
   });
 
 /** The tracks that can be selected and downloaded, in album order. */
-export function selectableTracks(preview: Pick<AlbumPreview, "tracks">): AlbumTrackInfo[] {
+export function selectableTracks(
+  preview: Pick<AlbumPreview, "tracks">,
+): AlbumTrackInfo[] {
   return preview.tracks.filter((t) => t.available && t.url !== "");
 }
 
 /** Indexes of the tracks that can be selected and downloaded, in album order. */
-export function selectableIndexes(preview: Pick<AlbumPreview, "tracks">): number[] {
+export function selectableIndexes(
+  preview: Pick<AlbumPreview, "tracks">,
+): number[] {
   return selectableTracks(preview).map((t) => t.index);
 }
 
@@ -241,7 +286,10 @@ export function selectedUrls(
 }
 
 /** "Download album", "Download track" or "Download 3 of 10 tracks". */
-export function downloadLabel(selectedCount: number, availableCount: number): string {
+export function downloadLabel(
+  selectedCount: number,
+  availableCount: number,
+): string {
   if (selectedCount === 0 || selectedCount >= availableCount) {
     return availableCount === 1 ? "Download track" : "Download album";
   }
@@ -268,14 +316,24 @@ export function albumAction(
 ): AlbumAction {
   const tracks = selectableTracks(preview);
   if (selectedCount > 0 || tracks.length === 0) {
-    return { kind: "download", label: downloadLabel(selectedCount, tracks.length) };
+    return {
+      kind: "download",
+      label: downloadLabel(selectedCount, tracks.length),
+    };
   }
-  const missing = tracks.filter((t) => (states[t.url] ?? "none") !== "downloaded").map((t) => t.url);
-  if (missing.length === 0) return { kind: "go-to-album", label: "Go to album" };
-  if (missing.length === tracks.length) return { kind: "download", label: downloadLabel(0, tracks.length) };
+  const missing = tracks
+    .filter((t) => (states[t.url] ?? "none") !== "downloaded")
+    .map((t) => t.url);
+  if (missing.length === 0)
+    return { kind: "go-to-album", label: "Go to album" };
+  if (missing.length === tracks.length)
+    return { kind: "download", label: downloadLabel(0, tracks.length) };
   return {
     kind: "download-missing",
-    label: missing.length === 1 ? "Download missing track" : "Download missing tracks",
+    label:
+      missing.length === 1
+        ? "Download missing track"
+        : "Download missing tracks",
     urls: missing,
   };
 }
@@ -285,7 +343,9 @@ export function albumMetaLine(
   preview: Pick<AlbumPreview, "year" | "genres" | "tracks"> &
     Partial<Pick<AlbumPreview, "total_duration_ms">>,
 ): string {
-  return [albumInfoLine(preview), trackCountLabel(preview)].filter((p) => p !== "").join(" · ");
+  return [albumInfoLine(preview), trackCountLabel(preview)]
+    .filter((p) => p !== "")
+    .join(" · ");
 }
 
 /** "10 tracks", "1 track", "10 tracks · 2 unavailable". */
@@ -298,7 +358,8 @@ export function trackCountLabel(preview: Pick<AlbumPreview, "tracks">): string {
 
 /** "2020 · Ambient, Drone · 1 hr 5 min" (parts that are missing are skipped). */
 export function albumInfoLine(
-  preview: Pick<AlbumPreview, "year" | "genres"> & Partial<Pick<AlbumPreview, "total_duration_ms">>,
+  preview: Pick<AlbumPreview, "year" | "genres"> &
+    Partial<Pick<AlbumPreview, "total_duration_ms">>,
 ): string {
   return [
     preview.year ? String(preview.year) : "",
@@ -329,7 +390,8 @@ export function platformForTrackUrl(
 
 /** The track as a search item, so the stream button can play it (and queue the tracks after it). */
 export function trackAsStreamItem(
-  preview: Pick<AlbumPreview, "platform" | "title" | "artist" | "cover_url"> & Partial<Pick<AlbumPreview, "url">>,
+  preview: Pick<AlbumPreview, "platform" | "title" | "artist" | "cover_url"> &
+    Partial<Pick<AlbumPreview, "url">>,
   track: AlbumTrackInfo,
 ): SearchSuggestion {
   return {
@@ -340,13 +402,18 @@ export function trackAsStreamItem(
     album_url: preview.url,
     item_url_path: track.url,
     img: preview.cover_url ?? "",
-    duration: typeof track.duration_ms === "number" ? Math.round(track.duration_ms / 1000) : undefined,
+    duration:
+      typeof track.duration_ms === "number"
+        ? Math.round(track.duration_ms / 1000)
+        : undefined,
     platform: platformForTrackUrl(track.url, preview.platform, track),
   };
 }
 
 /** Library-index refs of the selectable tracks (what the status hooks are asked about). */
-export function trackRefs(preview: Pick<AlbumPreview, "platform" | "artist" | "title" | "tracks">): RemoteRef[] {
+export function trackRefs(
+  preview: Pick<AlbumPreview, "platform" | "artist" | "title" | "tracks">,
+): RemoteRef[] {
   return selectableTracks(preview).map((t) => ({
     platform: preview.platform,
     url: t.url,
@@ -364,7 +431,9 @@ export function albumLibraryState(
   preview: Pick<AlbumPreview, "tracks">,
   states: Readonly<Record<string, DownloadState>>,
 ): DownloadState {
-  return albumStateFromTracks(selectableTracks(preview).map((t) => states[t.url] ?? "none"));
+  return albumStateFromTracks(
+    selectableTracks(preview).map((t) => states[t.url] ?? "none"),
+  );
 }
 
 /** Progress of a download task that serves some rows of this page. */
@@ -373,7 +442,11 @@ export type TrackTaskState =
   | { phase: "done" };
 
 /** Download task statuses that still do work (the library keeps other tasks only as history). */
-const RUNNING_STATUSES: ReadonlySet<string> = new Set(["idle", "downloading", "processing"]);
+const RUNNING_STATUSES: ReadonlySet<string> = new Set([
+  "idle",
+  "downloading",
+  "processing",
+]);
 
 const clampPercent = (value: number): number =>
   Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value))) : 0;
@@ -381,7 +454,12 @@ const clampPercent = (value: number): number =>
 export interface ActiveDownloadInfo {
   status: string;
   overallPercent: number;
-  tracks?: readonly { title: string; percent: number; status: string; trackNumber?: number }[];
+  tracks?: readonly {
+    title: string;
+    percent: number;
+    status: string;
+    trackNumber?: number;
+  }[];
   placement?: { title: string; track_number: number | null };
   trackUrls?: readonly string[];
   url?: string;
@@ -431,7 +509,9 @@ export function trackTaskStates(
         if (pTrack) {
           const title = pTrack.title.trim().toLowerCase();
           const num = pTrack.track_number ?? pTrack.index + 1;
-          let foundIdx = task.tracks.findIndex((t) => t.title.trim().toLowerCase() === title);
+          let foundIdx = task.tracks.findIndex(
+            (t) => t.title.trim().toLowerCase() === title,
+          );
           if (foundIdx < 0) {
             foundIdx = task.tracks.findIndex((t) => t.trackNumber === num);
           }
@@ -441,20 +521,40 @@ export function trackTaskStates(
               continue;
             }
             if (found.status === "completed" || found.percent >= 100) {
-              out[url] = { phase: "running", taskId, trackIndex: foundIdx, percent: 100 };
+              out[url] = {
+                phase: "running",
+                taskId,
+                trackIndex: foundIdx,
+                percent: 100,
+              };
             } else {
-              out[url] = { phase: "running", taskId, trackIndex: foundIdx, percent: clampPercent(found.percent) };
+              out[url] = {
+                phase: "running",
+                taskId,
+                trackIndex: foundIdx,
+                percent: clampPercent(found.percent),
+              };
             }
             continue;
           } else {
             // Track belongs to the download but hasn't started yet
-            out[url] = { phase: "running", taskId, trackIndex: urlIdx, percent: 0 };
+            out[url] = {
+              phase: "running",
+              taskId,
+              trackIndex: urlIdx,
+              percent: 0,
+            };
             continue;
           }
         }
       }
 
-      out[url] = { phase: "running", taskId, trackIndex: urlIdx, percent: clampPercent(task.overallPercent) };
+      out[url] = {
+        phase: "running",
+        taskId,
+        trackIndex: urlIdx,
+        percent: clampPercent(task.overallPercent),
+      };
     }
   }
 
@@ -477,8 +577,10 @@ export function trackRowStatus(
   task: TrackTaskState | undefined,
 ): TrackRowStatus {
   if (!track.available || track.url === "") return { kind: "unavailable" };
-  if (libraryState === "downloaded" || task?.phase === "done") return { kind: "downloaded" };
-  if (task?.phase === "running") return { kind: "running", percent: task.percent };
+  if (libraryState === "downloaded" || task?.phase === "done")
+    return { kind: "downloaded" };
+  if (task?.phase === "running")
+    return { kind: "running", percent: task.percent };
   return { kind: "download" };
 }
 
@@ -500,7 +602,10 @@ function selectedTrackCandidate(
 /** Human-readable mismatch summary when a candidate is not a strict match; null when strict. Pure. */
 export function candidateMatchWarning(
   track: Pick<AlbumTrackInfo, "title" | "duration_ms">,
-  cand: Pick<AudioCandidate, "is_strict_match" | "matched_title" | "matched_artist" | "duration_ms">,
+  cand: Pick<
+    AudioCandidate,
+    "is_strict_match" | "matched_title" | "matched_artist" | "duration_ms"
+  >,
 ): string | null {
   if (cand.is_strict_match) return null;
   const details: string[] = [];
@@ -512,9 +617,13 @@ export function candidateMatchWarning(
     }
   }
   if (track.duration_ms && track.duration_ms > 0 && cand.duration_ms > 0) {
-    const deltaSecs = Math.round(Math.abs(cand.duration_ms - track.duration_ms) / 1000);
+    const deltaSecs = Math.round(
+      Math.abs(cand.duration_ms - track.duration_ms) / 1000,
+    );
     if (deltaSecs >= 4) {
-      details.push(`${formatTrackDuration(cand.duration_ms)} vs ${formatTrackDuration(track.duration_ms)}`);
+      details.push(
+        `${formatTrackDuration(cand.duration_ms)} vs ${formatTrackDuration(track.duration_ms)}`,
+      );
     }
   }
   return details.length > 0
@@ -545,13 +654,19 @@ export function upgradableAlbumTracks<
   preview: Pick<AlbumPreview, "tracks">,
   localTracks: Readonly<Record<string, TLocal>>,
 ): Array<{ track: AlbumTrackInfo; local: TLocal; candidate: AudioCandidate }> {
-  const out: Array<{ track: AlbumTrackInfo; local: TLocal; candidate: AudioCandidate }> = [];
+  const out: Array<{
+    track: AlbumTrackInfo;
+    local: TLocal;
+    candidate: AudioCandidate;
+  }> = [];
   for (const track of selectableTracks(preview)) {
     const local = localTracks[track.url];
     if (!local) continue;
     const candidate = selectedTrackCandidate(track);
     if (!candidate) continue;
-    if (audioTierRank(candidate.quality_tier) > audioTierRank(local.quality_tier)) {
+    if (
+      audioTierRank(candidate.quality_tier) > audioTierRank(local.quality_tier)
+    ) {
       out.push({ track, local, candidate });
     }
   }
@@ -562,9 +677,17 @@ export function upgradableAlbumTracks<
 export function unverifiedTracksForDownload(
   preview: Pick<AlbumPreview, "tracks">,
   targetUrls?: readonly string[],
-): Array<{ track: AlbumTrackInfo; candidate: AudioCandidate; warning: string }> {
+): Array<{
+  track: AlbumTrackInfo;
+  candidate: AudioCandidate;
+  warning: string;
+}> {
   const urlSet = targetUrls ? new Set(targetUrls) : null;
-  const out: Array<{ track: AlbumTrackInfo; candidate: AudioCandidate; warning: string }> = [];
+  const out: Array<{
+    track: AlbumTrackInfo;
+    candidate: AudioCandidate;
+    warning: string;
+  }> = [];
   for (const track of selectableTracks(preview)) {
     if (urlSet && !urlSet.has(track.url)) continue;
     const cand = selectedTrackCandidate(track);
@@ -590,13 +713,22 @@ export function partitionEditions(
   selectedReleaseId: string | null | undefined,
   showAll: boolean,
 ): PartitionedEditions {
-  const mb = editions.filter((e) => !e.source_kind || e.source_kind === "musicbrainz");
-  const platformEditions = editions.filter((e) => e.source_kind && e.source_kind !== "musicbrainz");
-  const primary = mb.filter((e) => !e.is_alternate || (selectedReleaseId != null && e.id === selectedReleaseId));
+  const mb = editions.filter(
+    (e) => !e.source_kind || e.source_kind === "musicbrainz",
+  );
+  const platformEditions = editions.filter(
+    (e) => e.source_kind && e.source_kind !== "musicbrainz",
+  );
+  const primary = mb.filter(
+    (e) =>
+      !e.is_alternate ||
+      (selectedReleaseId != null && e.id === selectedReleaseId),
+  );
   const useAll = showAll || primary.length === 0;
   return {
     visibleMb: useAll ? mb : primary,
-    hiddenMbCount: primary.length === 0 ? 0 : Math.max(0, mb.length - primary.length),
+    hiddenMbCount:
+      primary.length === 0 ? 0 : Math.max(0, mb.length - primary.length),
     platformEditions,
   };
 }

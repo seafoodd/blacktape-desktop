@@ -42,7 +42,10 @@ describe("remoteTrackDownloadParams", () => {
 
   it("sends a track with an album url through the album pipeline with only that track", () => {
     const params = remoteTrackDownloadParams(
-      track({ album_url: "https://band.bandcamp.com/album/record", url: "https://band.bandcamp.com/track/a" }),
+      track({
+        album_url: "https://band.bandcamp.com/album/record",
+        url: "https://band.bandcamp.com/track/a",
+      }),
     );
     expect(params.downloadType).toBe(ItemType.Album);
     expect(params.url).toBe("https://band.bandcamp.com/album/record");
@@ -51,16 +54,22 @@ describe("remoteTrackDownloadParams", () => {
   });
 
   it("uses the track title as the album title when the album name is unknown", () => {
-    const params = remoteTrackDownloadParams(track({ album_url: "https://a.test/album/x", album: null }));
+    const params = remoteTrackDownloadParams(
+      track({ album_url: "https://a.test/album/x", album: null }),
+    );
     expect(params.title).toBe("Song");
   });
 
   it("maps a missing cover to an undefined coverUrl", () => {
-    expect(remoteTrackDownloadParams(track({ cover: null })).coverUrl).toBeUndefined();
+    expect(
+      remoteTrackDownloadParams(track({ cover: null })).coverUrl,
+    ).toBeUndefined();
   });
 
   it("keeps the platform of the track", () => {
-    expect(remoteTrackDownloadParams(track({ platform: "youtube" })).platform).toBe("youtube");
+    expect(
+      remoteTrackDownloadParams(track({ platform: "youtube" })).platform,
+    ).toBe("youtube");
   });
 });
 
@@ -80,17 +89,26 @@ describe("buildRemoteTrackMenu", () => {
   });
 
   it("names the platform in the open item", () => {
-    expect(buildRemoteTrackMenu(track({ platform: "soundcloud" }), {}, makeActions())[6].label).toBe(
-      "Open on SoundCloud",
-    );
-    expect(buildRemoteTrackMenu(track({ platform: "youtube" }), {}, makeActions())[6].label).toBe(
-      "Open on YouTube",
-    );
+    expect(
+      buildRemoteTrackMenu(
+        track({ platform: "soundcloud" }),
+        {},
+        makeActions(),
+      )[6].label,
+    ).toBe("Open on SoundCloud");
+    expect(
+      buildRemoteTrackMenu(track({ platform: "youtube" }), {}, makeActions())[6]
+        .label,
+    ).toBe("Open on YouTube");
   });
 
   it("shows a disabled-looking Downloaded item without an action when the track is downloaded", () => {
     const actions = makeActions();
-    const items = buildRemoteTrackMenu(track(), { downloadState: "downloaded" }, actions);
+    const items = buildRemoteTrackMenu(
+      track(),
+      { downloadState: "downloaded" },
+      actions,
+    );
     expect(items[0].label).toBe("Downloaded");
     expect(items[0].disabled).toBe(true);
     expect(items[0].action).toBeUndefined();
@@ -98,13 +116,20 @@ describe("buildRemoteTrackMenu", () => {
   });
 
   it("keeps Download for a partly downloaded or unknown track", () => {
-    expect(buildRemoteTrackMenu(track(), { downloadState: "partial" }, makeActions())[0].label).toBe(
+    expect(
+      buildRemoteTrackMenu(
+        track(),
+        { downloadState: "partial" },
+        makeActions(),
+      )[0].label,
+    ).toBe("Download");
+    expect(
+      buildRemoteTrackMenu(track(), { downloadState: "none" }, makeActions())[0]
+        .label,
+    ).toBe("Download");
+    expect(buildRemoteTrackMenu(track(), {}, makeActions())[0].label).toBe(
       "Download",
     );
-    expect(buildRemoteTrackMenu(track(), { downloadState: "none" }, makeActions())[0].label).toBe(
-      "Download",
-    );
-    expect(buildRemoteTrackMenu(track(), {}, makeActions())[0].label).toBe("Download");
   });
 
   it("Download calls the download action with the track", () => {
@@ -133,19 +158,25 @@ describe("buildRemoteTrackMenu", () => {
   it("Copy link passes the track url", () => {
     const actions = makeActions();
     buildRemoteTrackMenu(track(), {}, actions)[5].action?.();
-    expect(actions.copyLink).toHaveBeenCalledWith("https://band.bandcamp.com/track/song");
+    expect(actions.copyLink).toHaveBeenCalledWith(
+      "https://band.bandcamp.com/track/song",
+    );
   });
 
   it("Open on the platform passes the track url", () => {
     const actions = makeActions();
     buildRemoteTrackMenu(track(), {}, actions)[6].action?.();
-    expect(actions.openOnPlatform).toHaveBeenCalledWith("https://band.bandcamp.com/track/song");
+    expect(actions.openOnPlatform).toHaveBeenCalledWith(
+      "https://band.bandcamp.com/track/song",
+    );
   });
 
   it("does not depend on the album url for the menu items (only Download uses it)", () => {
-    const labels = buildRemoteTrackMenu(track({ album_url: "https://a.test/album/x" }), {}, makeActions()).map(
-      (i) => i.label,
-    );
+    const labels = buildRemoteTrackMenu(
+      track({ album_url: "https://a.test/album/x" }),
+      {},
+      makeActions(),
+    ).map((i) => i.label);
     expect(labels).toHaveLength(7);
   });
 
@@ -176,7 +207,11 @@ describe("buildRemoteTrackMenu", () => {
   });
 
   it("Download as… is left out of a downloaded track, which has only the disabled Downloaded item", () => {
-    const labels = buildRemoteTrackMenu(track(), { downloadState: "downloaded" }, makeActions()).map((i) => i.label);
+    const labels = buildRemoteTrackMenu(
+      track(),
+      { downloadState: "downloaded" },
+      makeActions(),
+    ).map((i) => i.label);
     expect(labels).not.toContain("Download as…");
     expect(labels).toContain("Downloaded");
     expect(labels).toHaveLength(6);
@@ -188,6 +223,11 @@ describe("buildRemoteTrackMenu", () => {
       { extraItems: [{ label: "Extra", action: () => {} }] },
       makeActions(),
     );
-    expect(items.map((i) => i.label).slice(0, 4)).toEqual(["Extra", "", "Download", "Download as…"]);
+    expect(items.map((i) => i.label).slice(0, 4)).toEqual([
+      "Extra",
+      "",
+      "Download",
+      "Download as…",
+    ]);
   });
 });

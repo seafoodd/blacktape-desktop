@@ -71,7 +71,9 @@ describe("artist refresh and navigation share one request guard", () => {
     ]);
   });
   it("preserves existing albums on a refresh failure and accepts an empty result after retrying", async () => {
-    fetchAlbums.mockRejectedValueOnce(new Error("Could not read the library")).mockResolvedValueOnce([]);
+    fetchAlbums
+      .mockRejectedValueOnce(new Error("Could not read the library"))
+      .mockResolvedValueOnce([]);
 
     await useLibraryStore.getState().refreshAlbums();
     expect(useLibraryStore.getState()).toMatchObject({

@@ -19,9 +19,12 @@ export const CHECK_INTERVAL_OPTIONS: { hours: number; label: string }[] = [
 
 /** The stored value as one of the options; anything else (missing, garbage, removed option) is the default. Pure. */
 export function parseCheckInterval(raw: string | null | undefined): number {
-  if (raw === null || raw === undefined || raw.trim() === "") return DEFAULT_CHECK_INTERVAL_HOURS;
+  if (raw === null || raw === undefined || raw.trim() === "")
+    return DEFAULT_CHECK_INTERVAL_HOURS;
   const hours = Number(raw);
-  return CHECK_INTERVAL_OPTIONS.some((o) => o.hours === hours) ? hours : DEFAULT_CHECK_INTERVAL_HOURS;
+  return CHECK_INTERVAL_OPTIONS.some((o) => o.hours === hours)
+    ? hours
+    : DEFAULT_CHECK_INTERVAL_HOURS;
 }
 
 /** Milliseconds between periodic checks, or null when there are none. Pure. */

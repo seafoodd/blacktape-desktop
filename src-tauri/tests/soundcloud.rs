@@ -8,9 +8,11 @@
 use blacktape_desktop_lib::db::db::Database;
 use blacktape_desktop_lib::download::album::download_album_cover;
 use blacktape_desktop_lib::download::post_processor::process_and_move_track;
-use blacktape_desktop_lib::platforms::soundcloud::download::{parse_album_with_skipped, parse_track};
 use blacktape_desktop_lib::download::ytdlp::soundcloud_format_args;
 use blacktape_desktop_lib::download::TrackDownload;
+use blacktape_desktop_lib::platforms::soundcloud::download::{
+    parse_album_with_skipped, parse_track,
+};
 use blacktape_desktop_lib::platforms::soundcloud::{api_get, ScCollection, ScTrack};
 use blacktape_desktop_lib::types::{Platform, Song};
 use blacktape_desktop_lib::utils::sanitize_fs;
@@ -45,10 +47,11 @@ async fn live_parse_track() {
 #[tokio::test]
 #[ignore]
 async fn live_parse_set_skips_previews() {
-    let (album, skipped) =
-        parse_album_with_skipped("https://soundcloud.com/the-concept-band/sets/the-royal-concept-ep")
-            .await
-            .expect("parse_album failed");
+    let (album, skipped) = parse_album_with_skipped(
+        "https://soundcloud.com/the-concept-band/sets/the-royal-concept-ep",
+    )
+    .await
+    .expect("parse_album failed");
     println!("kept {} tracks, skipped {:?}", album.tracks.len(), skipped);
     assert!(!album.tracks.is_empty());
 }
@@ -68,7 +71,9 @@ fn ytdlp_binary() -> PathBuf {
         return PathBuf::from(p);
     }
     let local = std::env::var("LOCALAPPDATA").expect("LOCALAPPDATA not set");
-    PathBuf::from(local).join("dev.seafood.blacktape").join("yt-dlp.exe")
+    PathBuf::from(local)
+        .join("dev.seafood.blacktape")
+        .join("yt-dlp.exe")
 }
 
 /// Same base arguments as `ytdlp::download_track_internal`, plus the shared SoundCloud ones.
@@ -106,7 +111,10 @@ fn run_ytdlp(url: &str, temp_dir: &Path, index: usize) -> PathBuf {
         .filter_map(|e| e.ok().map(|e| e.path()))
         .find(|p| {
             p.file_stem().and_then(|s| s.to_str()) == Some(&index.to_string())
-                && !matches!(p.extension().and_then(|e| e.to_str()), Some("part" | "ytdl"))
+                && !matches!(
+                    p.extension().and_then(|e| e.to_str()),
+                    Some("part" | "ytdl")
+                )
         })
         .unwrap_or_else(|| panic!("no output file for {url}"))
 }
@@ -128,8 +136,15 @@ fn import(
         .map(|(i, t)| {
             let file = run_ytdlp(&t.url, temp_dir, i + 1);
             println!("downloaded {} -> {:?}", t.title, file);
-            process_and_move_track(&file, t, target_dir, cover, covers_dir, Platform::Soundcloud)
-                .expect("post-processing failed")
+            process_and_move_track(
+                &file,
+                t,
+                target_dir,
+                cover,
+                covers_dir,
+                Platform::Soundcloud,
+            )
+            .expect("post-processing failed")
         })
         .collect()
 }
@@ -160,13 +175,20 @@ async fn live_download_track_and_set_into_library() {
             .map(|_| single_dir.join("cover.jpg")),
         None => None,
     };
-    let single = import(&[track], &single_dir, &temp.join("single"), &covers, cover.as_deref());
+    let single = import(
+        &[track],
+        &single_dir,
+        &temp.join("single"),
+        &covers,
+        cover.as_deref(),
+    );
 
     // Short set: 6 tracks, of which 3 are Go+ previews and must be skipped.
-    let (album, skipped) =
-        parse_album_with_skipped("https://soundcloud.com/the-concept-band/sets/the-royal-concept-ep")
-            .await
-            .expect("parse_album failed");
+    let (album, skipped) = parse_album_with_skipped(
+        "https://soundcloud.com/the-concept-band/sets/the-royal-concept-ep",
+    )
+    .await
+    .expect("parse_album failed");
     assert_eq!(skipped.len(), 3, "{skipped:?}");
     let album_dir = lib
         .join(sanitize_fs(&album.album_artist))
@@ -182,7 +204,13 @@ async fn live_download_track_and_set_into_library() {
     let set_temp = temp.join("set");
     std::fs::create_dir_all(&set_temp).unwrap();
     std::fs::create_dir_all(temp.join("single")).ok();
-    let set = import(&album.tracks, &album_dir, &set_temp, &covers, album_cover.as_deref());
+    let set = import(
+        &album.tracks,
+        &album_dir,
+        &set_temp,
+        &covers,
+        album_cover.as_deref(),
+    );
 
     let all: Vec<Song> = single.into_iter().chain(set).collect();
     for s in &all {
@@ -197,14 +225,25 @@ async fn live_download_track_and_set_into_library() {
             s.path
         );
         // Full length, not a 30 s preview.
-        assert!(s.duration_ms > 120_000, "{} is only {} ms", s.title, s.duration_ms);
+        assert!(
+            s.duration_ms > 120_000,
+            "{} is only {} ms",
+            s.title,
+            s.duration_ms
+        );
         assert_eq!(s.source, Platform::Soundcloud);
         assert!(s.source_item_id.is_some());
         assert!(Path::new(&s.path).exists());
     }
-    assert!(all[0].duration_ms.abs_diff(213_890) < 2_000, "{}", all[0].duration_ms);
+    assert!(
+        all[0].duration_ms.abs_diff(213_890) < 2_000,
+        "{}",
+        all[0].duration_ms
+    );
 
-    db.insert_songs(all.clone()).await.expect("db insert failed");
+    db.insert_songs(all.clone())
+        .await
+        .expect("db insert failed");
     let stored = db.get_all_songs().await.unwrap();
     assert_eq!(stored.len(), all.len());
     assert!(stored.iter().all(|s| s.source == Platform::Soundcloud));

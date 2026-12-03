@@ -18,10 +18,17 @@ export function formatFolderDisplay(folder: string | null | undefined): string {
 }
 
 export function stepTitle(step: OnboardingStep): string {
-  return ["Welcome to Blacktape", "Help Improve Blacktape", "Default Download Quality"][step - 1];
+  return [
+    "Welcome to Blacktape",
+    "Help Improve Blacktape",
+    "Default Download Quality",
+  ][step - 1];
 }
 
 export function stepSubtitle(step: OnboardingStep): string {
-  return ["Fast, local music player and streamer", "Crash reports & anonymous diagnostics",
-    "Choose what Quick Download looks for first"][step - 1];
+  return [
+    "Fast, local music player and streamer",
+    "Crash reports & anonymous diagnostics",
+    "Choose what Quick Download looks for first",
+  ][step - 1];
 }

@@ -16,16 +16,23 @@ function stubWindow() {
   const addEventListener = vi.fn((type: string, listener: StorageListener) => {
     if (type === "storage") storageListeners.add(listener);
   });
-  const removeEventListener = vi.fn((type: string, listener: StorageListener) => {
-    if (type === "storage") storageListeners.delete(listener);
-  });
+  const removeEventListener = vi.fn(
+    (type: string, listener: StorageListener) => {
+      if (type === "storage") storageListeners.delete(listener);
+    },
+  );
   vi.stubGlobal("window", { addEventListener, removeEventListener });
 
   const dispatchStorage = (key: string | null) => {
     storageListeners.forEach((listener) => listener({ key } as StorageEvent));
   };
 
-  return { addEventListener, removeEventListener, dispatchStorage, listenerCount: () => storageListeners.size };
+  return {
+    addEventListener,
+    removeEventListener,
+    dispatchStorage,
+    listenerCount: () => storageListeners.size,
+  };
 }
 
 function stubLocalStorage() {
@@ -106,7 +113,10 @@ describe("writeSearchProgressStyle", () => {
 
     writeSearchProgressStyle("dashboard");
 
-    expect(storage.setItem).toHaveBeenCalledWith(SEARCH_PROGRESS_STYLE_KEY, "dashboard");
+    expect(storage.setItem).toHaveBeenCalledWith(
+      SEARCH_PROGRESS_STYLE_KEY,
+      "dashboard",
+    );
   });
 
   it("notifies the subscribers of this window", () => {

@@ -53,9 +53,10 @@ export function parseWordTags(content: string): {
     });
   }
 
-  const text = (words.length > 0
-    ? words.map((w) => w.text).join(" ")
-    : content.replace(WORD_TAG_REGEX, "")
+  const text = (
+    words.length > 0
+      ? words.map((w) => w.text).join(" ")
+      : content.replace(WORD_TAG_REGEX, "")
   ).trim();
   return words.length > 0 ? { text, words } : { text };
 }

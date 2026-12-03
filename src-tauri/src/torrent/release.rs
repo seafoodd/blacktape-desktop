@@ -176,7 +176,10 @@ static DISC_TRACK_PREFIX: LazyLock<regex::Regex> =
 static TRACK_PREFIX: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r"^([0-9]{1,3})[ ._-]+(.+)$").unwrap());
 
-pub(super) fn track_title<'a>(folders: &[String], stem: &'a str) -> (Option<u32>, Option<u32>, &'a str) {
+pub(super) fn track_title<'a>(
+    folders: &[String],
+    stem: &'a str,
+) -> (Option<u32>, Option<u32>, &'a str) {
     let stem = stem.trim();
     let disc = folders.iter().rev().find_map(|folder| {
         let captures = DISC_FOLDER.captures(folder.trim())?;
@@ -218,17 +221,20 @@ mod tests {
 
     #[test]
     fn finder_sidecars_are_not_audio_tracks() {
-        let files = [("01 Romantic Theory.mp3", 7_000_000), ("._01 Romantic Theory.mp3", 4096)]
-            .into_iter()
-            .enumerate()
-            .map(|(index, (name, length))| RawFile {
-                index,
-                components: vec![name.into()],
-                path: name.into(),
-                length,
-                padding: false,
-            })
-            .collect();
+        let files = [
+            ("01 Romantic Theory.mp3", 7_000_000),
+            ("._01 Romantic Theory.mp3", 4096),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(index, (name, length))| RawFile {
+            index,
+            components: vec![name.into()],
+            path: name.into(),
+            length,
+            padding: false,
+        })
+        .collect();
         let release = analyze_release(String::new(), "Monomania".into(), 7_004_096, files);
         assert_eq!(release.tracks.len(), 1);
         assert_eq!(release.tracks[0].title, "Romantic Theory");

@@ -24,20 +24,27 @@ export const DEFAULT_KEYMAPS: KeymapConfig = {
   mouseNavEnabled: true,
 };
 
-export type KeymapAction = "search" | "playPause" | "dismiss" | "navBack" | "navForward";
+export type KeymapAction =
+  "search" | "playPause" | "dismiss" | "navBack" | "navForward";
 
-export const KEYMAP_ACTION_LABELS: Record<KeymapAction, { name: string; description: string }> = {
+export const KEYMAP_ACTION_LABELS: Record<
+  KeymapAction,
+  { name: string; description: string }
+> = {
   search: {
     name: "Focus Search Bar",
-    description: "Focus and select the main search input to find music online or in library",
+    description:
+      "Focus and select the main search input to find music online or in library",
   },
   playPause: {
     name: "Play / Pause",
-    description: "Toggle playback of current track (when not typing in a text field)",
+    description:
+      "Toggle playback of current track (when not typing in a text field)",
   },
   dismiss: {
     name: "Dismiss / Close",
-    description: "Close open modals, cancel search suggestions, or clear active selections",
+    description:
+      "Close open modals, cancel search suggestions, or clear active selections",
   },
   navBack: {
     name: "Navigate Back",
@@ -84,7 +91,10 @@ export function formatKeyCombo(combo: KeyCombo | undefined): string {
   return parts.join(" + ");
 }
 
-export function matchesKeyCombo(e: KeyboardEvent, combo: KeyCombo | undefined): boolean {
+export function matchesKeyCombo(
+  e: KeyboardEvent,
+  combo: KeyCombo | undefined,
+): boolean {
   if (!combo || !combo.key) return false;
 
   const requiresCtrl = Boolean(combo.ctrl);

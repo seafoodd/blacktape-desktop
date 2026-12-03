@@ -14,23 +14,24 @@ import { DEFAULT_FILTERS, DEFAULT_SORT } from "./searchPageFilters.ts";
 
 type Handler = (ev: { payload: unknown }) => void;
 
-const { searchFullMock, getArtistProfileMock, listenMock, listeners } = vi.hoisted(() => {
-  const listeners = new Map<string, Set<Handler>>();
-  const listenMock = vi.fn(async (event: string, handler: Handler) => {
-    const handlers = listeners.get(event) ?? new Set<Handler>();
-    handlers.add(handler);
-    listeners.set(event, handlers);
-    return () => {
-      handlers.delete(handler);
+const { searchFullMock, getArtistProfileMock, listenMock, listeners } =
+  vi.hoisted(() => {
+    const listeners = new Map<string, Set<Handler>>();
+    const listenMock = vi.fn(async (event: string, handler: Handler) => {
+      const handlers = listeners.get(event) ?? new Set<Handler>();
+      handlers.add(handler);
+      listeners.set(event, handlers);
+      return () => {
+        handlers.delete(handler);
+      };
+    });
+    return {
+      searchFullMock: vi.fn(),
+      getArtistProfileMock: vi.fn(),
+      listenMock,
+      listeners,
     };
   });
-  return {
-    searchFullMock: vi.fn(),
-    getArtistProfileMock: vi.fn(),
-    listenMock,
-    listeners,
-  };
-});
 
 vi.mock("@/shared/lib/search/searchFull.ts", () => ({
   searchFull: searchFullMock,
@@ -79,7 +80,7 @@ const profileFixture = (name: string): ArtistProfile => ({
   banner: null,
   subscribers: 7_210_000,
   monthly_audience: null,
-    followers: null,
+  followers: null,
   description: null,
   location: null,
   top_songs: [],
@@ -106,7 +107,8 @@ function deferred<T>(): Deferred<T> {
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 const store = () => useSearchPageStore.getState();
-const section = (kind: SearchKind) => useSearchPageStore.getState().sections[kind];
+const section = (kind: SearchKind) =>
+  useSearchPageStore.getState().sections[kind];
 
 const SEARCH_PLATFORMS = ["youtube", "bandcamp", "soundcloud"];
 
@@ -134,7 +136,9 @@ describe("open", () => {
     expect(useLibraryStore.getState().activeView).toBe("SEARCH_RESULTS");
     expect(searchFullMock).toHaveBeenCalledTimes(3);
     const kinds = searchFullMock.mock.calls.map((call) => call[0].kind).sort();
-    expect(kinds).toEqual([ItemType.Album, ItemType.Artist, ItemType.Track].sort());
+    expect(kinds).toEqual(
+      [ItemType.Album, ItemType.Artist, ItemType.Track].sort(),
+    );
     for (const [args] of searchFullMock.mock.calls) {
       expect(args.query).toBe("daft punk");
       expect(args.platforms).toEqual(SEARCH_PLATFORMS);
@@ -164,7 +168,10 @@ describe("open", () => {
     await flush();
 
     expect(store().query).toBe("radiohead");
-    expect(store().filters).toEqual({ ...DEFAULT_FILTERS, tab: ItemType.Album });
+    expect(store().filters).toEqual({
+      ...DEFAULT_FILTERS,
+      tab: ItemType.Album,
+    });
     await flush();
   });
 
@@ -197,16 +204,20 @@ describe("first page results", () => {
   it("stores items, cursor, has_more and warning messages per section", async () => {
     const t1 = item({ item_type: ItemType.Track });
     const t2 = item({ item_type: ItemType.Track });
-    searchFullMock.mockImplementation(async ({ kind }: { kind: SearchKind }) => {
-      if (kind === ItemType.Track) {
-        return page([t1, t2], {
-          next_cursor: { youtube: "tok-1" },
-          has_more: true,
-          warnings: [{ platform: "bandcamp", message: "Bandcamp unavailable" }],
-        });
-      }
-      return page([]);
-    });
+    searchFullMock.mockImplementation(
+      async ({ kind }: { kind: SearchKind }) => {
+        if (kind === ItemType.Track) {
+          return page([t1, t2], {
+            next_cursor: { youtube: "tok-1" },
+            has_more: true,
+            warnings: [
+              { platform: "bandcamp", message: "Bandcamp unavailable" },
+            ],
+          });
+        }
+        return page([]);
+      },
+    );
 
     store().open("daft punk");
     await flush();
@@ -223,7 +234,9 @@ describe("first page results", () => {
   });
 
   it("treats has_more without a cursor as no more pages", async () => {
-    searchFullMock.mockResolvedValue(page([item()], { has_more: true, next_cursor: null }));
+    searchFullMock.mockResolvedValue(
+      page([item()], { has_more: true, next_cursor: null }),
+    );
     store().open("x y");
     await flush();
     expect(section(ItemType.Track).hasMore).toBe(false);
@@ -231,10 +244,12 @@ describe("first page results", () => {
 
   it("a failed section does not affect the others", async () => {
     const track = item({ item_type: ItemType.Track });
-    searchFullMock.mockImplementation(async ({ kind }: { kind: SearchKind }) => {
-      if (kind === ItemType.Album) throw "boom";
-      return page(kind === ItemType.Track ? [track] : []);
-    });
+    searchFullMock.mockImplementation(
+      async ({ kind }: { kind: SearchKind }) => {
+        if (kind === ItemType.Album) throw "boom";
+        return page(kind === ItemType.Track ? [track] : []);
+      },
+    );
 
     store().open("daft punk");
     await flush();
@@ -247,11 +262,13 @@ describe("first page results", () => {
   });
 
   it("reads the message of an Error rejection and falls back for unknown errors", async () => {
-    searchFullMock.mockImplementation(async ({ kind }: { kind: SearchKind }) => {
-      if (kind === ItemType.Track) throw new Error("kaput");
-      if (kind === ItemType.Album) throw { code: 1 };
-      return page([]);
-    });
+    searchFullMock.mockImplementation(
+      async ({ kind }: { kind: SearchKind }) => {
+        if (kind === ItemType.Track) throw new Error("kaput");
+        if (kind === ItemType.Album) throw { code: 1 };
+        return page([]);
+      },
+    );
 
     store().open("daft punk");
     await flush();
@@ -262,11 +279,13 @@ describe("first page results", () => {
 
   it("ignores the response of an older query when a newer search has started", async () => {
     const pending: Record<string, Deferred<FullSearchPage>> = {};
-    searchFullMock.mockImplementation(({ query, kind }: { query: string; kind: SearchKind }) => {
-      const d = deferred<FullSearchPage>();
-      pending[`${query}|${kind}`] = d;
-      return d.promise;
-    });
+    searchFullMock.mockImplementation(
+      ({ query, kind }: { query: string; kind: SearchKind }) => {
+        const d = deferred<FullSearchPage>();
+        pending[`${query}|${kind}`] = d;
+        return d.promise;
+      },
+    );
 
     store().open("old");
     store().open("new");
@@ -307,7 +326,10 @@ describe("profile", () => {
     store().open("daft punk");
     await flush();
 
-    expect(getArtistProfileMock).toHaveBeenCalledWith("youtube", "https://youtube.com/browse/UC1");
+    expect(getArtistProfileMock).toHaveBeenCalledWith(
+      "youtube",
+      "https://youtube.com/browse/UC1",
+    );
     expect(store().profile.status).toBe("ready");
     expect(store().profile.data).toEqual(profile);
     expect(store().profile.artist).toEqual(artist);
@@ -315,7 +337,11 @@ describe("profile", () => {
 
   it("does not fetch a profile when no artist matches the query", async () => {
     searchFullMock.mockImplementation(async ({ kind }: { kind: SearchKind }) =>
-      page(kind === ItemType.Artist ? [item({ item_type: ItemType.Artist, name: "Someone Else" })] : []),
+      page(
+        kind === ItemType.Artist
+          ? [item({ item_type: ItemType.Artist, name: "Someone Else" })]
+          : [],
+      ),
     );
 
     store().open("daft punk");
@@ -328,7 +354,11 @@ describe("profile", () => {
 
   it("a failed profile request leaves status error and no data", async () => {
     searchFullMock.mockImplementation(async ({ kind }: { kind: SearchKind }) =>
-      page(kind === ItemType.Artist ? [item({ item_type: ItemType.Artist, name: "Daft Punk" })] : []),
+      page(
+        kind === ItemType.Artist
+          ? [item({ item_type: ItemType.Artist, name: "Daft Punk" })]
+          : [],
+      ),
     );
     getArtistProfileMock.mockRejectedValue("profile unavailable");
 
@@ -341,11 +371,16 @@ describe("profile", () => {
   });
 
   it("ignores a profile that resolves after a newer search started", async () => {
-    const artistPage = page([item({ item_type: ItemType.Artist, name: "Daft Punk" })]);
-    searchFullMock.mockImplementation(async ({ query, kind }: { query: string; kind: SearchKind }) => {
-      if (query === "daft punk" && kind === ItemType.Artist) return artistPage;
-      return page([]);
-    });
+    const artistPage = page([
+      item({ item_type: ItemType.Artist, name: "Daft Punk" }),
+    ]);
+    searchFullMock.mockImplementation(
+      async ({ query, kind }: { query: string; kind: SearchKind }) => {
+        if (query === "daft punk" && kind === ItemType.Artist)
+          return artistPage;
+        return page([]);
+      },
+    );
     const slowProfile = deferred<ArtistProfile>();
     getArtistProfileMock.mockReturnValue(slowProfile.promise);
 
@@ -366,12 +401,17 @@ describe("profile", () => {
 
 describe("loadMore", () => {
   const firstPageWithCursor = async (tracks: SearchSuggestion[]) => {
-    searchFullMock.mockImplementation(async ({ kind, cursor }: { kind: SearchKind; cursor?: unknown }) => {
-      if (kind === ItemType.Track && !cursor) {
-        return page(tracks, { next_cursor: { youtube: "c1" }, has_more: true });
-      }
-      return page([]);
-    });
+    searchFullMock.mockImplementation(
+      async ({ kind, cursor }: { kind: SearchKind; cursor?: unknown }) => {
+        if (kind === ItemType.Track && !cursor) {
+          return page(tracks, {
+            next_cursor: { youtube: "c1" },
+            has_more: true,
+          });
+        }
+        return page([]);
+      },
+    );
     store().open("daft punk");
     await flush();
   };
@@ -433,10 +473,12 @@ describe("loadMore", () => {
   });
 
   it("is a no-op for a section that failed on the first page", async () => {
-    searchFullMock.mockImplementation(async ({ kind }: { kind: SearchKind }) => {
-      if (kind === ItemType.Album) throw "nope";
-      return page([]);
-    });
+    searchFullMock.mockImplementation(
+      async ({ kind }: { kind: SearchKind }) => {
+        if (kind === ItemType.Album) throw "nope";
+        return page([]);
+      },
+    );
     store().open("daft punk");
     await flush();
     searchFullMock.mockClear();
@@ -467,16 +509,18 @@ describe("loadMore", () => {
   });
 
   it("keeps the first page warnings and merges new ones without duplicates", async () => {
-    searchFullMock.mockImplementation(async ({ kind, cursor }: { kind: SearchKind; cursor?: unknown }) => {
-      if (kind === ItemType.Track && !cursor) {
-        return page([item({ name: "t1" })], {
-          next_cursor: { youtube: "c1" },
-          has_more: true,
-          warnings: [{ platform: "bandcamp", message: "A" }],
-        });
-      }
-      return page([]);
-    });
+    searchFullMock.mockImplementation(
+      async ({ kind, cursor }: { kind: SearchKind; cursor?: unknown }) => {
+        if (kind === ItemType.Track && !cursor) {
+          return page([item({ name: "t1" })], {
+            next_cursor: { youtube: "c1" },
+            has_more: true,
+            warnings: [{ platform: "bandcamp", message: "A" }],
+          });
+        }
+        return page([]);
+      },
+    );
     store().open("daft punk");
     await flush();
     expect(section(ItemType.Track).warnings).toEqual(["Bandcamp: A"]);
@@ -543,11 +587,19 @@ describe("filters and sort", () => {
   it("setFilters merges the patch into the current filters", () => {
     store().setFilters({ platform: "youtube" });
     store().setFilters({ text: "x" });
-    expect(store().filters).toEqual({ ...DEFAULT_FILTERS, platform: "youtube", text: "x" });
+    expect(store().filters).toEqual({
+      ...DEFAULT_FILTERS,
+      platform: "youtube",
+      text: "x",
+    });
   });
 
   it("resetFilters restores the defaults", () => {
-    store().setFilters({ platform: "bandcamp", year: { min: 2000 }, text: "abc" });
+    store().setFilters({
+      platform: "bandcamp",
+      year: { min: 2000 },
+      text: "abc",
+    });
     store().resetFilters();
     expect(store().filters).toEqual(DEFAULT_FILTERS);
   });
@@ -561,7 +613,9 @@ describe("filters and sort", () => {
 
   it("formats raw YouTube Music InnerTube errors into friendly messages", async () => {
     searchFullMock.mockRejectedValue(
-      new Error("error sending request for url (https://music.youtube.com/youtubei/v1/search?prettyPrint=false)"),
+      new Error(
+        "error sending request for url (https://music.youtube.com/youtubei/v1/search?prettyPrint=false)",
+      ),
     );
     store().open("pink floyd");
     await flush();
@@ -576,7 +630,8 @@ describe("filters and sort", () => {
       warnings: [
         {
           platform: "youtube",
-          message: "error sending request for url (https://music.youtube.com/youtubei/v1/search?ctoken=abc)",
+          message:
+            "error sending request for url (https://music.youtube.com/youtubei/v1/search?ctoken=abc)",
         },
       ],
     });
@@ -598,9 +653,27 @@ describe("resumeIncomplete", () => {
           ...emptySection(),
           status: "loadingMore",
           progress: [
-            { source: "youtube", state: "running", elapsedMs: null, count: null, startedAt: 1_000 },
-            { source: "bandcamp", state: "waiting", elapsedMs: null, count: null, startedAt: null },
-            { source: "soundcloud", state: "done", elapsedMs: 40, count: 2, startedAt: null },
+            {
+              source: "youtube",
+              state: "running",
+              elapsedMs: null,
+              count: null,
+              startedAt: 1_000,
+            },
+            {
+              source: "bandcamp",
+              state: "waiting",
+              elapsedMs: null,
+              count: null,
+              startedAt: null,
+            },
+            {
+              source: "soundcloud",
+              state: "done",
+              elapsedMs: 40,
+              count: 2,
+              startedAt: null,
+            },
           ],
         },
       },
@@ -611,9 +684,27 @@ describe("resumeIncomplete", () => {
     const tracks = section(ItemType.Track);
     expect(tracks.status).toBe("ready");
     expect(tracks.progress).toEqual([
-      { source: "youtube", state: "unknown", elapsedMs: null, count: null, startedAt: null },
-      { source: "bandcamp", state: "unknown", elapsedMs: null, count: null, startedAt: null },
-      { source: "soundcloud", state: "done", elapsedMs: 40, count: 2, startedAt: null },
+      {
+        source: "youtube",
+        state: "unknown",
+        elapsedMs: null,
+        count: null,
+        startedAt: null,
+      },
+      {
+        source: "bandcamp",
+        state: "unknown",
+        elapsedMs: null,
+        count: null,
+        startedAt: null,
+      },
+      {
+        source: "soundcloud",
+        state: "done",
+        elapsedMs: 40,
+        count: 2,
+        startedAt: null,
+      },
     ]);
   });
 });
@@ -629,9 +720,14 @@ function activeListenerCount() {
 }
 
 describe("search progress", () => {
-  const KIND_LIST: SearchKind[] = [ItemType.Track, ItemType.Album, ItemType.Artist];
+  const KIND_LIST: SearchKind[] = [
+    ItemType.Track,
+    ItemType.Album,
+    ItemType.Artist,
+  ];
   const requestIdOf = (kind: SearchKind): number =>
-    searchFullMock.mock.calls.find(([args]) => args.kind === kind)?.[0].requestId;
+    searchFullMock.mock.calls.find(([args]) => args.kind === kind)?.[0]
+      .requestId;
 
   beforeEach(() => {
     listeners.clear();
@@ -660,7 +756,12 @@ describe("search progress", () => {
 
     emit("search-full-progress", {
       requestId: requestIdOf(ItemType.Track),
-      progress: { source: "youtube", state: "running", elapsedMs: null, count: null },
+      progress: {
+        source: "youtube",
+        state: "running",
+        elapsedMs: null,
+        count: null,
+      },
     });
 
     expect(section(ItemType.Track).progress).toEqual([
@@ -684,7 +785,12 @@ describe("search progress", () => {
     const id = requestIdOf(ItemType.Track);
     emit("search-full-progress", {
       requestId: id,
-      progress: { source: "youtube", state: "running", elapsedMs: null, count: null },
+      progress: {
+        source: "youtube",
+        state: "running",
+        elapsedMs: null,
+        count: null,
+      },
     });
     emit("search-full-progress", {
       requestId: id,
@@ -692,12 +798,26 @@ describe("search progress", () => {
     });
 
     trackPage.resolve(page([item({ item_type: ItemType.Track })]));
-    await vi.waitFor(() => expect(section(ItemType.Track).status).toBe("ready"));
+    await vi.waitFor(() =>
+      expect(section(ItemType.Track).status).toBe("ready"),
+    );
 
     const progress = section(ItemType.Track).progress;
     expect(progress).toEqual([
-      { source: "youtube", state: "unknown", elapsedMs: null, count: null, startedAt: null },
-      { source: "bandcamp", state: "done", elapsedMs: 40, count: 2, startedAt: null },
+      {
+        source: "youtube",
+        state: "unknown",
+        elapsedMs: null,
+        count: null,
+        startedAt: null,
+      },
+      {
+        source: "bandcamp",
+        state: "done",
+        elapsedMs: 40,
+        count: 2,
+        startedAt: null,
+      },
     ]);
   });
 
@@ -711,11 +831,18 @@ describe("search progress", () => {
     await vi.waitFor(() => expect(searchFullMock).toHaveBeenCalledTimes(3));
     emit("search-full-progress", {
       requestId: requestIdOf(ItemType.Track),
-      progress: { source: "youtube", state: "running", elapsedMs: null, count: null },
+      progress: {
+        source: "youtube",
+        state: "running",
+        elapsedMs: null,
+        count: null,
+      },
     });
 
     trackPage.reject("boom");
-    await vi.waitFor(() => expect(section(ItemType.Track).status).toBe("error"));
+    await vi.waitFor(() =>
+      expect(section(ItemType.Track).status).toBe("error"),
+    );
 
     expect(section(ItemType.Track).error).toBe("boom");
     expect(section(ItemType.Track).progress).toEqual([
@@ -728,15 +855,26 @@ describe("search progress", () => {
 
     store().open("daft punk");
     await vi.waitFor(() => expect(searchFullMock).toHaveBeenCalledTimes(3));
-    await vi.waitFor(() => expect(section(ItemType.Artist).status).toBe("ready"));
+    await vi.waitFor(() =>
+      expect(section(ItemType.Artist).status).toBe("ready"),
+    );
 
-    expect(listenMock).toHaveBeenCalledWith("search-full-progress", expect.any(Function));
-    expect(listenMock.mock.calls.filter(([event]) => event === "search-full-progress")).toHaveLength(3);
+    expect(listenMock).toHaveBeenCalledWith(
+      "search-full-progress",
+      expect.any(Function),
+    );
+    expect(
+      listenMock.mock.calls.filter(
+        ([event]) => event === "search-full-progress",
+      ),
+    ).toHaveLength(3);
     expect(activeListenerCount()).toBe(0);
   });
 
   it("still runs the search without a requestId when listening for progress fails", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
     listenMock
       .mockRejectedValueOnce(new Error("event bus down"))
       .mockRejectedValueOnce(new Error("event bus down"))
@@ -744,12 +882,20 @@ describe("search progress", () => {
     const trackItem = item({ item_type: ItemType.Track, name: "Track" });
     const artistItem = item({ item_type: ItemType.Artist, name: "Artist" });
     searchFullMock.mockImplementation(async ({ kind }: { kind: SearchKind }) =>
-      page(kind === ItemType.Track ? [trackItem] : kind === ItemType.Artist ? [artistItem] : []),
+      page(
+        kind === ItemType.Track
+          ? [trackItem]
+          : kind === ItemType.Artist
+            ? [artistItem]
+            : [],
+      ),
     );
 
     store().open("daft punk");
     await vi.waitFor(() =>
-      expect(KIND_LIST.every((kind) => section(kind).status === "ready")).toBe(true),
+      expect(KIND_LIST.every((kind) => section(kind).status === "ready")).toBe(
+        true,
+      ),
     );
 
     expect(searchFullMock).toHaveBeenCalledTimes(3);

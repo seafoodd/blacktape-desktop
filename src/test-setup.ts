@@ -25,6 +25,9 @@ class MemoryStorage implements Storage {
 
 for (const name of ["sessionStorage", "localStorage"] as const) {
   if (typeof globalThis[name] === "undefined") {
-    Object.defineProperty(globalThis, name, { value: new MemoryStorage(), configurable: true });
+    Object.defineProperty(globalThis, name, {
+      value: new MemoryStorage(),
+      configurable: true,
+    });
   }
 }

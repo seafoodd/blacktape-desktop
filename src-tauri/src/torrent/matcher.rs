@@ -65,8 +65,14 @@ pub struct TorrentTierResolution {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum TorrentResolveEvent {
     Searching,
-    SearchProgress { checked: usize, total: usize },
-    InspectionProgress { checked: usize, total: usize },
+    SearchProgress {
+        checked: usize,
+        total: usize,
+    },
+    InspectionProgress {
+        checked: usize,
+        total: usize,
+    },
     Estimated {
         estimates: Vec<TorrentTierEstimate>,
     },
@@ -101,7 +107,17 @@ pub fn estimate_quality_from_release_title(title: &str) -> Option<ReleaseTitleQu
 
     let has = |word: &str| tokens.iter().any(|t| t == word);
 
-    if has("flac") || has("alac") || has("wav") || has("aiff") || has("ape") || has("wavpack") || has("wv") || has("lossless") || has("24bit") || has("hires") {
+    if has("flac")
+        || has("alac")
+        || has("wav")
+        || has("aiff")
+        || has("ape")
+        || has("wavpack")
+        || has("wv")
+        || has("lossless")
+        || has("24bit")
+        || has("hires")
+    {
         let codec = if has("alac") {
             "ALAC"
         } else if has("wav") {
@@ -132,7 +148,12 @@ pub fn estimate_quality_from_release_title(title: &str) -> Option<ReleaseTitleQu
         });
     }
 
-    if has("320") || has("320kbps") || has("cbr320") || lower.contains("320 kbps") || lower.contains("320kbps") {
+    if has("320")
+        || has("320kbps")
+        || has("cbr320")
+        || lower.contains("320 kbps")
+        || lower.contains("320kbps")
+    {
         return Some(ReleaseTitleQuality {
             tier: AudioQualityTier::HighLossy,
             codec: "MP3",
@@ -151,7 +172,11 @@ pub fn estimate_quality_from_release_title(title: &str) -> Option<ReleaseTitleQu
     }
 
     if has("256") || has("256kbps") {
-        let codec = if has("aac") || has("m4a") { "AAC" } else { "MP3" };
+        let codec = if has("aac") || has("m4a") {
+            "AAC"
+        } else {
+            "MP3"
+        };
         return Some(ReleaseTitleQuality {
             tier: AudioQualityTier::HighLossy,
             codec,
@@ -365,8 +390,10 @@ fn tagged_album_file(
     }
     let album = normalize(album);
     let prefix = format!("{normalized_artist} {album}");
-    if album.is_empty() || !normalized_release.strip_prefix(&prefix)
-        .is_some_and(|tail| tail.is_empty() || tail.starts_with(' '))
+    if album.is_empty()
+        || !normalized_release
+            .strip_prefix(&prefix)
+            .is_some_and(|tail| tail.is_empty() || tail.starts_with(' '))
     {
         return None;
     }
@@ -408,9 +435,11 @@ fn score_file_match(
     }
 
     // A bare filename cannot identify which of several separately listed versions it contains.
-    if target_clean != file_clean && version_base.is_some_and(|base|
-        file_clean == base || parenthetical_base(&stripped_file).as_deref() == Some(base)
-    ) {
+    if target_clean != file_clean
+        && version_base.is_some_and(|base| {
+            file_clean == base || parenthetical_base(&stripped_file).as_deref() == Some(base)
+        })
+    {
         return None;
     }
 
@@ -424,8 +453,10 @@ fn score_file_match(
     // has a different title and must stay separate.
     let released_title_alias = matches!(
         (target_clean.as_str(), file_clean.as_str()),
-        ("not just what i needed", "not what i needed") | ("not what i needed", "not just what i needed")
-    ) && crate::search::ranking::normalize(artist) == "car seat headrest";
+        ("not just what i needed", "not what i needed")
+            | ("not what i needed", "not just what i needed")
+    ) && crate::search::ranking::normalize(artist)
+        == "car seat headrest";
     let title_sim = if target_clean == file_clean || released_title_alias {
         1.0
     } else {
@@ -514,15 +545,20 @@ pub fn match_release_to_expected(
         .tracks
         .iter()
         .filter(|t| !t.is_sample)
-        .map(|file| tagged_album_file(file, &artist, &release_title)
-            .map_or(std::borrow::Cow::Borrowed(file), std::borrow::Cow::Owned))
+        .map(|file| {
+            tagged_album_file(file, &artist, &release_title)
+                .map_or(std::borrow::Cow::Borrowed(file), std::borrow::Cow::Owned)
+        })
         .collect();
     let audio_files: Vec<_> = normalized_files.iter().map(|file| file.as_ref()).collect();
 
     let mut versions = HashMap::<String, HashSet<String>>::new();
     for track in expected {
         if let Some(base) = parenthetical_base(&track.title) {
-            versions.entry(base).or_default().insert(clean_title(&track.title));
+            versions
+                .entry(base)
+                .or_default()
+                .insert(clean_title(&track.title));
         }
     }
 
@@ -531,7 +567,9 @@ pub fn match_release_to_expected(
 
     for exp in expected {
         let base = parenthetical_base(&exp.title);
-        let version_base = base.as_deref().filter(|base| versions.get(*base).is_some_and(|titles| titles.len() > 1));
+        let version_base = base
+            .as_deref()
+            .filter(|base| versions.get(*base).is_some_and(|titles| titles.len() > 1));
         let mut opts: Vec<(usize, f32, bool)> = audio_files
             .iter()
             .enumerate()
@@ -545,7 +583,11 @@ pub fn match_release_to_expected(
             if diff.abs() < 0.005 {
                 codec_quality_rank(audio_files[b.0].codec)
                     .cmp(&codec_quality_rank(audio_files[a.0].codec))
-                    .then_with(|| audio_files[b.0].size_bytes.cmp(&audio_files[a.0].size_bytes))
+                    .then_with(|| {
+                        audio_files[b.0]
+                            .size_bytes
+                            .cmp(&audio_files[a.0].size_bytes)
+                    })
             } else {
                 b.1.total_cmp(&a.1)
             }
@@ -567,7 +609,11 @@ pub fn match_release_to_expected(
         if diff.abs() < 0.005 {
             codec_quality_rank(audio_files[b.1].codec)
                 .cmp(&codec_quality_rank(audio_files[a.1].codec))
-                .then_with(|| audio_files[b.1].size_bytes.cmp(&audio_files[a.1].size_bytes))
+                .then_with(|| {
+                    audio_files[b.1]
+                        .size_bytes
+                        .cmp(&audio_files[a.1].size_bytes)
+                })
         } else {
             b.2.total_cmp(&a.2)
         }
@@ -590,7 +636,9 @@ pub fn match_release_to_expected(
         let opts = &ranked_per_expected[exp_pos];
         let is_ambiguous = opts.len() >= 2
             && (opts[0].1 - opts[1].1).abs() < 0.01
-            && audio_files[opts[0].0].codec.eq_ignore_ascii_case(audio_files[opts[1].0].codec);
+            && audio_files[opts[0].0]
+                .codec
+                .eq_ignore_ascii_case(audio_files[opts[1].0].codec);
         if let Some(&(file_pos, raw_score, strict)) = best_assignment.get(&exp_pos) {
             let file = audio_files[file_pos];
             let (tier, codec, bitrate_kbps, label) = classify_inspected_track_quality(
@@ -678,8 +726,13 @@ pub fn match_release_to_expected(
 
     let mut codec_counts = BTreeMap::new();
     let mut bitrates = Vec::new();
-    for track in matched_tracks.iter().filter(|track| track.candidate.quality_tier == dominant_tier) {
-        *codec_counts.entry(track.candidate.codec.clone()).or_insert(0) += 1;
+    for track in matched_tracks
+        .iter()
+        .filter(|track| track.candidate.quality_tier == dominant_tier)
+    {
+        *codec_counts
+            .entry(track.candidate.codec.clone())
+            .or_insert(0) += 1;
         bitrates.extend(track.candidate.bitrate_kbps);
     }
     let dominant_codec = codec_counts
@@ -727,7 +780,11 @@ pub fn match_release_to_expected(
         Some(format!(
             "{} track match{} may need verification",
             ambiguous_titles.len(),
-            if ambiguous_titles.len() == 1 { "" } else { "es" }
+            if ambiguous_titles.len() == 1 {
+                ""
+            } else {
+                "es"
+            }
         ))
     } else {
         None
@@ -763,16 +820,18 @@ pub fn build_tier_estimates(hits: &[SearchHit]) -> Vec<TorrentTierEstimate> {
         let Some(q) = estimate_quality_from_release_title(&hit.title) else {
             continue;
         };
-        best_by_tier.entry(q.tier).or_insert_with(|| TorrentTierEstimate {
-            tier: q.tier,
-            codec: q.codec.to_string(),
-            bitrate_kbps: q.bitrate_kbps,
-            label: q.label,
-            release_title: hit.title.clone(),
-            provider: hit.provider.clone(),
-            seeders: hit.seeders.and_then(|s| u32::try_from(s).ok()),
-            size_bytes: hit.size_bytes,
-        });
+        best_by_tier
+            .entry(q.tier)
+            .or_insert_with(|| TorrentTierEstimate {
+                tier: q.tier,
+                codec: q.codec.to_string(),
+                bitrate_kbps: q.bitrate_kbps,
+                label: q.label,
+                release_title: hit.title.clone(),
+                provider: hit.provider.clone(),
+                seeders: hit.seeders.and_then(|s| u32::try_from(s).ok()),
+                size_bytes: hit.size_bytes,
+            });
     }
     best_by_tier.into_values().rev().collect()
 }
@@ -793,12 +852,19 @@ fn preferred_hits(hits: &[SearchHit]) -> Vec<&SearchHit> {
     ordered
 }
 
-type ResolveCacheKey = (String, String, Vec<ExpectedTrackInput>, Vec<search::Provider>);
+type ResolveCacheKey = (
+    String,
+    String,
+    Vec<ExpectedTrackInput>,
+    Vec<search::Provider>,
+);
 type ResolveCacheValue = (Vec<TorrentTierResolution>, Vec<String>, std::time::Instant);
 
-fn resolved_torrent_cache() -> &'static std::sync::Mutex<HashMap<ResolveCacheKey, ResolveCacheValue>> {
-    static CACHE: std::sync::OnceLock<std::sync::Mutex<HashMap<ResolveCacheKey, ResolveCacheValue>>> =
-        std::sync::OnceLock::new();
+fn resolved_torrent_cache() -> &'static std::sync::Mutex<HashMap<ResolveCacheKey, ResolveCacheValue>>
+{
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<HashMap<ResolveCacheKey, ResolveCacheValue>>,
+    > = std::sync::OnceLock::new();
     CACHE.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
 }
 
@@ -815,16 +881,29 @@ fn should_keep_resolution(res: &TorrentTierResolution, expected_len: usize) -> b
     true
 }
 
-fn verified_inferred_release(resolution: &TorrentTierResolution, expected: &[ExpectedTrackInput]) -> bool {
+fn verified_inferred_release(
+    resolution: &TorrentTierResolution,
+    expected: &[ExpectedTrackInput],
+) -> bool {
     // Repeated song names and fuzzy matches do not independently identify a release.
-    let expected_titles: HashMap<_, _> = expected.iter().map(|track| (track.index, clean_title(&track.title))).collect();
-    let matched: HashSet<_> = resolution.tracks.iter()
+    let expected_titles: HashMap<_, _> = expected
+        .iter()
+        .map(|track| (track.index, clean_title(&track.title)))
+        .collect();
+    let matched: HashSet<_> = resolution
+        .tracks
+        .iter()
         .filter(|track| track.candidate.is_strict_match)
         .filter_map(|track| {
             let title = track.candidate.matched_title.as_deref()?;
             let expected = expected_titles.get(&track.expected_index)?;
             let title = strip_leading_artist_from_title(
-                track.candidate.matched_artist.as_deref().unwrap_or_default(), title,
+                track
+                    .candidate
+                    .matched_artist
+                    .as_deref()
+                    .unwrap_or_default(),
+                title,
             );
             (!expected.is_empty() && *expected == clean_title(&title)).then_some(expected)
         })
@@ -853,12 +932,15 @@ pub(super) async fn resolve_with_indexers(
     emit: impl Fn(TorrentResolveEvent),
 ) -> Result<(Vec<TorrentTierResolution>, Vec<String>), String> {
     // Account-backed results depend on the live session, including after a sign-in or sign-out.
-    let cache_key: Option<ResolveCacheKey> = (!enabled.contains(&search::Provider::RuTracker)).then(|| (
-        clean_title(artist),
-        clean_title(title),
-        expected.to_vec(),
-        enabled.to_vec(),
-    ));
+    let cache_key: Option<ResolveCacheKey> = (!enabled.contains(&search::Provider::RuTracker))
+        .then(|| {
+            (
+                clean_title(artist),
+                clean_title(title),
+                expected.to_vec(),
+                enabled.to_vec(),
+            )
+        });
     let cached = cache_key.as_ref().and_then(|cache_key| {
         let guard = resolved_torrent_cache()
             .lock()
@@ -876,15 +958,24 @@ pub(super) async fn resolve_with_indexers(
     }
 
     emit(TorrentResolveEvent::Searching);
-    if let Some((resolutions, _, _)) = cached.filter(|(_, _, at)| at.elapsed() < std::time::Duration::from_secs(900)) {
+    if let Some((resolutions, _, _)) =
+        cached.filter(|(_, _, at)| at.elapsed() < std::time::Duration::from_secs(900))
+    {
         if !resolutions.is_empty() {
             emit(TorrentResolveEvent::Verified { resolutions });
         }
     }
     let (reports, mut pending_reports) = tokio::sync::mpsc::unbounded_channel();
-    let search = search::search_with_app(app, artist, title, expected.len() >= 4, enabled, move |provider| {
-        let _ = reports.send(provider);
-    });
+    let search = search::search_with_app(
+        app,
+        artist,
+        title,
+        expected.len() >= 4,
+        enabled,
+        move |provider| {
+            let _ = reports.send(provider);
+        },
+    );
     tokio::pin!(search);
 
     let mut search_done = false;
@@ -914,7 +1005,9 @@ pub(super) async fn resolve_with_indexers(
             let bucket = hit_quality_bucket(hit);
             if hit.rank >= 2 {
                 let count = pending_attempts.entry(bucket).or_insert(0);
-                if *count >= per_tier_budget { continue; }
+                if *count >= per_tier_budget {
+                    continue;
+                }
                 *count += 1;
             } else if !search_done || hit.rank != 1 || pending_inferred >= 2 {
                 continue;
@@ -941,7 +1034,9 @@ pub(super) async fn resolve_with_indexers(
                 #[cfg(test)]
                 let release = inspect::inspect(&hit.input).await;
                 let release = release.ok()?;
-                if release.layout == ReleaseLayout::NonAudio { return None; }
+                if release.layout == ReleaseLayout::NonAudio {
+                    return None;
+                }
                 let resolution = match_release_to_expected(&release, &hit, &expected);
                 let verified = if hit.rank == 1 {
                     verified_inferred_release(&resolution, &expected)
@@ -956,7 +1051,9 @@ pub(super) async fn resolve_with_indexers(
             last_progress = Some((checked, total));
             emit(TorrentResolveEvent::InspectionProgress { checked, total });
         }
-        if search_done && tasks.is_empty() { break; }
+        if search_done && tasks.is_empty() {
+            break;
+        }
 
         tokio::select! {
             biased;
@@ -1015,21 +1112,26 @@ pub(super) async fn resolve_with_indexers(
 
 fn inspection_order(hits: &[SearchHit]) -> Vec<&SearchHit> {
     let mut ordered = preferred_hits(hits);
-    ordered.sort_by_key(|hit| (
-        std::cmp::Reverse(hit.rank),
-        hit.input.starts_with("magnet:") && !hit.input.contains("&xs="),
-        hit_quality_bucket(hit) != Some(AudioQualityTier::Lossless),
-    ));
+    ordered.sort_by_key(|hit| {
+        (
+            std::cmp::Reverse(hit.rank),
+            hit.input.starts_with("magnet:") && !hit.input.contains("&xs="),
+            hit_quality_bucket(hit) != Some(AudioQualityTier::Lossless),
+        )
+    });
     ordered
 }
 
-pub(super) fn sorted_resolutions(mut resolutions: Vec<TorrentTierResolution>) -> Vec<TorrentTierResolution> {
+pub(super) fn sorted_resolutions(
+    mut resolutions: Vec<TorrentTierResolution>,
+) -> Vec<TorrentTierResolution> {
     resolutions.sort_by_cached_key(|release| {
         let web_seed = super::web_seed::archive_item(&release.magnet_uri)
             .and_then(|item| {
                 let bytes = inspect::cached_torrent_bytes(&release.magnet_uri)?;
                 super::web_seed::ArchiveSeed::parse(&bytes, &item, &release.info_hash).ok()
-            }).is_some();
+            })
+            .is_some();
         (
             std::cmp::Reverse(release.tier),
             std::cmp::Reverse(release.matched_count),
@@ -1073,16 +1175,19 @@ mod tests {
 
     #[test]
     fn estimate_quality_from_release_title_separates_lossless_and_high_mp3() {
-        let flac = estimate_quality_from_release_title("Aphex Twin - Drukqs [FLAC Lossless]").unwrap();
+        let flac =
+            estimate_quality_from_release_title("Aphex Twin - Drukqs [FLAC Lossless]").unwrap();
         assert_eq!(flac.tier, AudioQualityTier::Lossless);
         assert_eq!(flac.codec, "FLAC");
 
-        let mp3_320 = estimate_quality_from_release_title("Aphex Twin - Drukqs (2001) MP3 320kbps").unwrap();
+        let mp3_320 =
+            estimate_quality_from_release_title("Aphex Twin - Drukqs (2001) MP3 320kbps").unwrap();
         assert_eq!(mp3_320.tier, AudioQualityTier::HighLossy);
         assert_eq!(mp3_320.codec, "MP3");
         assert_eq!(mp3_320.bitrate_kbps, Some(320));
 
-        let mp3_192 = estimate_quality_from_release_title("Aphex Twin - Drukqs MP3 192kbps").unwrap();
+        let mp3_192 =
+            estimate_quality_from_release_title("Aphex Twin - Drukqs MP3 192kbps").unwrap();
         assert_eq!(mp3_192.tier, AudioQualityTier::StandardLossy);
         assert_eq!(mp3_192.bitrate_kbps, Some(192));
     }
@@ -1118,7 +1223,10 @@ mod tests {
         let mut magnet = hit("Artist - Album FLAC", "Knaben", Some(100), 3);
         magnet.input = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567".into();
         let mut exact = hit("Artist - Album FLAC", "RuTor", Some(2), 3);
-        exact.input = format!("{}&xs=https%3A%2F%2Fd.rutor.info%2Fdownload%2F1", magnet.input);
+        exact.input = format!(
+            "{}&xs=https%3A%2F%2Fd.rutor.info%2Fdownload%2F1",
+            magnet.input
+        );
         let mut inferred = exact.clone();
         inferred.rank = 1;
         let hits = [inferred, magnet, exact];
@@ -1132,30 +1240,58 @@ mod tests {
     #[ignore = "measures progressive discovery using live providers for Nevermind"]
     async fn live_nevermind_first_verified_lossless() {
         let tracks = [
-            "Smells Like Teen Spirit", "In Bloom", "Come As You Are", "Breed", "Lithium",
-            "Polly", "Territorial Pissings", "Drain You", "Lounge Act", "Stay Away",
-            "On a Plain", "Something in the Way / Endless, Nameless",
+            "Smells Like Teen Spirit",
+            "In Bloom",
+            "Come As You Are",
+            "Breed",
+            "Lithium",
+            "Polly",
+            "Territorial Pissings",
+            "Drain You",
+            "Lounge Act",
+            "Stay Away",
+            "On a Plain",
+            "Something in the Way / Endless, Nameless",
         ];
-        let expected: Vec<_> = tracks.iter().enumerate().map(|(index, title)| ExpectedTrackInput {
-            index,
-            title: (*title).into(),
-            artist: Some("Nirvana".into()),
-            disc_number: Some(1),
-            track_number: Some(index as u32 + 1),
-            duration_ms: None,
-        }).collect();
+        let expected: Vec<_> = tracks
+            .iter()
+            .enumerate()
+            .map(|(index, title)| ExpectedTrackInput {
+                index,
+                title: (*title).into(),
+                artist: Some("Nirvana".into()),
+                disc_number: Some(1),
+                track_number: Some(index as u32 + 1),
+                duration_ms: None,
+            })
+            .collect();
         let started = std::time::Instant::now();
         let first = std::sync::OnceLock::new();
-        let (resolutions, unavailable) = resolve_album_torrents("Nirvana", "Nevermind", &expected, |event| {
-            if let TorrentResolveEvent::Verified { resolutions } = event {
-                if let Some(release) = resolutions.iter().find(|r| r.tier == AudioQualityTier::Lossless && r.matched_count > 0) {
-                    first.get_or_init(|| (started.elapsed(), release.matched_count));
+        let (resolutions, unavailable) =
+            resolve_album_torrents("Nirvana", "Nevermind", &expected, |event| {
+                if let TorrentResolveEvent::Verified { resolutions } = event {
+                    if let Some(release) = resolutions
+                        .iter()
+                        .find(|r| r.tier == AudioQualityTier::Lossless && r.matched_count > 0)
+                    {
+                        first.get_or_init(|| (started.elapsed(), release.matched_count));
+                    }
                 }
-            }
-        }).await.unwrap();
-        println!("Nevermind: first verified FLAC={:?}, completed={:?}, unavailable={unavailable:?}", first.get(), started.elapsed());
-        assert!(first.get().is_some(), "no verified FLAC was published during discovery");
-        assert!(resolutions.iter().any(|r| r.tier == AudioQualityTier::Lossless && r.matched_count > 0));
+            })
+            .await
+            .unwrap();
+        println!(
+            "Nevermind: first verified FLAC={:?}, completed={:?}, unavailable={unavailable:?}",
+            first.get(),
+            started.elapsed()
+        );
+        assert!(
+            first.get().is_some(),
+            "no verified FLAC was published during discovery"
+        );
+        assert!(resolutions
+            .iter()
+            .any(|r| r.tier == AudioQualityTier::Lossless && r.matched_count > 0));
     }
 
     #[test]
@@ -1186,37 +1322,78 @@ mod tests {
     #[test]
     fn bare_deadlines_filename_does_not_match_either_digital_edition_version() {
         let expected = |title: &str| ExpectedTrackInput {
-            index: 0, title: title.into(), artist: Some("Car Seat Headrest".into()),
-            disc_number: Some(1), track_number: Some(3), duration_ms: None,
+            index: 0,
+            title: title.into(),
+            artist: Some("Car Seat Headrest".into()),
+            disc_number: Some(1),
+            track_number: Some(3),
+            duration_ms: None,
         };
         let mut file = InspectedTrack {
-            file_index: 2, file_path: "03 Deadlines.mp3".into(), title: "Deadlines".into(),
-            codec: "MP3", size_bytes: 5_000_000, disc_number: None, track_number: Some(3),
-            folder: None, is_sample: false,
+            file_index: 2,
+            file_path: "03 Deadlines.mp3".into(),
+            title: "Deadlines".into(),
+            codec: "MP3",
+            size_bytes: 5_000_000,
+            disc_number: None,
+            track_number: Some(3),
+            folder: None,
+            is_sample: false,
         };
         for title in ["Deadlines (Hostile)", "Deadlines (Thoughtful)"] {
             assert!(score_file_match(&expected(title), &file, None, Some("deadlines")).is_none());
         }
-        assert!(score_file_match(&expected("Deadlines"), &file, None, None).unwrap().1);
+        assert!(
+            score_file_match(&expected("Deadlines"), &file, None, None)
+                .unwrap()
+                .1
+        );
         file.title = "Deadlines (Hostile)".into();
-        assert!(score_file_match(&expected("Deadlines (Hostile)"), &file, None, Some("deadlines")).unwrap().1);
-        assert!(score_file_match(&expected("Deadlines (Thoughtful)"), &file, None, Some("deadlines")).is_none());
+        assert!(
+            score_file_match(
+                &expected("Deadlines (Hostile)"),
+                &file,
+                None,
+                Some("deadlines")
+            )
+            .unwrap()
+            .1
+        );
+        assert!(score_file_match(
+            &expected("Deadlines (Thoughtful)"),
+            &file,
+            None,
+            Some("deadlines")
+        )
+        .is_none());
     }
 
     #[test]
     fn nevermind_joined_hidden_track_requires_the_joined_file() {
         let joined = ExpectedTrackInput {
-            index: 11, title: "Something in the Way / Endless, Nameless".into(),
-            artist: Some("Nirvana".into()), disc_number: Some(1), track_number: Some(12),
+            index: 11,
+            title: "Something in the Way / Endless, Nameless".into(),
+            artist: Some("Nirvana".into()),
+            disc_number: Some(1),
+            track_number: Some(12),
             duration_ms: Some(1_235_000),
         };
         let file = InspectedTrack {
-            file_index: 11, file_path: "12 Something in the Way.flac".into(),
-            title: "Something in the Way".into(), codec: "FLAC", size_bytes: 30_000_000,
-            disc_number: Some(1), track_number: Some(12), folder: None, is_sample: false,
+            file_index: 11,
+            file_path: "12 Something in the Way.flac".into(),
+            title: "Something in the Way".into(),
+            codec: "FLAC",
+            size_bytes: 30_000_000,
+            disc_number: Some(1),
+            track_number: Some(12),
+            folder: None,
+            is_sample: false,
         };
         assert!(score_file_match(&joined, &file, None, None).is_none());
-        let exact = InspectedTrack { title: joined.title.clone(), ..file };
+        let exact = InspectedTrack {
+            title: joined.title.clone(),
+            ..file
+        };
         assert!(score_file_match(&joined, &exact, None, None).unwrap().1);
     }
 
@@ -1233,26 +1410,42 @@ mod tests {
             folder: None,
             is_sample: false,
         };
-        let tagged = tagged_album_file(&file, "car seat headrest", "car seat headrest 4 flac").unwrap();
+        let tagged =
+            tagged_album_file(&file, "car seat headrest", "car seat headrest 4 flac").unwrap();
         assert_eq!(tagged.title, "who even knows");
         assert_eq!(tagged.track_number, Some(2));
         assert_eq!(tagged.file_path, file.file_path);
         assert!(tagged_album_file(&file, "another artist", "another artist 4").is_none());
         assert!(tagged_album_file(&file, "car seat headrest", "car seat headrest 43").is_none());
-        let unnumbered = InspectedTrack { title: "Car Seat Headrest - 4 - who even knows".into(), ..file };
-        assert!(tagged_album_file(&unnumbered, "car seat headrest", "car seat headrest 4").is_none());
+        let unnumbered = InspectedTrack {
+            title: "Car Seat Headrest - 4 - who even knows".into(),
+            ..file
+        };
+        assert!(
+            tagged_album_file(&unnumbered, "car seat headrest", "car seat headrest 4").is_none()
+        );
     }
 
     #[test]
     fn denial_released_title_alias_is_exact_but_recalled_medley_is_separate() {
         let mut expected = ExpectedTrackInput {
-            index: 4, title: "Not Just What I Needed".into(), artist: Some("Car Seat Headrest".into()),
-            disc_number: Some(1), track_number: Some(5), duration_ms: Some(271_000),
+            index: 4,
+            title: "Not Just What I Needed".into(),
+            artist: Some("Car Seat Headrest".into()),
+            disc_number: Some(1),
+            track_number: Some(5),
+            duration_ms: Some(271_000),
         };
         let mut file = InspectedTrack {
-            file_index: 4, file_path: "05 Not What I Needed.mp3".into(), title: "Not What I Needed".into(),
-            codec: "MP3", size_bytes: 8_000_000, disc_number: None, track_number: Some(5),
-            folder: None, is_sample: false,
+            file_index: 4,
+            file_path: "05 Not What I Needed.mp3".into(),
+            title: "Not What I Needed".into(),
+            codec: "MP3",
+            size_bytes: 8_000_000,
+            disc_number: None,
+            track_number: Some(5),
+            folder: None,
+            is_sample: false,
         };
         assert!(score_file_match(&expected, &file, None, None).unwrap().1);
         expected.artist = Some("Another Artist".into());
@@ -1267,15 +1460,34 @@ mod tests {
     fn mixed_torrent_reports_a_codec_from_the_dominant_quality_tier() {
         let release = InspectedRelease {
             info_hash: "0123456789abcdef0123456789abcdef01234567".into(),
-            name: "Mixed".into(), layout: ReleaseLayout::MultiDiscAlbum,
-            total_size_bytes: 80_000_000, total_file_count: 4,
-            tracks: ["FLAC", "WAV", "MP3", "MP3"].into_iter().enumerate().map(|(index, codec)| InspectedTrack {
-                file_index: index, file_path: format!("{index}.{codec}"), title: format!("Song {index}"),
-                codec, size_bytes: 20_000_000, disc_number: None, track_number: None, folder: None, is_sample: false,
-            }).collect(),
-            cover_art: Vec::new(), cue_sheets: Vec::new(), rip_logs: Vec::new(),
+            name: "Mixed".into(),
+            layout: ReleaseLayout::MultiDiscAlbum,
+            total_size_bytes: 80_000_000,
+            total_file_count: 4,
+            tracks: ["FLAC", "WAV", "MP3", "MP3"]
+                .into_iter()
+                .enumerate()
+                .map(|(index, codec)| InspectedTrack {
+                    file_index: index,
+                    file_path: format!("{index}.{codec}"),
+                    title: format!("Song {index}"),
+                    codec,
+                    size_bytes: 20_000_000,
+                    disc_number: None,
+                    track_number: None,
+                    folder: None,
+                    is_sample: false,
+                })
+                .collect(),
+            cover_art: Vec::new(),
+            cue_sheets: Vec::new(),
+            rip_logs: Vec::new(),
         };
-        let result = match_release_to_expected(&release, &hit("Artist - Mixed", "Archive.org", None, 3), &[]);
+        let result = match_release_to_expected(
+            &release,
+            &hit("Artist - Mixed", "Archive.org", None, 3),
+            &[],
+        );
         assert_eq!(result.tier, AudioQualityTier::Lossless);
         assert!(matches!(result.codec.as_str(), "FLAC" | "WAV"));
     }
@@ -1352,7 +1564,11 @@ mod tests {
         assert_eq!(res.tracks[0].expected_index, 0);
         assert_eq!(res.tracks[1].expected_index, 15);
         assert_eq!(res.total_matched_bytes, 65_000_000);
-        assert!(res.layout_warning.as_deref().unwrap().contains("2/3 tracks"));
+        assert!(res
+            .layout_warning
+            .as_deref()
+            .unwrap()
+            .contains("2/3 tracks"));
     }
 
     #[test]
@@ -1459,30 +1675,71 @@ mod tests {
 
     #[test]
     fn weak_release_labels_require_four_distinct_exact_tracks_and_three_quarters_coverage() {
-        let titles = ["Weightlifters", "Can’t Cool Me Down", "Hollywood", "Hymn (remix)", "Martin"];
-        let expected: Vec<_> = titles.iter().enumerate().map(|(index, title)| ExpectedTrackInput {
-            index, title: (*title).into(), artist: Some("Car Seat Headrest".into()),
-            disc_number: None, track_number: Some(index as u32 + 1), duration_ms: None,
-        }).collect();
-        let files = |titles: &[&str]| titles.iter().enumerate().map(|(index, title)| InspectedTrack {
-            file_index: index, file_path: format!("{title}.flac"), title: (*title).into(),
-            codec: "FLAC", size_bytes: 20_000_000, disc_number: None,
-            track_number: Some(index as u32 + 1), folder: None, is_sample: false,
-        }).collect();
+        let titles = [
+            "Weightlifters",
+            "Can’t Cool Me Down",
+            "Hollywood",
+            "Hymn (remix)",
+            "Martin",
+        ];
+        let expected: Vec<_> = titles
+            .iter()
+            .enumerate()
+            .map(|(index, title)| ExpectedTrackInput {
+                index,
+                title: (*title).into(),
+                artist: Some("Car Seat Headrest".into()),
+                disc_number: None,
+                track_number: Some(index as u32 + 1),
+                duration_ms: None,
+            })
+            .collect();
+        let files = |titles: &[&str]| {
+            titles
+                .iter()
+                .enumerate()
+                .map(|(index, title)| InspectedTrack {
+                    file_index: index,
+                    file_path: format!("{title}.flac"),
+                    title: (*title).into(),
+                    codec: "FLAC",
+                    size_bytes: 20_000_000,
+                    disc_number: None,
+                    track_number: Some(index as u32 + 1),
+                    folder: None,
+                    is_sample: false,
+                })
+                .collect()
+        };
         let mut release = InspectedRelease {
             info_hash: "0123456789abcdef0123456789abcdef01234567".into(),
-            name: "Making a Door Less Open".into(), layout: ReleaseLayout::StandardAlbum,
-            total_size_bytes: 80_000_000, total_file_count: 4, tracks: files(&titles[..4]),
-            cover_art: Vec::new(), cue_sheets: Vec::new(), rip_logs: Vec::new(),
+            name: "Making a Door Less Open".into(),
+            layout: ReleaseLayout::StandardAlbum,
+            total_size_bytes: 80_000_000,
+            total_file_count: 4,
+            tracks: files(&titles[..4]),
+            cover_art: Vec::new(),
+            cue_sheets: Vec::new(),
+            rip_logs: Vec::new(),
         };
         let hit = hit("Making a Door Less Open [FLAC]", "Archive.org", None, 1);
         let matched = match_release_to_expected(&release, &hit, &expected);
         assert!(verified_inferred_release(&matched, &expected));
-        release.tracks = files(&["Weightlifters", "Can’t Cool Me Down", "Hollywood", "Hymn (live)", "Hollywood"]);
+        release.tracks = files(&[
+            "Weightlifters",
+            "Can’t Cool Me Down",
+            "Hollywood",
+            "Hymn (live)",
+            "Hollywood",
+        ]);
         let wrong = match_release_to_expected(&release, &hit, &expected);
         assert!(!verified_inferred_release(&wrong, &expected));
         let mut longer = expected.clone();
-        longer.push(ExpectedTrackInput { index: 5, title: "Famous".into(), ..expected[0].clone() });
+        longer.push(ExpectedTrackInput {
+            index: 5,
+            title: "Famous".into(),
+            ..expected[0].clone()
+        });
         assert!(!verified_inferred_release(&matched, &longer));
     }
 
@@ -1507,12 +1764,20 @@ mod tests {
             ("Pink Floyd", "The Wall", true),
             ("Outkast", "Speakerboxxx/The Love Below", true),
             ("Stevie Wonder", "Songs in the Key of Life", true),
-            ("The Smashing Pumpkins", "Mellon Collie and the Infinite Sadness", true),
+            (
+                "The Smashing Pumpkins",
+                "Mellon Collie and the Infinite Sadness",
+                true,
+            ),
             ("The Rolling Stones", "Exile on Main St.", true),
             ("Bob Dylan", "Blonde on Blonde", true),
             ("Nine Inch Nails", "Ghosts I-IV", true),
             ("Led Zeppelin", "Physical Graffiti", true),
-            ("David Bowie", "The Rise and Fall of Ziggy Stardust and the Spiders from Mars", true),
+            (
+                "David Bowie",
+                "The Rise and Fall of Ziggy Stardust and the Spiders from Mars",
+                true,
+            ),
             ("Metallica", "Master of Puppets", true),
             ("The Cure", "Disintegration", true),
             ("R.E.M.", "Automatic for the People", true),
@@ -1553,7 +1818,8 @@ mod tests {
                                             artist: Some(artist.into()),
                                             disc_number: Some(t.disc_number),
                                             track_number: Some(t.track_number),
-                                            duration_ms: (t.duration_ms > 0).then_some(t.duration_ms),
+                                            duration_ms: (t.duration_ms > 0)
+                                                .then_some(t.duration_ms),
                                         });
                                         idx += 1;
                                     }
@@ -1577,7 +1843,13 @@ mod tests {
             let hits_count = raw_search.as_ref().map(|r| r.hits.len()).unwrap_or(0);
             let healthy_hits: Vec<_> = raw_search
                 .as_ref()
-                .map(|r| r.hits.iter().filter(|h| h.rank >= 2 && hit_is_healthy(h)).take(4).collect())
+                .map(|r| {
+                    r.hits
+                        .iter()
+                        .filter(|h| h.rank >= 2 && hit_is_healthy(h))
+                        .take(4)
+                        .collect()
+                })
                 .unwrap_or_default();
 
             let res = resolve_album_torrents(artist, title, &expected, |_| {}).await;
@@ -1592,7 +1864,11 @@ mod tests {
                         zero_hits += 1;
                     } else if resolutions.is_empty() {
                         inspect_failed_all += 1;
-                    } else if best.is_some_and(|b| b.layout_warning.as_deref().is_some_and(|w| w.contains("CUE"))) {
+                    } else if best.is_some_and(|b| {
+                        b.layout_warning
+                            .as_deref()
+                            .is_some_and(|w| w.contains("CUE"))
+                    }) {
                         cue_only += 1;
                     } else if total > 0 && matched == total {
                         full_match += 1;
@@ -1603,7 +1879,16 @@ mod tests {
                     }
                     let tier_summary: Vec<String> = resolutions
                         .iter()
-                        .map(|r| format!("{:?}:{}/{} ({}s,{})", r.tier, r.matched_count, r.total_expected, r.seeders.unwrap_or(0), r.provider))
+                        .map(|r| {
+                            format!(
+                                "{:?}:{}/{} ({}s,{})",
+                                r.tier,
+                                r.matched_count,
+                                r.total_expected,
+                                r.seeders.unwrap_or(0),
+                                r.provider
+                            )
+                        })
                         .collect();
                     println!(
                         "[{:02}/{}] {} - {} (exp={}, hits={}, healthy={}): tiers={:?} unavail={:?} best_warn={:?} [{}]",
@@ -1611,14 +1896,26 @@ mod tests {
                     );
                 }
                 Err(e) => {
-                    println!("[{:02}/{}] {} - {} ERROR: {}", i + 1, cases.len(), artist, title, e);
+                    println!(
+                        "[{:02}/{}] {} - {} ERROR: {}",
+                        i + 1,
+                        cases.len(),
+                        artist,
+                        title,
+                        e
+                    );
                 }
             }
             tokio::time::sleep(std::time::Duration::from_millis(800)).await;
         }
         println!(
             "SUMMARY: total={} full={} partial={} cue={} zero_hits={} inspect_or_match_fail={}",
-            cases.len(), full_match, partial_match, cue_only, zero_hits, inspect_failed_all
+            cases.len(),
+            full_match,
+            partial_match,
+            cue_only,
+            zero_hits,
+            inspect_failed_all
         );
     }
 }

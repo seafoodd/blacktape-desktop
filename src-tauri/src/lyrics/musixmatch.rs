@@ -146,8 +146,12 @@ pub fn richsync_to_enhanced_lrc(body: &str) -> Option<String> {
         out.push(text);
     }
 
-    (total_words > 0).then(|| out.join("
-"))
+    (total_words > 0).then(|| {
+        out.join(
+            "
+",
+        )
+    })
 }
 
 /// A track returned by `track.search` that matches the requested artist/title.
@@ -277,13 +281,17 @@ mod tests {
 
     #[test]
     fn clean_removes_commercial_use_footer() {
-        let input = "Hello\nWorld\n\n******* This Lyrics is NOT for Commercial use *******\n(140961)";
+        let input =
+            "Hello\nWorld\n\n******* This Lyrics is NOT for Commercial use *******\n(140961)";
         assert_eq!(clean_musixmatch_lyrics(input), "Hello\nWorld");
     }
 
     #[test]
     fn clean_only_trims_text_without_footer() {
-        assert_eq!(clean_musixmatch_lyrics("  hello\nworld  \n"), "hello\nworld");
+        assert_eq!(
+            clean_musixmatch_lyrics("  hello\nworld  \n"),
+            "hello\nworld"
+        );
     }
 
     #[test]
@@ -329,19 +337,49 @@ mod candidate_tests {
     #[test]
     fn matching_tracks_are_kept_and_timed_ones_come_first() {
         let v = search(vec![
-            track(1, "Widow", "Christopher Larkin", 0, "https://www.musixmatch.com/a"),
-            track(2, "Widow", "Christopher Larkin", 1, "https://www.musixmatch.com/b"),
-            track(3, "Widow's Walk", "Larkin Poe", 1, "https://www.musixmatch.com/c"),
+            track(
+                1,
+                "Widow",
+                "Christopher Larkin",
+                0,
+                "https://www.musixmatch.com/a",
+            ),
+            track(
+                2,
+                "Widow",
+                "Christopher Larkin",
+                1,
+                "https://www.musixmatch.com/b",
+            ),
+            track(
+                3,
+                "Widow's Walk",
+                "Larkin Poe",
+                1,
+                "https://www.musixmatch.com/c",
+            ),
         ]);
         let c = pick_candidates(&v, "Christopher Larkin", "Widow");
-        assert_eq!(c.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["2", "1"]);
+        assert_eq!(
+            c.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
+            ["2", "1"]
+        );
         assert!(c[0].has_subtitles && !c[1].has_subtitles);
     }
 
     #[test]
     fn untrusted_share_url_falls_back_to_musixmatch_home() {
-        let v = search(vec![track(1, "Widow", "Christopher Larkin", 1, "http://evil.com/x")]);
-        assert_eq!(pick_candidates(&v, "Christopher Larkin", "Widow")[0].share_url, SOURCE);
+        let v = search(vec![track(
+            1,
+            "Widow",
+            "Christopher Larkin",
+            1,
+            "http://evil.com/x",
+        )]);
+        assert_eq!(
+            pick_candidates(&v, "Christopher Larkin", "Widow")[0].share_url,
+            SOURCE
+        );
     }
 
     #[test]
@@ -371,7 +409,10 @@ mod richsync_tests {
             "[00:18.50]<00:18.50>Take <00:18.66>a <00:18.74>step <00:20.91>"
         );
         assert_eq!(lines[1], "[00:21.00]"); // empty line kept as a gap
-        assert_eq!(lines[2], "[01:10.25]<01:10.25>Hi <01:10.75>there <01:12.00>");
+        assert_eq!(
+            lines[2],
+            "[01:10.25]<01:10.25>Hi <01:10.75>there <01:12.00>"
+        );
         assert!(is_synced(&lrc));
     }
 
@@ -405,9 +446,15 @@ mod richsync_tests {
         assert_eq!(richsync_to_enhanced_lrc("not json"), None);
         assert_eq!(richsync_to_enhanced_lrc("{}"), None);
         assert_eq!(richsync_to_enhanced_lrc("[]"), None);
-        assert_eq!(richsync_to_enhanced_lrc(r#"[{"ts":1.0,"te":2.0,"l":[],"x":""}]"#), None);
+        assert_eq!(
+            richsync_to_enhanced_lrc(r#"[{"ts":1.0,"te":2.0,"l":[],"x":""}]"#),
+            None
+        );
         // Missing ts makes the body unusable instead of producing garbage.
-        assert_eq!(richsync_to_enhanced_lrc(r#"[{"te":2.0,"l":[{"c":"a","o":0}]}]"#), None);
+        assert_eq!(
+            richsync_to_enhanced_lrc(r#"[{"te":2.0,"l":[{"c":"a","o":0}]}]"#),
+            None
+        );
     }
 
     #[test]

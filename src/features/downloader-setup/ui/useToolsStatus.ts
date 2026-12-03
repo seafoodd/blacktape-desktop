@@ -9,7 +9,9 @@ export function useToolsStatus() {
     let cancelled = false;
     init()
       .then((u) => (cancelled ? u() : (unlisten = u)))
-      .catch((err) => console.error("Failed to load the downloader status:", err));
+      .catch((err) =>
+        console.error("Failed to load the downloader status:", err),
+      );
     return () => {
       cancelled = true;
       unlisten?.();

@@ -1,7 +1,7 @@
+use sentry::{protocol::Event, Breadcrumb, ClientInitGuard, ClientOptions, Level};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
-use sentry::{protocol::Event, Breadcrumb, ClientInitGuard, ClientOptions, Level};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 pub const TELEMETRY_SETTING_KEY: &str = "telemetry_enabled";
@@ -143,11 +143,9 @@ fn sanitize_breadcrumb(mut crumb: Breadcrumb) -> Option<Breadcrumb> {
 /// Initializes the global tracing subscriber with console output and the Sentry tracing layer.
 /// Safe to call multiple times (subsequent calls in tests or restarts are no-ops).
 pub fn init_tracing() {
-    let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info"));
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
 
-    let fmt_layer = tracing_subscriber::fmt::layer()
-        .with_target(false);
+    let fmt_layer = tracing_subscriber::fmt::layer().with_target(false);
 
     let _ = tracing_subscriber::registry()
         .with(filter)
@@ -174,7 +172,9 @@ pub fn init() -> Option<ClientInitGuard> {
     Some(guard)
 }
 
-pub fn webview_bridge<R: tauri::Runtime>(dev_url: Option<&url::Url>) -> tauri::plugin::TauriPlugin<R> {
+pub fn webview_bridge<R: tauri::Runtime>(
+    dev_url: Option<&url::Url>,
+) -> tauri::plugin::TauriPlugin<R> {
     use tauri::plugin::{Builder, Plugin};
 
     let dev_origin = dev_url.map(|url| url.origin().ascii_serialization());
@@ -197,9 +197,15 @@ pub fn classify_error(message: &str) -> &'static str {
         "http_403_forbidden"
     } else if lower.contains("429") || lower.contains("too many requests") {
         "rate_limited_429"
-    } else if lower.contains("not a bot") || lower.contains("login required") || lower.contains("sign in to confirm") {
+    } else if lower.contains("not a bot")
+        || lower.contains("login required")
+        || lower.contains("sign in to confirm")
+    {
         "bot_or_login_required"
-    } else if lower.contains("private video") || lower.contains("members-only") || lower.contains("granted access") {
+    } else if lower.contains("private video")
+        || lower.contains("members-only")
+        || lower.contains("granted access")
+    {
         "restricted_access"
     } else if lower.contains("age-restricted") || lower.contains("age restricted") {
         "age_restricted"
@@ -271,7 +277,12 @@ pub fn report_download_error_with_context(
         .lines()
         .map(str::trim)
         .find(|l| l.starts_with("ERROR:") || l.starts_with("Failed") || l.contains("Error"))
-        .or_else(|| sanitized_error.lines().map(str::trim).find(|l| !l.is_empty()))
+        .or_else(|| {
+            sanitized_error
+                .lines()
+                .map(str::trim)
+                .find(|l| !l.is_empty())
+        })
         .unwrap_or(error_kind);
 
     sentry::with_scope(
@@ -290,7 +301,10 @@ pub fn report_download_error_with_context(
             }
 
             if let Some(name) = track_name {
-                scope.set_extra("track_name", serde_json::Value::String(scrub_home_dir(name)));
+                scope.set_extra(
+                    "track_name",
+                    serde_json::Value::String(scrub_home_dir(name)),
+                );
             }
 
             let full_details = match detailed_log {
@@ -298,10 +312,7 @@ pub fn report_download_error_with_context(
                 None => sanitized_error.clone(),
             };
 
-            scope.set_extra(
-                "error_details",
-                serde_json::Value::String(full_details),
-            );
+            scope.set_extra("error_details", serde_json::Value::String(full_details));
 
             if error_kind != "unknown_download_error" {
                 // Group known issues by (platform, stage, error_kind)
@@ -345,13 +356,34 @@ mod tests {
 
     #[test]
     fn test_classify_error() {
-        assert_eq!(classify_error("ERROR: Did not get any data blocks"), "no_data_blocks");
-        assert_eq!(classify_error("HTTP Error 403: Forbidden"), "http_403_forbidden");
-        assert_eq!(classify_error("HTTP Error 429: Too Many Requests"), "rate_limited_429");
-        assert_eq!(classify_error("Sign in to confirm you're not a bot"), "bot_or_login_required");
-        assert_eq!(classify_error("Private video. Sign in if you've been granted access"), "restricted_access");
-        assert_eq!(classify_error("This video is age-restricted"), "age_restricted");
-        assert_eq!(classify_error("Process succeeded, but no output file matching '1.*' was found in dir"), "no_output_file");
+        assert_eq!(
+            classify_error("ERROR: Did not get any data blocks"),
+            "no_data_blocks"
+        );
+        assert_eq!(
+            classify_error("HTTP Error 403: Forbidden"),
+            "http_403_forbidden"
+        );
+        assert_eq!(
+            classify_error("HTTP Error 429: Too Many Requests"),
+            "rate_limited_429"
+        );
+        assert_eq!(
+            classify_error("Sign in to confirm you're not a bot"),
+            "bot_or_login_required"
+        );
+        assert_eq!(
+            classify_error("Private video. Sign in if you've been granted access"),
+            "restricted_access"
+        );
+        assert_eq!(
+            classify_error("This video is age-restricted"),
+            "age_restricted"
+        );
+        assert_eq!(
+            classify_error("Process succeeded, but no output file matching '1.*' was found in dir"),
+            "no_output_file"
+        );
         assert_eq!(
             classify_error("ERROR: Unable to download video: [Errno 2] No such file or directory: '<HOME>\\blacktape-lib\\.temp\\batch_1795381982395\\1.mp4.part-Frag56'"),
             "fragment_download_failed"
@@ -368,14 +400,32 @@ mod tests {
             classify_error("Permission denied: 'C:\\test\\locked.mp3'"),
             "permission_denied"
         );
-        assert_eq!(classify_error("no video formats found"), "format_not_available");
-        assert_eq!(classify_error("Connection timed out after 30000ms"), "network_timeout");
+        assert_eq!(
+            classify_error("no video formats found"),
+            "format_not_available"
+        );
+        assert_eq!(
+            classify_error("Connection timed out after 30000ms"),
+            "network_timeout"
+        );
         assert_eq!(classify_error("auth_window_closed"), "auth_window_closed");
-        assert_eq!(classify_error("Failed to fetch YouTube video details: not found"), "metadata_fetch_failed");
-        assert_eq!(classify_error("RustyPipe failed to fetch album: 404"), "metadata_fetch_failed");
-        assert_eq!(classify_error("Failed to parse JSON payload"), "parser_failed");
+        assert_eq!(
+            classify_error("Failed to fetch YouTube video details: not found"),
+            "metadata_fetch_failed"
+        );
+        assert_eq!(
+            classify_error("RustyPipe failed to fetch album: 404"),
+            "metadata_fetch_failed"
+        );
+        assert_eq!(
+            classify_error("Failed to parse JSON payload"),
+            "parser_failed"
+        );
         assert_eq!(classify_error("Item not found"), "not_found_404");
-        assert_eq!(classify_error("some totally unmapped failure occurred"), "unknown_download_error");
+        assert_eq!(
+            classify_error("some totally unmapped failure occurred"),
+            "unknown_download_error"
+        );
     }
 
     #[test]
@@ -424,16 +474,22 @@ mod tests {
             assert!(res.message.unwrap().contains("<HOME>"));
 
             let mut data_map = std::collections::BTreeMap::new();
-            data_map.insert("path".to_string(), sentry::protocol::Value::String(format!("{home}/music/song.mp3")));
+            data_map.insert(
+                "path".to_string(),
+                sentry::protocol::Value::String(format!("{home}/music/song.mp3")),
+            );
             data_map.insert(
                 "nested".to_string(),
-                sentry::protocol::Value::Array(vec![sentry::protocol::Value::String(format!("{home}/cache"))]),
+                sentry::protocol::Value::Array(vec![sentry::protocol::Value::String(format!(
+                    "{home}/cache"
+                ))]),
             );
             let crumb_with_data = Breadcrumb {
                 data: data_map,
                 ..Default::default()
             };
-            let res_data = sanitize_breadcrumb(crumb_with_data).expect("breadcrumb should be retained");
+            let res_data =
+                sanitize_breadcrumb(crumb_with_data).expect("breadcrumb should be retained");
             let path_val = res_data.data.get("path").unwrap().as_str().unwrap();
             assert!(path_val.contains("<HOME>"));
             assert!(!path_val.contains(&home));
@@ -472,17 +528,36 @@ mod tests {
         };
 
         let mut extra_map = std::collections::BTreeMap::new();
-        extra_map.insert("debug_dir".to_string(), sentry::protocol::Value::String(format!("{home}/temp")));
+        extra_map.insert(
+            "debug_dir".to_string(),
+            sentry::protocol::Value::String(format!("{home}/temp")),
+        );
         event.extra = extra_map;
 
         let sanitized = sanitize_event(event).expect("event should be kept");
         assert!(sanitized.server_name.is_none());
         assert!(!sanitized.message.as_ref().unwrap().contains(&home));
         assert!(sanitized.message.as_ref().unwrap().contains("<HOME>"));
-        assert!(!sanitized.exception.values[0].value.as_ref().unwrap().contains(&home));
-        assert!(sanitized.exception.values[0].value.as_ref().unwrap().contains("<HOME>"));
-        assert!(!sanitized.breadcrumbs.values[0].message.as_ref().unwrap().contains(&home));
-        assert!(sanitized.breadcrumbs.values[0].message.as_ref().unwrap().contains("<HOME>"));
+        assert!(!sanitized.exception.values[0]
+            .value
+            .as_ref()
+            .unwrap()
+            .contains(&home));
+        assert!(sanitized.exception.values[0]
+            .value
+            .as_ref()
+            .unwrap()
+            .contains("<HOME>"));
+        assert!(!sanitized.breadcrumbs.values[0]
+            .message
+            .as_ref()
+            .unwrap()
+            .contains(&home));
+        assert!(sanitized.breadcrumbs.values[0]
+            .message
+            .as_ref()
+            .unwrap()
+            .contains("<HOME>"));
         let extra_dir = sanitized.extra.get("debug_dir").unwrap().as_str().unwrap();
         assert!(extra_dir.contains("<HOME>"));
         assert!(!extra_dir.contains(&home));

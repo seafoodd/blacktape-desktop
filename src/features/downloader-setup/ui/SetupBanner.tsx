@@ -46,7 +46,9 @@ export const SetupBanner = () => {
   if (!state) return null;
 
   const percent =
-    state.kind === "settingUp" && state.total ? Math.min(100, (state.downloaded / state.total) * 100) : null;
+    state.kind === "settingUp" && state.total
+      ? Math.min(100, (state.downloaded / state.total) * 100)
+      : null;
 
   return (
     <div className={styles.banner} role="status">
@@ -54,11 +56,19 @@ export const SetupBanner = () => {
         {bannerText(state)}
       </span>
       {state.kind === "failed" && (
-        <button className={styles.bannerButton} onClick={() => check().catch(console.error)}>
+        <button
+          className={styles.bannerButton}
+          onClick={() => check().catch(console.error)}
+        >
           Retry
         </button>
       )}
-      {percent !== null && <div className={styles.bannerProgress} style={{ width: `${percent}%` }} />}
+      {percent !== null && (
+        <div
+          className={styles.bannerProgress}
+          style={{ width: `${percent}%` }}
+        />
+      )}
     </div>
   );
 };

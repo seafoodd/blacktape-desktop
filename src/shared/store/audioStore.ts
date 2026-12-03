@@ -182,7 +182,8 @@ export const useAudioStore = create<AudioState>((set, get) => ({
   },
 }));
 
-type SongRef = { id?: number | null; source_url?: string | null } | null | undefined;
+type SongRef =
+  { id?: number | null; source_url?: string | null } | null | undefined;
 
 /**
  * True when `next` is a different track than `prev`. A streamed song swapped for its downloaded file (same page
@@ -190,7 +191,8 @@ type SongRef = { id?: number | null; source_url?: string | null } | null | undef
  */
 export const songChanged = (prev: SongRef, next: SongRef): boolean => {
   if (!prev || !next) return Boolean(prev) !== Boolean(next);
-  if (prev.source_url && next.source_url) return !sameUrl(prev.source_url, next.source_url);
+  if (prev.source_url && next.source_url)
+    return !sameUrl(prev.source_url, next.source_url);
   return (prev.id ?? null) !== (next.id ?? null);
 };
 
@@ -222,7 +224,11 @@ if (typeof window !== "undefined") {
     }
 
     useAudioStore.setState({
-      playbackError: keepPlaybackError(playbackError, changed, Boolean(state.is_playing)),
+      playbackError: keepPlaybackError(
+        playbackError,
+        changed,
+        Boolean(state.is_playing),
+      ),
       isPlaying: state.is_playing,
       isStreaming: Boolean(state.streaming),
       streamLoading: Boolean(state.stream_loading),
@@ -238,7 +244,9 @@ if (typeof window !== "undefined") {
   }).catch((e) => console.log(e));
 
   listen<PlaybackError>("playback-error", (event) => {
-    console.error(`[player] cannot play ${event.payload.title}: ${event.payload.message}`);
+    console.error(
+      `[player] cannot play ${event.payload.title}: ${event.payload.message}`,
+    );
     useAudioStore.setState({ playbackError: event.payload });
   }).catch((e) => console.log(e));
 }

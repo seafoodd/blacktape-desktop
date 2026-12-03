@@ -24,12 +24,25 @@ export function fileFormat(path: string): string | null {
 }
 
 /** Quality badge of a library song: its file format and the tier the library gave it. Pure. */
-export function songQuality(song: { path: string; quality_tier: QualityTier }): SongQuality {
-  const tier: QualityTier = song.quality_tier in TIER_LABELS ? song.quality_tier : "low";
+export function songQuality(song: {
+  path: string;
+  quality_tier: QualityTier;
+}): SongQuality {
+  const tier: QualityTier =
+    song.quality_tier in TIER_LABELS ? song.quality_tier : "low";
   const tierLabel = TIER_LABELS[tier];
   const container = fileFormat(song.path);
   // a lossless .m4a / .mp4 holds ALAC: name the codec, not the container
-  const format = tier === "lossless" && (container === "M4A" || container === "MP4") ? "ALAC" : container;
+  const format =
+    tier === "lossless" && (container === "M4A" || container === "MP4")
+      ? "ALAC"
+      : container;
   const label = format ? `${format} · ${tierLabel}` : tierLabel;
-  return { tier, label, title: format ? `Quality: ${tierLabel} (${format})` : `Quality: ${tierLabel}` };
+  return {
+    tier,
+    label,
+    title: format
+      ? `Quality: ${tierLabel} (${format})`
+      : `Quality: ${tierLabel}`,
+  };
 }

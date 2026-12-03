@@ -28,7 +28,10 @@ mod platform {
 
     pub fn block_menu_mode<R: Runtime>(window: &Window<R>) {
         let Ok(handle) = window.hwnd() else {
-            tracing::warn!("no window handle: Alt can freeze the mouse in {}", window.label());
+            tracing::warn!(
+                "no window handle: Alt can freeze the mouse in {}",
+                window.label()
+            );
             return;
         };
         let raw = handle.0 as isize;
@@ -83,12 +86,20 @@ mod tests {
 
     #[test]
     fn keymenu_with_low_wparam_bits_starts_menu_mode() {
-        assert!(starts_menu_mode(WM_SYSCOMMAND, (SC_KEYMENU | 0xF) as usize, 0));
+        assert!(starts_menu_mode(
+            WM_SYSCOMMAND,
+            (SC_KEYMENU | 0xF) as usize,
+            0
+        ));
     }
 
     #[test]
     fn alt_space_keeps_system_menu() {
-        assert!(!starts_menu_mode(WM_SYSCOMMAND, SC_KEYMENU as usize, ' ' as isize));
+        assert!(!starts_menu_mode(
+            WM_SYSCOMMAND,
+            SC_KEYMENU as usize,
+            ' ' as isize
+        ));
     }
 
     #[test]
@@ -105,7 +116,14 @@ mod tests {
     fn subclass_proc_swallows_alt_menu_message() {
         // SAFETY: a message that starts menu mode is answered without touching the window handle.
         let result = unsafe {
-            subclass_proc(std::ptr::null_mut(), WM_SYSCOMMAND, SC_KEYMENU as usize, 0, 0, 0)
+            subclass_proc(
+                std::ptr::null_mut(),
+                WM_SYSCOMMAND,
+                SC_KEYMENU as usize,
+                0,
+                0,
+                0,
+            )
         };
         assert_eq!(result, 0);
     }

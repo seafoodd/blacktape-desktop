@@ -29,7 +29,9 @@ export const StreamButton = ({ item, list, className }: StreamButtonProps) => {
   const isPlaying = useAudioStore((s) => s.isPlaying);
   const streamLoading = useAudioStore((s) => s.streamLoading);
   const pending = useStreamStore((s) => s.pendingUrl === url);
-  const error = useStreamStore((s) => (s.error?.url === url ? s.error.message : null));
+  const error = useStreamStore((s) =>
+    s.error?.url === url ? s.error.message : null,
+  );
   const play = useStreamStore((s) => s.play);
   const prefetch = useStreamStore((s) => s.prefetch);
   const timer = useRef<number | undefined>(undefined);

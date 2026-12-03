@@ -60,11 +60,7 @@ import {
 } from "./searchPageFilters.ts";
 
 export type SectionStatus =
-  | "idle"
-  | "loading"
-  | "ready"
-  | "loadingMore"
-  | "error";
+  "idle" | "loading" | "ready" | "loadingMore" | "error";
 
 export interface SectionState {
   retryCursors?: Partial<Record<SearchSource, SearchCursor>>;
@@ -151,7 +147,9 @@ const loadingSection = (): SectionState => ({
   status: "loading",
 });
 
-const sectionsWith = (make: () => SectionState): Record<SearchKind, SectionState> => ({
+const sectionsWith = (
+  make: () => SectionState,
+): Record<SearchKind, SectionState> => ({
   [ItemType.Track]: make(),
   [ItemType.Album]: make(),
   [ItemType.Artist]: make(),
@@ -165,7 +163,12 @@ const idleProfile = (): ProfileState => ({
 
 function formatSearchError(raw: string, source?: string): string {
   if (source && source !== "youtube") {
-    const label = source === "musicbrainz" ? "MusicBrainz" : source === "soundcloud" ? "SoundCloud" : "Bandcamp";
+    const label =
+      source === "musicbrainz"
+        ? "MusicBrainz"
+        : source === "soundcloud"
+          ? "SoundCloud"
+          : "Bandcamp";
     return raw.startsWith(label) ? raw : `${label}: ${raw}`;
   }
   const lower = raw.toLowerCase();
@@ -189,8 +192,10 @@ function formatSearchError(raw: string, source?: string): string {
 }
 
 function errorMessage(err: unknown): string {
-  if (typeof err === "string" && err.trim() !== "") return formatSearchError(err);
-  if (err instanceof Error && err.message !== "") return formatSearchError(err.message);
+  if (typeof err === "string" && err.trim() !== "")
+    return formatSearchError(err);
+  if (err instanceof Error && err.message !== "")
+    return formatSearchError(err.message);
   if (
     typeof err === "object" &&
     err !== null &&
@@ -210,7 +215,8 @@ async function searchWithProgress(
   onProgress: (sources: SourceProgress[]) => void,
   onPartial?: (page: FullSearchPage) => void,
 ): Promise<FullSearchPage> {
-  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return searchFull(args);
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window))
+    return searchFull(args);
   const requestId = ++lastProgressRequest;
   let sources: SourceProgress[] = [];
   let finished = false;
@@ -227,12 +233,18 @@ async function searchWithProgress(
       },
     );
     if (onPartial) {
-      stopPartial = await listen<{ requestId: number; kind: SearchKind; page: FullSearchPage }>(
-        "search-full-partial",
-        ({ payload }) => {
-          if (!finished && payload.requestId === requestId && payload.kind === args.kind) onPartial(payload.page);
-        },
-      );
+      stopPartial = await listen<{
+        requestId: number;
+        kind: SearchKind;
+        page: FullSearchPage;
+      }>("search-full-partial", ({ payload }) => {
+        if (
+          !finished &&
+          payload.requestId === requestId &&
+          payload.kind === args.kind
+        )
+          onPartial(payload.page);
+      });
     }
   } catch (err) {
     finished = true;
@@ -255,15 +267,23 @@ async function searchWithProgress(
 /** The state of a section that has its page; `progress` is kept as the request left it. */
 const readySection = (page: FullSearchPage): Omit<SectionState, "progress"> => {
   const nextCursor = page.next_cursor ?? null;
-  const warnings = (page.warnings ?? []).map((warning) => formatSearchError(warning.message, warning.source ?? warning.platform));
+  const warnings = (page.warnings ?? []).map((warning) =>
+    formatSearchError(warning.message, warning.source ?? warning.platform),
+  );
   const warningSources: Record<string, SearchSource> = {};
   for (const [index, warning] of (page.warnings ?? []).entries()) {
     const source = warning.source ?? warning.platform;
-    if (source in SOURCE_NAMES) warningSources[warnings[index]] = source as SearchSource;
+    if (source in SOURCE_NAMES)
+      warningSources[warnings[index]] = source as SearchSource;
   }
   const retryCursors: SectionState["retryCursors"] = {};
   for (const source of ["youtube", "soundcloud"] as const) {
-    if (nextCursor?.[source] != null && page.warnings.some((warning) => (warning.source ?? warning.platform) === source)) {
+    if (
+      nextCursor?.[source] != null &&
+      page.warnings.some(
+        (warning) => (warning.source ?? warning.platform) === source,
+      )
+    ) {
       retryCursors[source] = { [source]: nextCursor[source] };
     }
   }
@@ -280,27 +300,67 @@ const readySection = (page: FullSearchPage): Omit<SectionState, "progress"> => {
   };
 };
 
-function mergeWarnings(previous: SectionState, next: Pick<SectionState, "warnings" | "warningSources">, recovered: SearchSource[]) {
-  const warnings = [...new Set([
-    ...previous.warnings.filter(message => !recovered.some(source =>
-      previous.warningSources?.[message] === source || (!previous.warningSources?.[message] && message.toLowerCase().includes(SOURCE_NAMES[source].toLowerCase())))),
-    ...next.warnings,
-  ])];
+function mergeWarnings(
+  previous: SectionState,
+  next: Pick<SectionState, "warnings" | "warningSources">,
+  recovered: SearchSource[],
+) {
+  const warnings = [
+    ...new Set([
+      ...previous.warnings.filter(
+        (message) =>
+          !recovered.some(
+            (source) =>
+              previous.warningSources?.[message] === source ||
+              (!previous.warningSources?.[message] &&
+                message
+                  .toLowerCase()
+                  .includes(SOURCE_NAMES[source].toLowerCase())),
+          ),
+      ),
+      ...next.warnings,
+    ]),
+  ];
   const sources = { ...previous.warningSources, ...next.warningSources };
-  return { warnings, warningSources: Object.fromEntries(warnings.flatMap(message => sources[message] ? [[message, sources[message]]] : [])) };
+  return {
+    warnings,
+    warningSources: Object.fromEntries(
+      warnings.flatMap((message) =>
+        sources[message] ? [[message, sources[message]]] : [],
+      ),
+    ),
+  };
 }
 
-function mergeProgress(previous: SourceProgress[], updates: SourceProgress[]): SourceProgress[] {
-  return [...previous.map((entry) => updates.find((update) => update.source === entry.source) ?? entry),
-    ...updates.filter((update) => !previous.some((entry) => entry.source === update.source))];
+function mergeProgress(
+  previous: SourceProgress[],
+  updates: SourceProgress[],
+): SourceProgress[] {
+  return [
+    ...previous.map(
+      (entry) =>
+        updates.find((update) => update.source === entry.source) ?? entry,
+    ),
+    ...updates.filter(
+      (update) => !previous.some((entry) => entry.source === update.source),
+    ),
+  ];
 }
 
-function paginationState(page: FullSearchPage, previous: SearchCursor, retries: SectionState["retryCursors"]) {
+function paginationState(
+  page: FullSearchPage,
+  previous: SearchCursor,
+  retries: SectionState["retryCursors"],
+) {
   const retryCursors = { ...retries };
   const cursor = { ...page.next_cursor };
   for (const source of ["youtube", "soundcloud"] as const) {
     if (previous[source] == null) continue;
-    if (page.warnings.some((warning) => (warning.source ?? warning.platform) === source)) {
+    if (
+      page.warnings.some(
+        (warning) => (warning.source ?? warning.platform) === source,
+      )
+    ) {
       retryCursors[source] = { [source]: previous[source] };
       if (source === "youtube") cursor.youtube = previous.youtube;
       else cursor.soundcloud = previous.soundcloud;
@@ -317,10 +377,7 @@ export const useSearchPageStore = create<SearchPageState>((set, get) => {
     }));
 
   /** Profile of the best artist match, fetched after the Artist section is ready. */
-  const startProfile = (
-    query: string,
-    artists: SearchSuggestion[],
-  ): void => {
+  const startProfile = (query: string, artists: SearchSuggestion[]): void => {
     const artist = pickProfileArtist(query, artists);
     if (artist === null) return;
     const token = profileGuard.begin();
@@ -352,8 +409,14 @@ export const useSearchPageStore = create<SearchPageState>((set, get) => {
         (page) => {
           if (!searchGuard.isLatest(token)) return;
           setSection(kind, {
-            items: page.items ?? [], copies: page.copies ?? [],
-            warnings: (page.warnings ?? []).map((warning) => formatSearchError(warning.message, warning.source ?? warning.platform)),
+            items: page.items ?? [],
+            copies: page.copies ?? [],
+            warnings: (page.warnings ?? []).map((warning) =>
+              formatSearchError(
+                warning.message,
+                warning.source ?? warning.platform,
+              ),
+            ),
           });
         },
       );
@@ -410,27 +473,71 @@ export const useSearchPageStore = create<SearchPageState>((set, get) => {
     retrySource: async (kind, source) => {
       const state = get();
       const section = state.sections[kind];
-      if (section.status === "loading" || section.status === "loadingMore" || !section.progress.some((s) => s.source === source && (s.state === "failed" || s.state === "unknown"))) return;
+      if (
+        section.status === "loading" ||
+        section.status === "loadingMore" ||
+        !section.progress.some(
+          (s) =>
+            s.source === source &&
+            (s.state === "failed" || s.state === "unknown"),
+        )
+      )
+        return;
       const guard = loadMoreGuards[kind];
       const token = guard.begin();
-      const initialProgress = section.progress.map((s) => s.source === source ? { ...s, state: "waiting" as const, elapsedMs: null, count: null, startedAt: null } : s);
-      setSection(kind, { status: "loadingMore", error: null, progress: initialProgress });
+      const initialProgress = section.progress.map((s) =>
+        s.source === source
+          ? {
+              ...s,
+              state: "waiting" as const,
+              elapsedMs: null,
+              count: null,
+              startedAt: null,
+            }
+          : s,
+      );
+      setSection(kind, {
+        status: "loadingMore",
+        error: null,
+        progress: initialProgress,
+      });
       try {
         const page = await searchWithProgress(
-          { query: state.query, kind, platforms: SEARCH_PLATFORMS, sources: [source], ...(section.retryCursors?.[source] ? { cursor: section.retryCursors[source] } : {}) },
+          {
+            query: state.query,
+            kind,
+            platforms: SEARCH_PLATFORMS,
+            sources: [source],
+            ...(section.retryCursors?.[source]
+              ? { cursor: section.retryCursors[source] }
+              : {}),
+          },
           (updates) => {
             if (!guard.isLatest(token)) return;
-            setSection(kind, { progress: initialProgress.map((entry) => updates.find((u) => u.source === entry.source) ?? entry) });
+            setSection(kind, {
+              progress: initialProgress.map(
+                (entry) =>
+                  updates.find((u) => u.source === entry.source) ?? entry,
+              ),
+            });
           },
         );
         if (!guard.isLatest(token)) return;
         const next = readySection(page);
         const retryCursors = { ...section.retryCursors };
-        if (next.retryCursors?.[source]) retryCursors[source] = next.retryCursors[source];
-        if (!page.warnings.some((warning) => (warning.source ?? warning.platform) === source)) delete retryCursors[source];
+        if (next.retryCursors?.[source])
+          retryCursors[source] = next.retryCursors[source];
+        if (
+          !page.warnings.some(
+            (warning) => (warning.source ?? warning.platform) === source,
+          )
+        )
+          delete retryCursors[source];
         const cursor = { ...section.nextCursor };
-        if (source === "youtube") cursor.youtube = next.nextCursor?.youtube ?? null;
-        if (source === "soundcloud") cursor.soundcloud = next.nextCursor?.soundcloud ?? null;
+        if (source === "youtube")
+          cursor.youtube = next.nextCursor?.youtube ?? null;
+        if (source === "soundcloud")
+          cursor.soundcloud = next.nextCursor?.soundcloud ?? null;
         const hasMore = Boolean(cursor.youtube || cursor.soundcloud != null);
         setSection(kind, {
           ...next,
@@ -439,12 +546,17 @@ export const useSearchPageStore = create<SearchPageState>((set, get) => {
           copies: [...section.copies, ...next.copies],
           ...mergeWarnings(section, next, [source]),
           progress: closeProgress(get().sections[kind].progress),
-          nextCursor: hasMore ? cursor : null, hasMore,
+          nextCursor: hasMore ? cursor : null,
+          hasMore,
         });
-        if (kind === ItemType.Artist && !state.profile.artist) startProfile(state.query, page.items ?? []);
+        if (kind === ItemType.Artist && !state.profile.artist)
+          startProfile(state.query, page.items ?? []);
       } catch (err) {
         if (!guard.isLatest(token)) return;
-        setSection(kind, { status: section.items.length ? "ready" : "error", error: errorMessage(err) });
+        setSection(kind, {
+          status: section.items.length ? "ready" : "error",
+          error: errorMessage(err),
+        });
       }
     },
 
@@ -463,7 +575,10 @@ export const useSearchPageStore = create<SearchPageState>((set, get) => {
         const page = await searchWithProgress(
           { query, kind, platforms: SEARCH_PLATFORMS, cursor },
           (progress) => {
-            if (guard.isLatest(token)) setSection(kind, { progress: mergeProgress(section.progress, progress) });
+            if (guard.isLatest(token))
+              setSection(kind, {
+                progress: mergeProgress(section.progress, progress),
+              });
           },
         );
         if (!guard.isLatest(token)) return;
@@ -474,19 +589,35 @@ export const useSearchPageStore = create<SearchPageState>((set, get) => {
           ...paginationState(page, cursor, section.retryCursors),
           items: mergePages(current.items, next.items),
           copies: [...current.copies, ...next.copies],
-          ...mergeWarnings(current, next, (["youtube", "soundcloud"] as const).filter(source =>
-            cursor[source] != null && !page.warnings.some(warning => (warning.source ?? warning.platform) === source))),
+          ...mergeWarnings(
+            current,
+            next,
+            (["youtube", "soundcloud"] as const).filter(
+              (source) =>
+                cursor[source] != null &&
+                !page.warnings.some(
+                  (warning) => (warning.source ?? warning.platform) === source,
+                ),
+            ),
+          ),
         });
       } catch (err) {
         if (!guard.isLatest(token)) return;
         const retryCursors = { ...section.retryCursors };
-        if (cursor.youtube != null) retryCursors.youtube = { youtube: cursor.youtube };
-        if (cursor.soundcloud != null) retryCursors.soundcloud = { soundcloud: cursor.soundcloud };
-        setSection(kind, { status: "ready", error: errorMessage(err), retryCursors });
+        if (cursor.youtube != null)
+          retryCursors.youtube = { youtube: cursor.youtube };
+        if (cursor.soundcloud != null)
+          retryCursors.soundcloud = { soundcloud: cursor.soundcloud };
+        setSection(kind, {
+          status: "ready",
+          error: errorMessage(err),
+          retryCursors,
+        });
       }
     },
 
-    setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
+    setFilters: (patch) =>
+      set((s) => ({ filters: { ...s.filters, ...patch } })),
     resetFilters: () => set({ filters: DEFAULT_FILTERS }),
     setSort: (sort) => set({ sort }),
 
@@ -501,7 +632,9 @@ export const useSearchPageStore = create<SearchPageState>((set, get) => {
       const q = query.trim();
       if (!q) return;
 
-      const loadingKinds = KINDS.filter((k) => sections[k]?.status === "loading");
+      const loadingKinds = KINDS.filter(
+        (k) => sections[k]?.status === "loading",
+      );
       if (loadingKinds.length > 0) {
         const token = searchGuard.begin();
         for (const kind of loadingKinds) {
@@ -512,7 +645,10 @@ export const useSearchPageStore = create<SearchPageState>((set, get) => {
       for (const kind of KINDS) {
         if (sections[kind]?.status === "loadingMore") {
           // its progress can no longer arrive: nothing in it may keep counting
-          setSection(kind, { status: "ready", progress: closeProgress(sections[kind].progress) });
+          setSection(kind, {
+            status: "ready",
+            progress: closeProgress(sections[kind].progress),
+          });
         }
       }
 

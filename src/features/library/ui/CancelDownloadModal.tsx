@@ -28,12 +28,22 @@ export const CancelDownloadModal = ({
         {artist ? ` by ${artist}` : ""}?
       </p>
       <p className={styles.text}>
-        {taskCount > 1 ? `This stops all ${taskCount} selected download tasks.` : "This stops the entire download task."}
-        {" "}Songs already saved stay in your library.
+        {taskCount > 1
+          ? `This stops all ${taskCount} selected download tasks.`
+          : "This stops the entire download task."}{" "}
+        Songs already saved stay in your library.
       </p>
-      {error && <p className={styles.error} role="alert">Could not cancel the download. {error}</p>}
+      {error && (
+        <p className={styles.error} role="alert">
+          Could not cancel the download. {error}
+        </p>
+      )}
       <div className={styles.buttons}>
-        <button className={styles.keepButton} onClick={closeModal} disabled={pending}>
+        <button
+          className={styles.keepButton}
+          onClick={closeModal}
+          disabled={pending}
+        >
           Keep Downloading
         </button>
         <button

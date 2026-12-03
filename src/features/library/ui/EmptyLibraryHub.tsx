@@ -61,8 +61,8 @@ export const EmptyLibraryHub: React.FC = () => {
         </div>
         <h1 className={styles.title}>Welcome to Blacktape</h1>
         <p className={styles.subtitle}>
-          Your local and streaming music player. Stream and download albums online,
-          or import your local music collection to get started.
+          Your local and streaming music player. Stream and download albums
+          online, or import your local music collection to get started.
         </p>
       </div>
 
@@ -133,7 +133,8 @@ export const EmptyLibraryHub: React.FC = () => {
           <h2 className={styles.cardTitle}>Add Local Music</h2>
           <p className={styles.cardDesc}>
             Select a folder on your computer where your music is stored.
-            Blacktape will automatically scan your files, organize albums, and load cover art.
+            Blacktape will automatically scan your files, organize albums, and
+            load cover art.
           </p>
 
           <div className={styles.folderActionWrapper}>
@@ -165,7 +166,8 @@ export const EmptyLibraryHub: React.FC = () => {
 
       <div className={styles.footerTips}>
         <div className={styles.tipItem}>
-          <kbd className={styles.kbd}>Ctrl</kbd> + <kbd className={styles.kbd}>K</kbd> to search
+          <kbd className={styles.kbd}>Ctrl</kbd> +{" "}
+          <kbd className={styles.kbd}>K</kbd> to search
         </div>
         <div className={styles.tipItem}>
           <kbd className={styles.kbd}>Space</kbd> to play / pause
@@ -177,4 +179,3 @@ export const EmptyLibraryHub: React.FC = () => {
     </div>
   );
 };
-

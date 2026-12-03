@@ -32,7 +32,11 @@ export const StreamActionRow = ({
   if (items.length === 0) return null;
 
   return (
-    <div className={clsx(styles.row, className)} role="group" aria-label="Stream actions">
+    <div
+      className={clsx(styles.row, className)}
+      role="group"
+      aria-label="Stream actions"
+    >
       <button
         type="button"
         className={styles.button}
@@ -54,7 +58,9 @@ export const StreamActionRow = ({
         type="button"
         className={styles.button}
         title="Play these tracks in random order"
-        onClick={() => (onShuffle ? onShuffle() : void playAll(items, { shuffle: true }))}
+        onClick={() =>
+          onShuffle ? onShuffle() : void playAll(items, { shuffle: true })
+        }
       >
         <MdShuffle size={18} aria-hidden="true" />
         <span>Shuffle</span>

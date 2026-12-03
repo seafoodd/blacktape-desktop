@@ -150,7 +150,11 @@ pub fn is_lossless_mp4(bit_depth: Option<u8>, bitrate_kbps: u32) -> bool {
 
 pub fn determine_quality(ext: &str, tagged_file: &lofty::file::TaggedFile) -> QualityTier {
     let properties = tagged_file.properties();
-    quality_tier(ext, properties.audio_bitrate().unwrap_or(0), properties.bit_depth())
+    quality_tier(
+        ext,
+        properties.audio_bitrate().unwrap_or(0),
+        properties.bit_depth(),
+    )
 }
 
 /// Whether a measured bitrate reaches a nominal one. A stream encoded at a nominal rate measures a little under it
@@ -396,4 +400,3 @@ mod tests {
         assert_eq!(resolve_library_dir(None, None), None);
     }
 }
-

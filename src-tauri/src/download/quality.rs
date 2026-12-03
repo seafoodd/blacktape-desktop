@@ -37,7 +37,10 @@ pub fn expected_quality(platform: Platform, lossless_available: bool) -> Expecte
         Platform::Bandcamp => ("MP3 128 kbps", false),
         Platform::Local => ("Local file", false),
     };
-    ExpectedQuality { label: label.to_string(), lossless }
+    ExpectedQuality {
+        label: label.to_string(),
+        lossless,
+    }
 }
 
 /// True when a Bandcamp album or track page offers a free download (free or "name your price"): its
@@ -65,7 +68,9 @@ pub fn checked_format_id(id: &str) -> Option<&str> {
     let id = id.trim();
     let ok = !id.is_empty()
         && id.len() <= 40
-        && id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'));
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'));
     ok.then_some(id)
 }
 
@@ -132,10 +137,19 @@ pub fn prefer_format_for_site(
 
 fn codec_name(acodec: &str, ext: &str, id: &str) -> String {
     let a = acodec.to_ascii_lowercase();
-    let key = if a.is_empty() || a == "none" || a == "unknown" { ext.to_ascii_lowercase() } else { a };
+    let key = if a.is_empty() || a == "none" || a == "unknown" {
+        ext.to_ascii_lowercase()
+    } else {
+        a
+    };
     let name = match key.as_str() {
         k if k.starts_with("opus") => "Opus",
-        k if k.starts_with("mp4a") || k.starts_with("aac") || k == "m4a" && !id.contains("alac") => "AAC",
+        k if k.starts_with("mp4a")
+            || k.starts_with("aac")
+            || k == "m4a" && !id.contains("alac") =>
+        {
+            "AAC"
+        }
         k if k.starts_with("mp3") => "MP3",
         k if k.starts_with("flac") => "FLAC",
         k if k.starts_with("alac") => "ALAC",
@@ -166,7 +180,8 @@ fn label_of(codec: &str, bitrate: Option<u32>, lossless: bool, id: &str) -> Stri
         return "MP3 V0 (~245 kbps)".to_string();
     }
     // Bandcamp's download-file encodes: high-quality VBR, better than its MP3 128 stream
-    if bitrate.is_none() && (id.eq_ignore_ascii_case("aac-hi") || id.eq_ignore_ascii_case("vorbis")) {
+    if bitrate.is_none() && (id.eq_ignore_ascii_case("aac-hi") || id.eq_ignore_ascii_case("vorbis"))
+    {
         return format!("{codec} (high quality)");
     }
     match bitrate {
@@ -182,11 +197,20 @@ pub fn audio_formats(info: &Value) -> Vec<AudioFormat> {
     let Some(formats) = info.get("formats").and_then(Value::as_array) else {
         return Vec::new();
     };
-    let str_of = |f: &Value, key: &str| f.get(key).and_then(Value::as_str).unwrap_or("").to_string();
+    let str_of =
+        |f: &Value, key: &str| f.get(key).and_then(Value::as_str).unwrap_or("").to_string();
     let has_audio = |f: &Value| !matches!(f.get("acodec").and_then(Value::as_str), Some("none"));
-    let audio_only = |f: &Value| matches!(f.get("vcodec").and_then(Value::as_str), Some("none") | None);
-    let with_audio: Vec<&Value> = formats.iter().filter(|f| has_audio(f) && !str_of(f, "format_id").is_empty()).collect();
-    let only: Vec<&Value> = with_audio.iter().copied().filter(|f| audio_only(f)).collect();
+    let audio_only =
+        |f: &Value| matches!(f.get("vcodec").and_then(Value::as_str), Some("none") | None);
+    let with_audio: Vec<&Value> = formats
+        .iter()
+        .filter(|f| has_audio(f) && !str_of(f, "format_id").is_empty())
+        .collect();
+    let only: Vec<&Value> = with_audio
+        .iter()
+        .copied()
+        .filter(|f| audio_only(f))
+        .collect();
     let mut chosen = if only.is_empty() { with_audio } else { only };
     // the same quality as a direct file and as an HLS stream (SoundCloud): the direct file is kept
     chosen.sort_by_key(|f| str_of(f, "protocol").contains("m3u8"));
@@ -206,8 +230,18 @@ pub fn audio_formats(info: &Value) -> Vec<AudioFormat> {
                     .map(|b| b.round() as u32)
                     .or_else(|| bitrate_in_id(&id))
             };
-            let sample_rate = f.get("asr").and_then(Value::as_u64).and_then(|r| u32::try_from(r).ok());
-            AudioFormat { label: label_of(&codec, bitrate, lossless, &id), id, codec, bitrate_kbps: bitrate, sample_rate_hz: sample_rate, lossless }
+            let sample_rate = f
+                .get("asr")
+                .and_then(Value::as_u64)
+                .and_then(|r| u32::try_from(r).ok());
+            AudioFormat {
+                label: label_of(&codec, bitrate, lossless, &id),
+                id,
+                codec,
+                bitrate_kbps: bitrate,
+                sample_rate_hz: sample_rate,
+                lossless,
+            }
         })
         .collect();
     let rank = |f: &AudioFormat| {
@@ -249,8 +283,10 @@ pub fn audio_formats(info: &Value) -> Vec<AudioFormat> {
 /// `--`. Pure.
 pub fn probe_args(url: &str, cookie_args: &[String]) -> Result<Vec<String>, String> {
     let url = crate::download::ytdlp::checked_url(url)?;
-    let mut args: Vec<String> =
-        ["-J", "--skip-download", "--no-playlist", "--no-warnings"].iter().map(|s| s.to_string()).collect();
+    let mut args: Vec<String> = ["-J", "--skip-download", "--no-playlist", "--no-warnings"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
     if super::ytdlp::download_site(url) == super::ytdlp::DownloadSite::Youtube {
         args.extend(cookie_args.iter().cloned());
     }
@@ -304,7 +340,9 @@ pub async fn probe_audio_formats(
     };
     // the same session the downloads use, so a signed-in account shows the formats it unlocks
     let cookies = match super::ytdlp::download_site(&track) {
-        super::ytdlp::DownloadSite::Youtube => crate::download::cookies::find(&crate::auth::youtube::profile_dir(&app)?),
+        super::ytdlp::DownloadSite::Youtube => {
+            crate::download::cookies::find(&crate::auth::youtube::profile_dir(&app)?)
+        }
         _ => crate::download::cookies::CookieSource::None,
     };
     let stamp = std::time::SystemTime::now()
@@ -312,13 +350,15 @@ pub async fn probe_audio_formats(
         .map(|d| d.as_nanos())
         .unwrap_or_default();
     let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let copy_path = crate::download::cookies::copies_dir(&app_data_dir).join(format!("probe_{stamp}.txt"));
+    let copy_path =
+        crate::download::cookies::copies_dir(&app_data_dir).join(format!("probe_{stamp}.txt"));
     // `_cookie_copy` deletes the copy once yt-dlp is done
     let (cookie_args, _cookie_copy) = cookies.args(&copy_path).unwrap_or_default();
     let args = probe_args(&track, &cookie_args)?;
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let out = crate::download::ytdlp::execute(&app, &refs).await?;
-    let info: Value = serde_json::from_str(&out).map_err(|e| format!("yt-dlp gave no format list: {e}"))?;
+    let info: Value =
+        serde_json::from_str(&out).map_err(|e| format!("yt-dlp gave no format list: {e}"))?;
     let formats = audio_formats(&info);
     if formats.is_empty() {
         return Err("No audio formats were found for this track.".into());
@@ -336,7 +376,13 @@ mod tests {
     use serde_json::json;
 
     /// An audio-only yt-dlp format as `-J` lists it.
-    fn audio(id: &str, ext: &str, acodec: Option<&str>, abr: Option<f64>, asr: Option<u64>) -> Value {
+    fn audio(
+        id: &str,
+        ext: &str,
+        acodec: Option<&str>,
+        abr: Option<f64>,
+        asr: Option<u64>,
+    ) -> Value {
         json!({
             "format_id": id,
             "ext": ext,
@@ -365,15 +411,24 @@ mod tests {
     fn expected_quality_per_platform() {
         assert_eq!(
             expected_quality(Platform::Youtube, false),
-            ExpectedQuality { label: "Opus ~160 kbps".into(), lossless: false }
+            ExpectedQuality {
+                label: "Opus ~160 kbps".into(),
+                lossless: false
+            }
         );
         assert_eq!(
             expected_quality(Platform::Soundcloud, false),
-            ExpectedQuality { label: "MP3 128 / AAC 160 kbps".into(), lossless: false }
+            ExpectedQuality {
+                label: "MP3 128 / AAC 160 kbps".into(),
+                lossless: false
+            }
         );
         assert_eq!(
             expected_quality(Platform::Local, false),
-            ExpectedQuality { label: "Local file".into(), lossless: false }
+            ExpectedQuality {
+                label: "Local file".into(),
+                lossless: false
+            }
         );
     }
 
@@ -381,11 +436,17 @@ mod tests {
     fn expected_quality_of_bandcamp_depends_on_lossless_availability() {
         assert_eq!(
             expected_quality(Platform::Bandcamp, true),
-            ExpectedQuality { label: "FLAC (lossless)".into(), lossless: true }
+            ExpectedQuality {
+                label: "FLAC (lossless)".into(),
+                lossless: true
+            }
         );
         assert_eq!(
             expected_quality(Platform::Bandcamp, false),
-            ExpectedQuality { label: "MP3 128 kbps".into(), lossless: false }
+            ExpectedQuality {
+                label: "MP3 128 kbps".into(),
+                lossless: false
+            }
         );
     }
 
@@ -393,7 +454,10 @@ mod tests {
     fn expected_quality_ignores_lossless_availability_off_bandcamp() {
         assert!(!expected_quality(Platform::Youtube, true).lossless);
         assert!(!expected_quality(Platform::Soundcloud, true).lossless);
-        assert_eq!(expected_quality(Platform::Youtube, true).label, "Opus ~160 kbps");
+        assert_eq!(
+            expected_quality(Platform::Youtube, true).label,
+            "Opus ~160 kbps"
+        );
     }
 
     // ---- bandcamp_has_free_download ----
@@ -406,8 +470,12 @@ mod tests {
 
     #[test]
     fn free_download_page_in_plain_json_counts_with_or_without_space() {
-        assert!(bandcamp_has_free_download(r#"{"freeDownloadPage":"https://a.bandcamp.com/download"}"#));
-        assert!(bandcamp_has_free_download(r#"{"freeDownloadPage": "https://a.bandcamp.com/download"}"#));
+        assert!(bandcamp_has_free_download(
+            r#"{"freeDownloadPage":"https://a.bandcamp.com/download"}"#
+        ));
+        assert!(bandcamp_has_free_download(
+            r#"{"freeDownloadPage": "https://a.bandcamp.com/download"}"#
+        ));
     }
 
     #[test]
@@ -468,7 +536,11 @@ mod tests {
     fn prefer_format_without_a_choice_or_with_an_unsafe_id_changes_nothing() {
         assert_eq!(prefer_format(chain(), None), chain());
         for bad in ["251/best", "a+b", ""] {
-            assert_eq!(prefer_format(chain(), Some(bad)), chain(), "changed for {bad:?}");
+            assert_eq!(
+                prefer_format(chain(), Some(bad)),
+                chain(),
+                "changed for {bad:?}"
+            );
         }
     }
 
@@ -505,7 +577,13 @@ mod tests {
         assert_eq!(ids(&formats), ["251", "140", "250", "249", "139"]);
         assert_eq!(
             labels(&formats),
-            ["Opus 133 kbps", "AAC 130 kbps", "Opus 67 kbps", "Opus 51 kbps", "AAC 49 kbps"]
+            [
+                "Opus 133 kbps",
+                "AAC 130 kbps",
+                "Opus 67 kbps",
+                "Opus 51 kbps",
+                "AAC 49 kbps"
+            ]
         );
     }
 
@@ -551,7 +629,17 @@ mod tests {
         let formats = audio_formats(&bandcamp_free_info());
         assert_eq!(
             ids(&formats),
-            ["flac", "falac", "wav", "aiff-lossless", "mp3-320", "mp3-v0", "aac-hi", "vorbis", "mp3-128"]
+            [
+                "flac",
+                "falac",
+                "wav",
+                "aiff-lossless",
+                "mp3-320",
+                "mp3-v0",
+                "aac-hi",
+                "vorbis",
+                "mp3-128"
+            ]
         );
         assert_eq!(
             labels(&formats),
@@ -573,7 +661,10 @@ mod tests {
     fn bandcamp_lossless_formats_are_marked_lossless_and_the_rest_are_not() {
         let formats = audio_formats(&bandcamp_free_info());
         let lossless: Vec<bool> = formats.iter().map(|f| f.lossless).collect();
-        assert_eq!(lossless, [true, true, true, true, false, false, false, false, false]);
+        assert_eq!(
+            lossless,
+            [true, true, true, true, false, false, false, false, false]
+        );
     }
 
     #[test]
@@ -664,7 +755,8 @@ mod tests {
 
     #[test]
     fn bitrate_from_the_id_is_used_when_abr_is_missing() {
-        let info = json!({"formats": [audio("hls_aac_160k", "m4a", Some("mp4a.40.2"), None, None)]});
+        let info =
+            json!({"formats": [audio("hls_aac_160k", "m4a", Some("mp4a.40.2"), None, None)]});
         let formats = audio_formats(&info);
         assert_eq!(formats[0].bitrate_kbps, Some(160));
         assert_eq!(formats[0].label, "AAC 160 kbps");
@@ -713,7 +805,10 @@ mod tests {
         ]});
         let formats = audio_formats(&info);
         assert_eq!(ids(&formats), ["opus-96", "aac-128", "mp3-128"]);
-        assert_eq!(labels(&formats), ["Opus 96 kbps", "AAC 128 kbps", "MP3 128 kbps"]);
+        assert_eq!(
+            labels(&formats),
+            ["Opus 96 kbps", "AAC 128 kbps", "MP3 128 kbps"]
+        );
     }
 
     // ---- probe_args ----
@@ -722,14 +817,30 @@ mod tests {
     fn probe_args_read_the_format_list_without_downloading() {
         let url = "https://artist.bandcamp.com/album/x";
         let args = probe_args(url, &[]).unwrap();
-        assert_eq!(args, ["-J", "--skip-download", "--no-playlist", "--no-warnings", "--", url]);
+        assert_eq!(
+            args,
+            [
+                "-J",
+                "--skip-download",
+                "--no-playlist",
+                "--no-warnings",
+                "--",
+                url
+            ]
+        );
     }
 
     #[test]
     fn probe_args_pass_the_browser_cookies_before_the_separator() {
-        let cookies = ["--cookies-from-browser".to_string(), "edge:C:/profile".to_string()];
+        let cookies = [
+            "--cookies-from-browser".to_string(),
+            "edge:C:/profile".to_string(),
+        ];
         let args = probe_args("https://www.youtube.com/watch?v=abc", &cookies).unwrap();
-        let cookies = args.iter().position(|a| a == "--cookies-from-browser").unwrap();
+        let cookies = args
+            .iter()
+            .position(|a| a == "--cookies-from-browser")
+            .unwrap();
         assert_eq!(args[cookies + 1], "edge:C:/profile");
         let separator = args.iter().position(|a| a == "--").unwrap();
         assert!(cookies < separator);
@@ -746,13 +857,31 @@ mod tests {
     #[test]
     fn prefer_format_for_site_handles_semantic_and_source_specs() {
         let yt = vec!["-f".into(), "251/140/ba".into()];
-        assert_eq!(prefer_format_for_site(yt.clone(), Some("youtube"), Some("best"))[1], "251/140/ba");
-        assert_eq!(prefer_format_for_site(yt.clone(), Some("youtube"), Some("source:youtube"))[1], "251/140/ba");
-        assert_eq!(prefer_format_for_site(yt.clone(), Some("youtube"), Some("standard"))[1], "140/250/249/139/251/140/ba");
-        assert_eq!(prefer_format_for_site(yt, Some("youtube"), Some("source:youtube:standard"))[1], "140/250/249/139/251/140/ba");
+        assert_eq!(
+            prefer_format_for_site(yt.clone(), Some("youtube"), Some("best"))[1],
+            "251/140/ba"
+        );
+        assert_eq!(
+            prefer_format_for_site(yt.clone(), Some("youtube"), Some("source:youtube"))[1],
+            "251/140/ba"
+        );
+        assert_eq!(
+            prefer_format_for_site(yt.clone(), Some("youtube"), Some("standard"))[1],
+            "140/250/249/139/251/140/ba"
+        );
+        assert_eq!(
+            prefer_format_for_site(yt, Some("youtube"), Some("source:youtube:standard"))[1],
+            "140/250/249/139/251/140/ba"
+        );
 
         let bc = vec!["-f".into(), "flac/mp3-320".into()];
-        assert_eq!(prefer_format_for_site(bc.clone(), Some("bandcamp"), Some("high"))[1], "mp3-320/mp3-v0/aac-hi/vorbis/flac/mp3-320");
-        assert_eq!(prefer_format_for_site(bc, Some("bandcamp"), Some("standard"))[1], "mp3-128/vorbis/flac/mp3-320");
+        assert_eq!(
+            prefer_format_for_site(bc.clone(), Some("bandcamp"), Some("high"))[1],
+            "mp3-320/mp3-v0/aac-hi/vorbis/flac/mp3-320"
+        );
+        assert_eq!(
+            prefer_format_for_site(bc, Some("bandcamp"), Some("standard"))[1],
+            "mp3-128/vorbis/flac/mp3-320"
+        );
     }
 }

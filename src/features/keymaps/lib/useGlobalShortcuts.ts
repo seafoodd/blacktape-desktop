@@ -56,7 +56,10 @@ export function useGlobalShortcuts(): void {
         }
 
         const activeElem = document.activeElement as HTMLElement | null;
-        if (activeElem && (activeElem.tagName === "INPUT" || activeElem.tagName === "TEXTAREA")) {
+        if (
+          activeElem &&
+          (activeElem.tagName === "INPUT" || activeElem.tagName === "TEXTAREA")
+        ) {
           e.preventDefault();
           activeElem.blur();
           return;

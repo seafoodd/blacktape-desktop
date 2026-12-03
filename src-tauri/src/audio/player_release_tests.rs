@@ -43,7 +43,10 @@ impl Source for FailingSeekSource {
 fn failed_seek_keeps_primed_head_available() {
     let expected: Vec<f32> = (0..120).map(|sample| sample as f32).collect();
     let mut primed = super::PrimedSource::prime(
-        Box::new(FailingSeekSource { samples: expected.clone(), pos: 0 }),
+        Box::new(FailingSeekSource {
+            samples: expected.clone(),
+            pos: 0,
+        }),
         80,
         0,
     );
@@ -56,7 +59,10 @@ fn failed_seek_keeps_primed_head_available() {
 fn failed_seek_keeps_tail_trim_lookahead_available() {
     let expected: Vec<f32> = (1..=16).map(|sample| sample as f32).collect();
     let mut trimmed = super::TailTrimSource {
-        inner: Box::new(FailingSeekSource { samples: expected.clone(), pos: 0 }),
+        inner: Box::new(FailingSeekSource {
+            samples: expected.clone(),
+            pos: 0,
+        }),
         buf: std::collections::VecDeque::new(),
         max_samples: 4,
         ended: false,

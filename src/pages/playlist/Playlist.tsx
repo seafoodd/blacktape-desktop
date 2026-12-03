@@ -81,7 +81,8 @@ const Playlist = () => {
   // a playlist can contain the same song several times).
   const handlePlayIndex = useCallback(
     (currentIndex: number) => {
-      if (currentIndex < 0 || currentIndex >= activePlaylistSongs.length) return;
+      if (currentIndex < 0 || currentIndex >= activePlaylistSongs.length)
+        return;
 
       const queueIds = activePlaylistSongs.map((s) => s.id);
 

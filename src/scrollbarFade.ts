@@ -22,7 +22,10 @@ export interface FadeClock {
 }
 
 /** Moves every target towards "shown" while it is wanted and towards "hidden" otherwise. */
-export function createFader<T>(apply: (target: T, level: number) => void, clock: FadeClock) {
+export function createFader<T>(
+  apply: (target: T, level: number) => void,
+  clock: FadeClock,
+) {
   const fades = new Map<T, Fade>();
   let running = false;
 
@@ -32,7 +35,8 @@ export function createFader<T>(apply: (target: T, level: number) => void, clock:
     for (const [target, fade] of fades) {
       if (fade.level === fade.to) continue;
       const done = Math.min((now - fade.start) / SCROLLBAR_FADE_MS, 1);
-      fade.level = done === 1 ? fade.to : fade.from + (fade.to - fade.from) * done;
+      fade.level =
+        done === 1 ? fade.to : fade.from + (fade.to - fade.from) * done;
       apply(target, fade.level);
       if (fade.level !== fade.to) moving = true;
       else if (fade.to === 0) fades.delete(target);
@@ -45,7 +49,8 @@ export function createFader<T>(apply: (target: T, level: number) => void, clock:
     show(wanted: ReadonlySet<T>) {
       const now = clock.now();
       for (const target of wanted) {
-        if (!fades.has(target)) fades.set(target, { level: 0, from: 0, to: 0, start: now });
+        if (!fades.has(target))
+          fades.set(target, { level: 0, from: 0, to: 0, start: now });
       }
       let changed = false;
       for (const [target, fade] of fades) {
@@ -69,7 +74,10 @@ function scrollAreasAround(element: Element | null): Set<HTMLElement> {
   for (let node = element; node; node = node.parentElement) {
     if (!(node instanceof HTMLElement)) continue;
     const { overflowX, overflowY } = getComputedStyle(node);
-    if (node instanceof HTMLTextAreaElement || /auto|scroll/.test(`${overflowX} ${overflowY}`)) {
+    if (
+      node instanceof HTMLTextAreaElement ||
+      /auto|scroll/.test(`${overflowX} ${overflowY}`)
+    ) {
       areas.add(node);
     }
   }
@@ -87,11 +95,16 @@ export function setupScrollbarFade(): void {
         );
       }
     },
-    { now: () => performance.now(), frame: (step) => requestAnimationFrame(step) },
+    {
+      now: () => performance.now(),
+      frame: (step) => requestAnimationFrame(step),
+    },
   );
   document.addEventListener("pointerover", (event) => {
     fader.show(scrollAreasAround(event.target as Element | null));
   });
   // The pointer left the window.
-  document.documentElement.addEventListener("pointerleave", () => fader.show(new Set()));
+  document.documentElement.addEventListener("pointerleave", () =>
+    fader.show(new Set()),
+  );
 }

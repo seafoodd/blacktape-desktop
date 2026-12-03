@@ -52,7 +52,9 @@ pub fn process_and_move_track(
     }
     let clean_title = sanitize_fs(&track.title);
     let final_name = match (track.disc_number, track.track_number) {
-        (Some(disc), Some(num)) if disc > 1 => format!("{}-{:02} - {}.{}", disc, num, clean_title, ext),
+        (Some(disc), Some(num)) if disc > 1 => {
+            format!("{}-{:02} - {}.{}", disc, num, clean_title, ext)
+        }
         (_, Some(num)) => format!("{:02} - {}.{}", num, clean_title, ext),
         _ => format!("{}.{}", clean_title, ext),
     };

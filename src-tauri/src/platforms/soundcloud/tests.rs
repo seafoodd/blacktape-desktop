@@ -3,13 +3,17 @@
 //! envelopes wrap those objects in api-v2's `collection` page shape. Client ids are fake.
 
 use super::*;
-use crate::search::ItemType;
 use crate::platforms::soundcloud::search::{map_page, SearchKind};
+use crate::search::ItemType;
 use crate::types::Platform;
 
 macro_rules! fixture {
     ($name:literal) => {
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/platforms/soundcloud/fixtures/", $name))
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/src/platforms/soundcloud/fixtures/",
+            $name
+        ))
     };
 }
 
@@ -21,7 +25,13 @@ fn playlist() -> ScPlaylist {
     serde_json::from_str(fixture!("playlist_royal_concept_ep.json")).unwrap()
 }
 
-fn tc(preset: &str, protocol: &str, mime: &str, quality: Option<&str>, snipped: bool) -> ScTranscoding {
+fn tc(
+    preset: &str,
+    protocol: &str,
+    mime: &str,
+    quality: Option<&str>,
+    snipped: bool,
+) -> ScTranscoding {
     ScTranscoding {
         url: format!("https://api-v2.soundcloud.com/media/soundcloud:tracks:1/x/stream/{protocol}"),
         preset: preset.into(),
@@ -44,7 +54,10 @@ fn client_id_from_hydration_block() {
         extract_client_id_from_hydration(html).as_deref(),
         Some("HydrationFakeClientId0123456789ab")
     );
-    assert_eq!(extract_client_id_from_hydration(fixture!("home_without_hydration.html")), None);
+    assert_eq!(
+        extract_client_id_from_hydration(fixture!("home_without_hydration.html")),
+        None
+    );
 }
 
 #[test]
@@ -65,7 +78,10 @@ fn client_id_from_bundle() {
         extract_client_id_from_bundle(fixture!("app_bundle_sample.js")).as_deref(),
         Some("BundleFakeClientId0123456789abcd")
     );
-    assert_eq!(extract_client_id_from_bundle(fixture!("vendor_bundle_sample.js")), None);
+    assert_eq!(
+        extract_client_id_from_bundle(fixture!("vendor_bundle_sample.js")),
+        None
+    );
 }
 
 #[test]
@@ -103,7 +119,10 @@ fn api_url_adds_client_id_and_replaces_stale_params() {
     );
     let resolve = build_api_url(
         "https://api-v2.soundcloud.com/resolve",
-        &[("url", "https://soundcloud.com/forss/flickermood?in=a/sets/b".into())],
+        &[(
+            "url",
+            "https://soundcloud.com/forss/flickermood?in=a/sets/b".into(),
+        )],
         "id",
     )
     .unwrap();
@@ -126,9 +145,21 @@ fn hls_only_track_picks_aac_160() {
 #[test]
 fn progressive_mp3_beats_hls() {
     let list = vec![
-        tc("aac_160k", "hls", "audio/mp4; codecs=\"mp4a.40.2\"", Some("sq"), false),
+        tc(
+            "aac_160k",
+            "hls",
+            "audio/mp4; codecs=\"mp4a.40.2\"",
+            Some("sq"),
+            false,
+        ),
         tc("mp3_1_0", "progressive", "audio/mpeg", Some("sq"), false),
-        tc("opus_0_0", "hls", "audio/ogg; codecs=\"opus\"", Some("sq"), false),
+        tc(
+            "opus_0_0",
+            "hls",
+            "audio/ogg; codecs=\"opus\"",
+            Some("sq"),
+            false,
+        ),
     ];
     assert_eq!(choose_transcoding(&list).unwrap().preset, "mp3_1_0");
 }
@@ -136,11 +167,18 @@ fn progressive_mp3_beats_hls() {
 #[test]
 fn snipped_preview_and_encrypted_streams_are_never_chosen() {
     let mut preview_url = tc("mp3_1_0", "progressive", "audio/mpeg", Some("sq"), false);
-    preview_url.url = "https://api-v2.soundcloud.com/media/soundcloud:tracks:1/x/preview/progressive".into();
+    preview_url.url =
+        "https://api-v2.soundcloud.com/media/soundcloud:tracks:1/x/preview/progressive".into();
     let list = vec![
         tc("mp3_0_0", "progressive", "audio/mpeg", Some("sq"), true),
         preview_url,
-        tc("aac_256k", "ctr-encrypted-hls", "audio/mp4", Some("hq"), false),
+        tc(
+            "aac_256k",
+            "ctr-encrypted-hls",
+            "audio/mp4",
+            Some("hq"),
+            false,
+        ),
         tc("aac_96k", "hls", "audio/mp4", Some("lq"), false),
     ];
     assert_eq!(choose_transcoding(&list).unwrap().preset, "aac_96k");
@@ -225,7 +263,10 @@ fn merge_hydrated_tracks_keeps_set_order() {
     assert_eq!(p.tracks.len(), 6);
     assert!(!p.tracks[5].is_stub());
     assert_eq!(p.tracks[5].id, 47127631);
-    assert_eq!(p.tracks[1].title.as_deref(), Some("The Royal Concept - Gimme Twice"));
+    assert_eq!(
+        p.tracks[1].title.as_deref(),
+        Some("The Royal Concept - Gimme Twice")
+    );
 }
 
 // --- artist / title --------------------------------------------------------------------
@@ -298,8 +339,14 @@ fn search_tracks_page_drops_previews() {
     assert_eq!(first.item_type, ItemType::Track);
     assert_eq!(first.platform, Platform::Soundcloud);
     assert_eq!(first.band_name, "Forss");
-    assert_eq!(first.item_url_path, "https://soundcloud.com/forss/flickermood");
-    assert_eq!(first.img, "https://i1.sndcdn.com/artworks-000067273316-smsiqx-t500x500.jpg");
+    assert_eq!(
+        first.item_url_path,
+        "https://soundcloud.com/forss/flickermood"
+    );
+    assert_eq!(
+        first.img,
+        "https://i1.sndcdn.com/artworks-000067273316-smsiqx-t500x500.jpg"
+    );
     assert_eq!(first.duration, Some(213));
     assert_eq!(first.year, Some(2003));
     assert!(first.view_count.unwrap_or(0) > 0);
@@ -332,7 +379,10 @@ fn search_users_page_maps_artists() {
     assert_eq!(user.item_type, ItemType::Artist);
     assert_eq!(user.name, "Forss");
     assert_eq!(user.subscriber_count, Some(132108));
-    assert_eq!(user.img, "https://i1.sndcdn.com/avatars-000012778523-59quu3-t500x500.jpg");
+    assert_eq!(
+        user.img,
+        "https://i1.sndcdn.com/avatars-000012778523-59quu3-t500x500.jpg"
+    );
 }
 
 #[test]

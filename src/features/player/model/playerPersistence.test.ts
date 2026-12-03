@@ -106,7 +106,9 @@ describe("playerPersistence", () => {
       expect(parseSavedPlayerState(null)).toBeNull();
       expect(parseSavedPlayerState("")).toBeNull();
       expect(parseSavedPlayerState("{not a valid json")).toBeNull();
-      expect(parseSavedPlayerState(JSON.stringify({ currentSong: null, queue: [] }))).toBeNull();
+      expect(
+        parseSavedPlayerState(JSON.stringify({ currentSong: null, queue: [] })),
+      ).toBeNull();
     });
   });
 
@@ -125,9 +127,7 @@ describe("playerPersistence", () => {
       });
 
       expect(
-        parseSavedNavEntry(
-          JSON.stringify({ view: "PLAYLIST", playlistId: 3 }),
-        ),
+        parseSavedNavEntry(JSON.stringify({ view: "PLAYLIST", playlistId: 3 })),
       ).toEqual({
         view: "PLAYLIST",
         artistName: undefined,
@@ -136,9 +136,7 @@ describe("playerPersistence", () => {
         previewItem: undefined,
       });
 
-      expect(
-        parseSavedNavEntry(JSON.stringify({ view: "TRASH" })),
-      ).toEqual({
+      expect(parseSavedNavEntry(JSON.stringify({ view: "TRASH" }))).toEqual({
         view: "TRASH",
         artistName: undefined,
         searchQuery: undefined,
@@ -146,19 +144,21 @@ describe("playerPersistence", () => {
         previewItem: undefined,
       });
 
-      expect(
-        parseSavedNavEntry(JSON.stringify({ view: "FAVORITES" })),
-      ).toEqual({
-        view: "FAVORITES",
-        artistName: undefined,
-        searchQuery: undefined,
-        playlistId: undefined,
-        previewItem: undefined,
-      });
+      expect(parseSavedNavEntry(JSON.stringify({ view: "FAVORITES" }))).toEqual(
+        {
+          view: "FAVORITES",
+          artistName: undefined,
+          searchQuery: undefined,
+          playlistId: undefined,
+          previewItem: undefined,
+        },
+      );
     });
 
     it("rejects invalid view names or malformed data", () => {
-      expect(parseSavedNavEntry(JSON.stringify({ view: "UNKNOWN_VIEW" }))).toBeNull();
+      expect(
+        parseSavedNavEntry(JSON.stringify({ view: "UNKNOWN_VIEW" })),
+      ).toBeNull();
       expect(parseSavedNavEntry(null)).toBeNull();
       expect(parseSavedNavEntry("not-json")).toBeNull();
     });
@@ -179,7 +179,9 @@ describe("playerPersistence", () => {
         progress: 0.15,
       };
       savePlayerState(state);
-      expect(localStorage.getItem(STORAGE_KEY_PLAYER_STATE)).toContain("Test Song");
+      expect(localStorage.getItem(STORAGE_KEY_PLAYER_STATE)).toContain(
+        "Test Song",
+      );
       const loaded = loadSavedPlayerState();
       expect(loaded?.currentSong?.title).toBe("Test Song");
       expect(loaded?.progress).toBe(0.15);
@@ -191,7 +193,9 @@ describe("playerPersistence", () => {
         artistName: "Daft Punk",
       };
       saveNavEntry(entry);
-      expect(localStorage.getItem(STORAGE_KEY_NAV_STATE)).toContain("Daft Punk");
+      expect(localStorage.getItem(STORAGE_KEY_NAV_STATE)).toContain(
+        "Daft Punk",
+      );
       const loaded = loadSavedNavEntry();
       expect(loaded?.artistName).toBe("Daft Punk");
     });

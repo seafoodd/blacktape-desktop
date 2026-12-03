@@ -12,13 +12,18 @@ const { tasks, cancel, openModal } = vi.hoisted(() => ({
 
 vi.mock("@/shared/store/downloadStore.ts", () => ({
   useDownloadStore: Object.assign(
-    (selector: (state: { activeDownloads: typeof tasks }) => unknown) => selector({ activeDownloads: tasks }),
+    (selector: (state: { activeDownloads: typeof tasks }) => unknown) =>
+      selector({ activeDownloads: tasks }),
     { getState: () => ({ cancelDownload: cancel }) },
   ),
 }));
-vi.mock("@/shared/store/modalStore.ts", () => ({ useModalStore: { getState: () => ({ openModal }) } }));
+vi.mock("@/shared/store/modalStore.ts", () => ({
+  useModalStore: { getState: () => ({ openModal }) },
+}));
 
-const activeTask = (overrides: Partial<DownloadProgress> = {}): DownloadProgress => ({
+const activeTask = (
+  overrides: Partial<DownloadProgress> = {},
+): DownloadProgress => ({
   id: "task-1",
   url: "https://example.com/album",
   albumTitle: "Album",
@@ -34,9 +39,10 @@ const activeTask = (overrides: Partial<DownloadProgress> = {}): DownloadProgress
   ...overrides,
 });
 
-const renderControl = (percent = 37) => renderToStaticMarkup(
-  <PlayerDownloadControl taskId="task-1" percent={percent} />,
-);
+const renderControl = (percent = 37) =>
+  renderToStaticMarkup(
+    <PlayerDownloadControl taskId="task-1" percent={percent} />,
+  );
 
 describe("PlayerDownloadControl", () => {
   beforeEach(() => {
@@ -50,11 +56,17 @@ describe("PlayerDownloadControl", () => {
 
     const html = renderControl();
 
-    expect(html).toMatch(/<span[^>]*class="[^"]*downloadStatus[^"]*"[^>]*role="status"[^>]*>Downloading 37%<\/span>/);
-    expect(html).toMatch(/<span[^>]*class="[^"]*downloadSpinner[^"]*"[^>]*aria-hidden="true"[^>]*><\/span>/);
-    expect(html).toMatch(/<button[^>]*aria-label="Cancel download of Album"[^>]*>/);
+    expect(html).toMatch(
+      /<span[^>]*class="[^"]*downloadStatus[^"]*"[^>]*role="status"[^>]*>Downloading 37%<\/span>/,
+    );
+    expect(html).toMatch(
+      /<span[^>]*class="[^"]*downloadSpinner[^"]*"[^>]*aria-hidden="true"[^>]*><\/span>/,
+    );
+    expect(html).toMatch(
+      /<button[^>]*aria-label="Cancel download of Album"[^>]*>/,
+    );
     expect(html).not.toMatch(/<button[^>]*>[^<]*37%/);
-    expect((html.match(/<button\b/g) ?? [])).toHaveLength(1);
+    expect(html.match(/<button\b/g) ?? []).toHaveLength(1);
   });
 
   it("keeps the cancel control disabled and busy while cancellation is pending", () => {
@@ -62,7 +74,9 @@ describe("PlayerDownloadControl", () => {
 
     const html = renderControl();
 
-    expect(html).toMatch(/<button[^>]*aria-label="Cancelling download…"[^>]*aria-busy="true"[^>]*disabled=""[^>]*>/);
+    expect(html).toMatch(
+      /<button[^>]*aria-label="Cancelling download…"[^>]*aria-busy="true"[^>]*disabled=""[^>]*>/,
+    );
     expect(html).toContain("Downloading 37%");
   });
 

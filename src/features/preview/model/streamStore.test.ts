@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { ItemType, type SearchSuggestion } from "@/shared/store/libraryStore.ts";
+import {
+  ItemType,
+  type SearchSuggestion,
+} from "@/shared/store/libraryStore.ts";
 import {
   ERROR_VISIBLE_MS,
   dedupeByUrl,
@@ -9,7 +12,12 @@ import {
   useStreamStore,
 } from "./streamStore.ts";
 
-const { streamQueueMock, streamAddToQueueMock, streamPrefetchMock, audioState } = vi.hoisted(() => ({
+const {
+  streamQueueMock,
+  streamAddToQueueMock,
+  streamPrefetchMock,
+  audioState,
+} = vi.hoisted(() => ({
   streamQueueMock: vi.fn(),
   streamAddToQueueMock: vi.fn(),
   streamPrefetchMock: vi.fn(),
@@ -110,7 +118,9 @@ describe("toStreamRequest", () => {
   });
 
   it("maps the album name and album url", () => {
-    const req = toStreamRequest(fixture({ album_name: "LP", album_url: "https://alb" }));
+    const req = toStreamRequest(
+      fixture({ album_name: "LP", album_url: "https://alb" }),
+    );
     expect(req.album).toBe("LP");
     expect(req.album_url).toBe("https://alb");
   });
@@ -126,7 +136,9 @@ describe("toStreamRequest", () => {
   });
 
   it("maps a missing duration to a null duration_ms", () => {
-    expect(toStreamRequest(fixture({ duration: undefined })).duration_ms).toBeNull();
+    expect(
+      toStreamRequest(fixture({ duration: undefined })).duration_ms,
+    ).toBeNull();
   });
 });
 
@@ -226,7 +238,10 @@ describe("errors", () => {
 
     await store().play(item);
 
-    expect(store().error).toEqual({ url: item.item_url_path, message: "Error: nope" });
+    expect(store().error).toEqual({
+      url: item.item_url_path,
+      message: "Error: nope",
+    });
   });
 
   it("clears the error after ERROR_VISIBLE_MS", async () => {
@@ -264,7 +279,10 @@ describe("prefetch", () => {
     store().prefetch(item);
 
     expect(streamPrefetchMock).toHaveBeenCalledTimes(1);
-    expect(streamPrefetchMock).toHaveBeenCalledWith("youtube", item.item_url_path);
+    expect(streamPrefetchMock).toHaveBeenCalledWith(
+      "youtube",
+      item.item_url_path,
+    );
   });
 
   it("warms the same url again on another platform", () => {
@@ -273,7 +291,10 @@ describe("prefetch", () => {
     store().prefetch({ ...item, platform: "bandcamp" });
 
     expect(streamPrefetchMock).toHaveBeenCalledTimes(2);
-    expect(streamPrefetchMock).toHaveBeenLastCalledWith("bandcamp", item.item_url_path);
+    expect(streamPrefetchMock).toHaveBeenLastCalledWith(
+      "bandcamp",
+      item.item_url_path,
+    );
   });
 
   it("warms a different url on the same platform", () => {
@@ -317,7 +338,11 @@ describe("playAll", () => {
     await store().playAll([a, b, bDup]);
 
     expect(streamQueueMock).toHaveBeenCalledTimes(1);
-    expect(streamQueueMock).toHaveBeenCalledWith([toStreamRequest(a), toStreamRequest(b)], 0, false);
+    expect(streamQueueMock).toHaveBeenCalledWith(
+      [toStreamRequest(a), toStreamRequest(b)],
+      0,
+      false,
+    );
   });
 
   it("passes shuffle: true through and starts the queue shuffled", async () => {
@@ -386,7 +411,10 @@ describe("enqueue", () => {
     await store().enqueue([a, b, aDup]);
 
     expect(streamAddToQueueMock).toHaveBeenCalledTimes(1);
-    expect(streamAddToQueueMock).toHaveBeenCalledWith([toStreamRequest(a), toStreamRequest(b)], false);
+    expect(streamAddToQueueMock).toHaveBeenCalledWith(
+      [toStreamRequest(a), toStreamRequest(b)],
+      false,
+    );
     expect(streamQueueMock).not.toHaveBeenCalled();
   });
 
@@ -396,7 +424,10 @@ describe("enqueue", () => {
 
     await store().enqueue([a], { playNext: true });
 
-    expect(streamAddToQueueMock).toHaveBeenCalledWith([toStreamRequest(a)], true);
+    expect(streamAddToQueueMock).toHaveBeenCalledWith(
+      [toStreamRequest(a)],
+      true,
+    );
   });
 
   it("does nothing for an empty list", async () => {
@@ -419,6 +450,9 @@ describe("enqueue", () => {
 
     await store().enqueue([a]);
 
-    expect(store().error).toEqual({ url: a.item_url_path, message: "Error: full" });
+    expect(store().error).toEqual({
+      url: a.item_url_path,
+      message: "Error: full",
+    });
   });
 });

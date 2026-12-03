@@ -21,7 +21,8 @@ function loadSavedKeymaps(): KeymapConfig {
       dismiss: parsed.dismiss ?? DEFAULT_KEYMAPS.dismiss,
       navBack: parsed.navBack ?? DEFAULT_KEYMAPS.navBack,
       navForward: parsed.navForward ?? DEFAULT_KEYMAPS.navForward,
-      mouseNavEnabled: parsed.mouseNavEnabled ?? DEFAULT_KEYMAPS.mouseNavEnabled,
+      mouseNavEnabled:
+        parsed.mouseNavEnabled ?? DEFAULT_KEYMAPS.mouseNavEnabled,
     };
   } catch {
     return DEFAULT_KEYMAPS;

@@ -11,10 +11,16 @@ import type { RemoteTrack } from "@/shared/lib/remote/remoteTrack.ts";
  * queue, Play next, Copy link, Open on platform) is rendered by `RemoteTrackMenuHost` (part F).
  */
 export function useRemoteTrackMenu() {
-  const openMenu = (e: MouseEvent, track: RemoteTrack, options?: RemoteTrackMenuOptions) => {
+  const openMenu = (
+    e: MouseEvent,
+    track: RemoteTrack,
+    options?: RemoteTrackMenuOptions,
+  ) => {
     e.preventDefault();
     e.stopPropagation();
-    useRemoteTrackMenuStore.getState().openMenu({ x: e.clientX, y: e.clientY }, track, options);
+    useRemoteTrackMenuStore
+      .getState()
+      .openMenu({ x: e.clientX, y: e.clientY }, track, options);
   };
   return { openMenu };
 }

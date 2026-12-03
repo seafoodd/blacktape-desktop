@@ -2,8 +2,15 @@
  * A track that lives on a platform (not in the library): the common shape of search rows, album preview rows
  * and "missing" rows, used by the shared remote-track menu and the stream actions. Pure helpers.
  */
-import { ItemType, type SearchSuggestion } from "@/shared/store/libraryStore.ts";
-import { platformForTrackUrl, type AlbumPreview, type AlbumTrackInfo } from "@/shared/lib/remote/albumPreview.ts";
+import {
+  ItemType,
+  type SearchSuggestion,
+} from "@/shared/store/libraryStore.ts";
+import {
+  platformForTrackUrl,
+  type AlbumPreview,
+  type AlbumTrackInfo,
+} from "@/shared/lib/remote/albumPreview.ts";
 import type { StreamRequest } from "@/shared/lib/remote/stream.ts";
 import type { Platform } from "@/shared/types.ts";
 
@@ -29,12 +36,16 @@ export function searchItemToRemoteTrack(item: SearchSuggestion): RemoteTrack {
     album: item.album_name ?? null,
     album_url: null,
     cover: item.img || null,
-    duration_ms: typeof item.duration === "number" ? item.duration * 1000 : null,
+    duration_ms:
+      typeof item.duration === "number" ? item.duration * 1000 : null,
   };
 }
 
 export function albumTrackToRemoteTrack(
-  preview: Pick<AlbumPreview, "platform" | "url" | "title" | "artist" | "cover_url">,
+  preview: Pick<
+    AlbumPreview,
+    "platform" | "url" | "title" | "artist" | "cover_url"
+  >,
   track: AlbumTrackInfo,
 ): RemoteTrack {
   return {
@@ -71,7 +82,10 @@ export function remoteTrackToStreamItem(track: RemoteTrack): SearchSuggestion {
     album_name: track.album ?? undefined,
     item_url_path: track.url,
     img: track.cover ?? "",
-    duration: typeof track.duration_ms === "number" ? Math.round(track.duration_ms / 1000) : undefined,
+    duration:
+      typeof track.duration_ms === "number"
+        ? Math.round(track.duration_ms / 1000)
+        : undefined,
     platform: track.platform,
   };
 }

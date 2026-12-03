@@ -43,7 +43,10 @@ describe("filtersForKind", () => {
   });
 
   it("drops year and duration for artists but keeps platform and text", () => {
-    const f = filtersForKind({ ...filters, platform: "youtube" }, ItemType.Artist);
+    const f = filtersForKind(
+      { ...filters, platform: "youtube" },
+      ItemType.Artist,
+    );
     expect(f.year).toEqual({});
     expect(f.durationSecs).toEqual({});
     expect(f.platform).toBe("youtube");
@@ -100,12 +103,18 @@ describe("filter enablement per tab", () => {
 describe("isProfileVisible", () => {
   it("is visible on All and Artists while loading or ready", () => {
     expect(isProfileVisible("All", "All", "ready", "youtube")).toBe(true);
-    expect(isProfileVisible(ItemType.Artist, "All", "loading", "youtube")).toBe(true);
+    expect(isProfileVisible(ItemType.Artist, "All", "loading", "youtube")).toBe(
+      true,
+    );
   });
 
   it("is hidden on the Tracks and Albums tabs", () => {
-    expect(isProfileVisible(ItemType.Track, "All", "ready", "youtube")).toBe(false);
-    expect(isProfileVisible(ItemType.Album, "All", "ready", "youtube")).toBe(false);
+    expect(isProfileVisible(ItemType.Track, "All", "ready", "youtube")).toBe(
+      false,
+    );
+    expect(isProfileVisible(ItemType.Album, "All", "ready", "youtube")).toBe(
+      false,
+    );
   });
 
   it("is hidden when the profile failed or was never requested", () => {
@@ -138,19 +147,25 @@ describe("prefersAlbumsFirst", () => {
     const albums = [mkItem(ItemType.Album, "The Doors", "The Doors")];
     const tracks = [mkItem(ItemType.Track, "Hello, I Love You", "The Doors")];
     expect(prefersAlbumsFirst("the doors albums", albums, tracks)).toBe(true);
-    expect(prefersAlbumsFirst("death grips no love album", albums, tracks)).toBe(true);
+    expect(
+      prefersAlbumsFirst("death grips no love album", albums, tracks),
+    ).toBe(true);
   });
 
   it("places albums first when top album covers all query tokens (no exact track match)", () => {
     const albums = [mkItem(ItemType.Album, "NO LOVE DEEP WEB", "Death Grips")];
     const tracks = [mkItem(ItemType.Track, "No Love", "Death Grips")];
-    expect(prefersAlbumsFirst("death grips no love deep web", albums, tracks)).toBe(true);
+    expect(
+      prefersAlbumsFirst("death grips no love deep web", albums, tracks),
+    ).toBe(true);
   });
 
   it("keeps tracks first when query matches a song directly or specifies track intent", () => {
     const albums = [mkItem(ItemType.Album, "Discovery", "Daft Punk")];
     const tracks = [mkItem(ItemType.Track, "One More Time", "Daft Punk")];
-    expect(prefersAlbumsFirst("daft punk one more time", albums, tracks)).toBe(false);
+    expect(prefersAlbumsFirst("daft punk one more time", albums, tracks)).toBe(
+      false,
+    );
     expect(prefersAlbumsFirst("death grips songs", albums, tracks)).toBe(false);
     expect(prefersAlbumsFirst("the doors albums", [], tracks)).toBe(false);
   });

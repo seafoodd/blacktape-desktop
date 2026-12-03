@@ -14,7 +14,11 @@ type TorrentMatch =
   | { kind: "missing" };
 
 const normalize = (title: string) =>
-  title.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, " ").trim();
+  title
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
+    .trim();
 
 export function mapTorrentTracks(
   expected: readonly ExpectedTorrentTrack[],
@@ -30,15 +34,22 @@ export function mapTorrentTracks(
     const title = normalize(track.title);
     const artist = track.artist ? normalize(track.artist) : "";
     const filesByTitle = byTitle.get(title) ?? [];
-    const filesByArtistAndTitle = artist && title ? byTitle.get(`${artist} ${title}`) ?? [] : [];
-    return [...filesByTitle, ...filesByArtistAndTitle].filter((file) =>
-      (track.disc == null || file.disc_number == null || track.disc === file.disc_number) &&
-      (track.number == null || file.track_number == null || track.number === file.track_number),
+    const filesByArtistAndTitle =
+      artist && title ? (byTitle.get(`${artist} ${title}`) ?? []) : [];
+    return [...filesByTitle, ...filesByArtistAndTitle].filter(
+      (file) =>
+        (track.disc == null ||
+          file.disc_number == null ||
+          track.disc === file.disc_number) &&
+        (track.number == null ||
+          file.track_number == null ||
+          track.number === file.track_number),
     );
   });
   const claims = new Map<number, number>();
   for (const group of candidates) {
-    for (const file of group) claims.set(file.file_index, (claims.get(file.file_index) ?? 0) + 1);
+    for (const file of group)
+      claims.set(file.file_index, (claims.get(file.file_index) ?? 0) + 1);
   }
   return candidates.map((group) => {
     const file = group[0];

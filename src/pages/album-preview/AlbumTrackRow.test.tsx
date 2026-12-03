@@ -1,6 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { AlbumTrackInfo, TrackTaskState } from "@/shared/lib/remote/albumPreview.ts";
+import type {
+  AlbumTrackInfo,
+  TrackTaskState,
+} from "@/shared/lib/remote/albumPreview.ts";
 import type { AudioCandidate } from "@/shared/types/canonical.ts";
 import { ItemType } from "@/shared/store/libraryStore.ts";
 import { AlbumTrackRow } from "@/pages/album-preview/AlbumTrackRow.tsx";
@@ -11,20 +14,40 @@ const { activeDownloads } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/preview/model/streamStore.ts", () => ({
-  useStreamStore: (selector: (state: { pendingUrl: null }) => unknown) => selector({ pendingUrl: null }),
+  useStreamStore: (selector: (state: { pendingUrl: null }) => unknown) =>
+    selector({ pendingUrl: null }),
 }));
 vi.mock("@/shared/store/audioStore.ts", () => ({
-  useAudioStore: (selector: (state: { currentSong: null; isStreaming: false; isPlaying: false; streamLoading: false }) => unknown) =>
-    selector({ currentSong: null, isStreaming: false, isPlaying: false, streamLoading: false }),
+  useAudioStore: (
+    selector: (state: {
+      currentSong: null;
+      isStreaming: false;
+      isPlaying: false;
+      streamLoading: false;
+    }) => unknown,
+  ) =>
+    selector({
+      currentSong: null,
+      isStreaming: false,
+      isPlaying: false,
+      streamLoading: false,
+    }),
 }));
 vi.mock("@/shared/store/downloadStore.ts", () => ({
-  useDownloadStore: (selector: (state: { activeDownloads: typeof activeDownloads }) => unknown) =>
-    selector({ activeDownloads }),
+  useDownloadStore: (
+    selector: (state: { activeDownloads: typeof activeDownloads }) => unknown,
+  ) => selector({ activeDownloads }),
 }));
-vi.mock("@/shared/store/modalStore.ts", () => ({ useModalStore: { getState: () => ({ openModal: vi.fn() }) } }));
+vi.mock("@/shared/store/modalStore.ts", () => ({
+  useModalStore: { getState: () => ({ openModal: vi.fn() }) },
+}));
 
 const candidate = {
-  source: { kind: "http_stream", platform: "bandcamp", url: "https://example.com/audio" },
+  source: {
+    kind: "http_stream",
+    platform: "bandcamp",
+    url: "https://example.com/audio",
+  },
   quality_tier: "lossless",
   codec: "flac",
   duration_ms: 180_000,
@@ -45,24 +68,28 @@ const track: AlbumTrackInfo = {
   candidates: [candidate],
 };
 
-const renderRow = (task: TrackTaskState | undefined, libraryState?: "downloaded") => renderToStaticMarkup(
-  <AlbumTrackRow
-    track={track}
-    position={0}
-    selected={false}
-    selectedAbove={false}
-    selectedBelow={false}
-    libraryState={libraryState}
-    task={task}
-    cover={null}
-    albumTitle="Album"
-    onSelect={() => {}}
-    onPlay={() => {}}
-    onDownload={() => {}}
-    onChooseQuality={() => {}}
-    onContextMenu={() => {}}
-  />,
-);
+const renderRow = (
+  task: TrackTaskState | undefined,
+  libraryState?: "downloaded",
+) =>
+  renderToStaticMarkup(
+    <AlbumTrackRow
+      track={track}
+      position={0}
+      selected={false}
+      selectedAbove={false}
+      selectedBelow={false}
+      libraryState={libraryState}
+      task={task}
+      cover={null}
+      albumTitle="Album"
+      onSelect={() => {}}
+      onPlay={() => {}}
+      onDownload={() => {}}
+      onChooseQuality={() => {}}
+      onContextMenu={() => {}}
+    />,
+  );
 
 const spanWithClass = (html: string, className: string): string | undefined => {
   const classIndex = html.indexOf(className);
@@ -113,8 +140,17 @@ describe("AlbumTrackRow transfer controls", () => {
 
   it("shows downloaded status without progress or cancellation", () => {
     activeDownloads.task = {
-      id: "task", url: track.url, albumTitle: "Album", artistName: "Artist", status: "downloading",
-      itemType: ItemType.Track, current: 0, total: 1, overallPercent: 42, message: "", platform: "bandcamp",
+      id: "task",
+      url: track.url,
+      albumTitle: "Album",
+      artistName: "Artist",
+      status: "downloading",
+      itemType: ItemType.Track,
+      current: 0,
+      total: 1,
+      overallPercent: 42,
+      message: "",
+      platform: "bandcamp",
       tracks: [{ title: "Song", percent: 42, status: "downloading" }],
     };
     const html = renderRow({ phase: "done" });

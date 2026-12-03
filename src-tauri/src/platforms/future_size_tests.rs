@@ -1,5 +1,8 @@
 use super::{search_dropdown, search_page};
-use crate::{search::{full::SearchKind, search_youtube_with_fallback}, types::Platform};
+use crate::{
+    search::{full::SearchKind, search_youtube_with_fallback},
+    types::Platform,
+};
 use std::mem::size_of_val;
 
 const MAX_FUTURE_BYTES: usize = 4 * 1024;

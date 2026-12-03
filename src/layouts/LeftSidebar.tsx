@@ -14,8 +14,7 @@ type TabId = (typeof TABS)[number]["id"];
 
 export const LeftSidebar = () => {
   const { initDownloadListeners } = useDownloadStore();
-  const { fetchTabs, setSelectedTab } =
-    useLibraryStore();
+  const { fetchTabs, setSelectedTab } = useLibraryStore();
   const [sidebarWidth, setSidebarWidth] = useState(260);
   const [isResizing, setIsResizing] = useState(false);
   const [activeTab, setActiveTab] = useState<TabId>("library");

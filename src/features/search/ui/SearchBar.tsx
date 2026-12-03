@@ -4,7 +4,11 @@ import { isRunning } from "@/shared/lib/library/downloadMatch.ts";
 import { coverSrc } from "@/shared/lib/remote/cover";
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./search-bar.module.css";
-import { AiOutlineArrowRight, AiOutlineClose, AiOutlineSearch } from "react-icons/ai";
+import {
+  AiOutlineArrowRight,
+  AiOutlineClose,
+  AiOutlineSearch,
+} from "react-icons/ai";
 import { BiFilterAlt, BiInfoCircle } from "react-icons/bi";
 import clsx from "clsx";
 import { formatCompactNumber } from "@/shared/lib/search/number.ts";
@@ -32,7 +36,11 @@ import { useSearchPageStore } from "../model/searchPageStore.ts";
 import { SearchProgress, SearchPulse } from "./SearchProgress.tsx";
 import { useSearchProgressStyle } from "../model/searchProgressStyle.ts";
 import { useAlbumPreviewStore } from "@/features/album-preview/model/albumPreviewStore.ts";
-import { buildDownloadMap, searchItemDownloadParams, trackAlbumItem } from "@/pages/search-results/searchResultsFormat.ts";
+import {
+  buildDownloadMap,
+  searchItemDownloadParams,
+  trackAlbumItem,
+} from "@/pages/search-results/searchResultsFormat.ts";
 import { DownloadSplitButton } from "@/shared/ui/download-split-button/DownloadSplitButton.tsx";
 import { openQualityMenu } from "@/features/download-quality/ui/QualityModal.tsx";
 import { useModalStore } from "@/shared/store/modalStore.ts";
@@ -73,7 +81,9 @@ const SuggestionStatus = ({ item }: { item: SearchSuggestion }) => {
   const albumState = useAlbumStatus(isAlbum ? ref : null).state;
   // "Downloaded" is shown in place of the download button; only a partial album gets the badge here.
   const state = isAlbum ? albumState : trackState;
-  return <DownloadStatusBadge state={state === "partial" ? "partial" : "none"} />;
+  return (
+    <DownloadStatusBadge state={state === "partial" ? "partial" : "none"} />
+  );
 };
 
 /** The album a suggestion opens in the album preview: the album itself, or the album of a track (when known). */
@@ -110,11 +120,16 @@ export const SearchBar = ({ className, ...rootProps }: SearchBarProps) => {
     setActiveCategory,
     setActivePlatform,
   } = useLibraryStore();
-  const { startDownload, activeDownloads, initDownloadListeners } = useDownloadStore();
-  const downloadMap = useMemo(() => buildDownloadMap(Object.values(activeDownloads)), [activeDownloads]);
+  const { startDownload, activeDownloads, initDownloadListeners } =
+    useDownloadStore();
+  const downloadMap = useMemo(
+    () => buildDownloadMap(Object.values(activeDownloads)),
+    [activeDownloads],
+  );
   const modalOpen = useModalStore((s) => s.isOpen);
   const progressStyle = useSearchProgressStyle();
-  const pulseRun = progressStyle === "pulse" && query.trim() !== "" ? searchRun : null;
+  const pulseRun =
+    progressStyle === "pulse" && query.trim() !== "" ? searchRun : null;
 
   useEffect(() => {
     if (modalOpen) {
@@ -177,7 +192,8 @@ export const SearchBar = ({ className, ...rootProps }: SearchBarProps) => {
   }, [debouncedQuery, setSearchQuery, executeSearch]);
 
   const showingSkeleton =
-    (isSearching || (query.trim() !== "" && query.trim() !== debouncedQuery.trim())) &&
+    (isSearching ||
+      (query.trim() !== "" && query.trim() !== debouncedQuery.trim())) &&
     partialResultsFor !== query.trim().toLowerCase();
 
   const filteredResults = useMemo(() => {
@@ -196,7 +212,12 @@ export const SearchBar = ({ className, ...rootProps }: SearchBarProps) => {
 
   return (
     <div className={clsx(styles.container, className)} {...rootProps}>
-      <div className={clsx(styles.searchFieldWrapper, suggestionsVisible && styles.searchFieldWithSuggestions)}>
+      <div
+        className={clsx(
+          styles.searchFieldWrapper,
+          suggestionsVisible && styles.searchFieldWithSuggestions,
+        )}
+      >
         {query.length > 0 ? (
           <button
             type="button"
@@ -237,7 +258,12 @@ export const SearchBar = ({ className, ...rootProps }: SearchBarProps) => {
             className={styles.pulseIndicators}
             data-searching={isSearching || pulseRun.finishedAt === null}
           >
-            <SearchPulse run={pulseRun} onRetry={(source) => { void useLibraryStore.getState().retrySearchSource(source); }} />
+            <SearchPulse
+              run={pulseRun}
+              onRetry={(source) => {
+                void useLibraryStore.getState().retrySearchSource(source);
+              }}
+            />
           </div>
         )}
 
@@ -262,21 +288,19 @@ export const SearchBar = ({ className, ...rootProps }: SearchBarProps) => {
             <div className={styles.filterSection}>
               <span className={styles.sectionLabel}>Platforms</span>
               <div className={styles.pillGrid}>
-                {PLATFORM_FILTERS.map(
-                  (plat: PlatformFilter) => (
-                    <button
-                      key={plat}
-                      type="button"
-                      className={clsx(
-                        styles.filterPill,
-                        activePlatform === plat && styles.pillActive,
-                      )}
-                      onClick={() => setActivePlatform(plat)}
-                    >
-                      {plat.toLowerCase()}
-                    </button>
-                  ),
-                )}
+                {PLATFORM_FILTERS.map((plat: PlatformFilter) => (
+                  <button
+                    key={plat}
+                    type="button"
+                    className={clsx(
+                      styles.filterPill,
+                      activePlatform === plat && styles.pillActive,
+                    )}
+                    onClick={() => setActivePlatform(plat)}
+                  >
+                    {plat.toLowerCase()}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -331,7 +355,14 @@ export const SearchBar = ({ className, ...rootProps }: SearchBarProps) => {
 
       {suggestionsVisible && (
         <div className={styles.suggestions}>
-          {progressStyle === "dashboard" && searchRun && <SearchProgress run={searchRun} onRetry={(source) => { void useLibraryStore.getState().retrySearchSource(source); }} />}
+          {progressStyle === "dashboard" && searchRun && (
+            <SearchProgress
+              run={searchRun}
+              onRetry={(source) => {
+                void useLibraryStore.getState().retrySearchSource(source);
+              }}
+            />
+          )}
           {!showingSkeleton && searchWarning && (
             <div className={styles.warningBanner}>
               <span>{searchWarning}</span>
@@ -375,14 +406,19 @@ export const SearchBar = ({ className, ...rootProps }: SearchBarProps) => {
               </div>
             ) : (
               filteredResults.slice(0, 20).map((suggestion, index) => {
-                const activeDownload = downloadMap.get(suggestion.item_url_path);
+                const activeDownload = downloadMap.get(
+                  suggestion.item_url_path,
+                );
 
                 const target = previewTarget(suggestion);
 
                 return (
                   <div
                     key={index}
-                    className={clsx(styles.suggestion, target && styles.suggestionClickable)}
+                    className={clsx(
+                      styles.suggestion,
+                      target && styles.suggestionClickable,
+                    )}
                     title={target ? `Open album ${target.name}` : undefined}
                     onMouseDown={target ? (e) => e.preventDefault() : undefined}
                     onClick={
@@ -438,7 +474,12 @@ export const SearchBar = ({ className, ...rootProps }: SearchBarProps) => {
                           {formatSuggestionType(suggestion.item_type)}
                         </span>
                         {suggestion.item_url_path?.startsWith("canonical:") ? (
-                          <span className={clsx(styles.badge, styles.canonicalBadge)}>
+                          <span
+                            className={clsx(
+                              styles.badge,
+                              styles.canonicalBadge,
+                            )}
+                          >
                             MULTI-SOURCE
                           </span>
                         ) : (
@@ -451,66 +492,100 @@ export const SearchBar = ({ className, ...rootProps }: SearchBarProps) => {
                       </div>
                     </div>
 
-                    <div className={styles.tools} onClick={(e) => e.stopPropagation()}>
+                    <div
+                      className={styles.tools}
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       {suggestion.item_type !== ItemType.Artist && (
                         <>
                           <InLibrary item={suggestion}>
                             {(inLibrary) =>
                               inLibrary &&
-                              (!activeDownload || activeDownload.status === "failed") ? (
-                                <div className={styles.downloadStatus} title="Already in your library">
+                              (!activeDownload ||
+                                activeDownload.status === "failed") ? (
+                                <div
+                                  className={styles.downloadStatus}
+                                  title="Already in your library"
+                                >
                                   <FaCheckCircle size={20} />
                                 </div>
                               ) : (
                                 <>
-                          {!activeDownload ||
-                          activeDownload.status === "failed" ? (
-                            <span onMouseDown={(e) => e.preventDefault()}>
-                              <DownloadSplitButton
-                                size={38}
-                                title={`Download ${suggestion.name}`}
-                                onDownload={(e) => {
-                                  const rect =
-                                    e.currentTarget.getBoundingClientRect();
-                                  flyToLibrary(rect, suggestion.img);
-                                  dismissDropdownForAction();
-                                  startDownload(searchItemDownloadParams(suggestion)).catch((err) => {
-                                    console.log("Download error: ", err);
-                                  });
-                                }}
-                                onChooseQuality={(e) => {
-                                  const rect = e.currentTarget.getBoundingClientRect();
-                                  dismissDropdownForAction();
-                                  openQualityMenu(searchItemDownloadParams(suggestion), {
-                                    onStarted: () => flyToLibrary(rect, suggestion.img),
-                                  });
-                                }}
-                              />
-                            </span>
-                          ) : (
-                            <div className={styles.downloadStatus}>
-                              {activeDownload.status === "completed" && (
-                                <FaCheckCircle size={20} />
-                              )}
-                              {(activeDownload.status === "idle" ||
-                                activeDownload.status === "downloading" ||
-                                activeDownload.status === "processing") && (
-                                <span>
-                                  {activeDownload.overallPercent !== undefined
-                                    ? activeDownload.overallPercent
-                                    : activeDownload.current > 0
-                                      ? Math.round(
-                                          (activeDownload.current /
-                                            activeDownload.total) *
-                                            100,
-                                        )
-                                      : 0}
-                                  %
-                                </span>
-                              )}
-                              {isRunning(activeDownload) && <CancelDownloadButton taskId={activeDownload.id} />}
-                            </div>
-                          )}
+                                  {!activeDownload ||
+                                  activeDownload.status === "failed" ? (
+                                    <span
+                                      onMouseDown={(e) => e.preventDefault()}
+                                    >
+                                      <DownloadSplitButton
+                                        size={38}
+                                        title={`Download ${suggestion.name}`}
+                                        onDownload={(e) => {
+                                          const rect =
+                                            e.currentTarget.getBoundingClientRect();
+                                          flyToLibrary(rect, suggestion.img);
+                                          dismissDropdownForAction();
+                                          startDownload(
+                                            searchItemDownloadParams(
+                                              suggestion,
+                                            ),
+                                          ).catch((err) => {
+                                            console.log(
+                                              "Download error: ",
+                                              err,
+                                            );
+                                          });
+                                        }}
+                                        onChooseQuality={(e) => {
+                                          const rect =
+                                            e.currentTarget.getBoundingClientRect();
+                                          dismissDropdownForAction();
+                                          openQualityMenu(
+                                            searchItemDownloadParams(
+                                              suggestion,
+                                            ),
+                                            {
+                                              onStarted: () =>
+                                                flyToLibrary(
+                                                  rect,
+                                                  suggestion.img,
+                                                ),
+                                            },
+                                          );
+                                        }}
+                                      />
+                                    </span>
+                                  ) : (
+                                    <div className={styles.downloadStatus}>
+                                      {activeDownload.status ===
+                                        "completed" && (
+                                        <FaCheckCircle size={20} />
+                                      )}
+                                      {(activeDownload.status === "idle" ||
+                                        activeDownload.status ===
+                                          "downloading" ||
+                                        activeDownload.status ===
+                                          "processing") && (
+                                        <span>
+                                          {activeDownload.overallPercent !==
+                                          undefined
+                                            ? activeDownload.overallPercent
+                                            : activeDownload.current > 0
+                                              ? Math.round(
+                                                  (activeDownload.current /
+                                                    activeDownload.total) *
+                                                    100,
+                                                )
+                                              : 0}
+                                          %
+                                        </span>
+                                      )}
+                                      {isRunning(activeDownload) && (
+                                        <CancelDownloadButton
+                                          taskId={activeDownload.id}
+                                        />
+                                      )}
+                                    </div>
+                                  )}
                                 </>
                               )
                             }

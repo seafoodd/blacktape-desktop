@@ -16,7 +16,8 @@ export const SEARCH_PROGRESS_STYLES = [
   {
     id: "dashboard",
     label: "Source dashboard",
-    description: "Cards above the results with every source, its time and what it found.",
+    description:
+      "Cards above the results with every source, its time and what it found.",
   },
 ] as const;
 
@@ -25,13 +26,20 @@ export type SearchProgressStyle = (typeof SEARCH_PROGRESS_STYLES)[number]["id"];
 const DEFAULT_STYLE: SearchProgressStyle = "pulse";
 
 /** The stored value as one of the styles; anything else (missing, garbage, removed style) is the default. */
-export function parseSearchProgressStyle(raw: string | null | undefined): SearchProgressStyle {
-  return SEARCH_PROGRESS_STYLES.find((style) => style.id === raw)?.id ?? DEFAULT_STYLE;
+export function parseSearchProgressStyle(
+  raw: string | null | undefined,
+): SearchProgressStyle {
+  return (
+    SEARCH_PROGRESS_STYLES.find((style) => style.id === raw)?.id ??
+    DEFAULT_STYLE
+  );
 }
 
 export function readSearchProgressStyle(): SearchProgressStyle {
   try {
-    return parseSearchProgressStyle(localStorage.getItem(SEARCH_PROGRESS_STYLE_KEY));
+    return parseSearchProgressStyle(
+      localStorage.getItem(SEARCH_PROGRESS_STYLE_KEY),
+    );
   } catch {
     return DEFAULT_STYLE;
   }
@@ -52,7 +60,8 @@ export function writeSearchProgressStyle(style: SearchProgressStyle): void {
 export function subscribeSearchProgressStyle(onChange: () => void): () => void {
   const onStorage = (event: StorageEvent) => {
     // A null key means the whole storage was cleared.
-    if (event.key === SEARCH_PROGRESS_STYLE_KEY || event.key === null) onChange();
+    if (event.key === SEARCH_PROGRESS_STYLE_KEY || event.key === null)
+      onChange();
   };
   listeners.add(onChange);
   window.addEventListener("storage", onStorage);

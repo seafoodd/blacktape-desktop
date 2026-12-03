@@ -72,9 +72,27 @@ mod tests {
     #[test]
     fn ranks_strict_lossless_above_high_lossy() {
         let mut list = vec![
-            make_test_candidate("YouTube Opus 160", AudioQualityTier::HighLossy, Some(160), 0.95, true),
-            make_test_candidate("Bandcamp FLAC", AudioQualityTier::Lossless, Some(900), 0.95, true),
-            make_test_candidate("SoundCloud MP3 128", AudioQualityTier::StandardLossy, Some(128), 0.90, true),
+            make_test_candidate(
+                "YouTube Opus 160",
+                AudioQualityTier::HighLossy,
+                Some(160),
+                0.95,
+                true,
+            ),
+            make_test_candidate(
+                "Bandcamp FLAC",
+                AudioQualityTier::Lossless,
+                Some(900),
+                0.95,
+                true,
+            ),
+            make_test_candidate(
+                "SoundCloud MP3 128",
+                AudioQualityTier::StandardLossy,
+                Some(128),
+                0.90,
+                true,
+            ),
         ];
 
         rank_candidates(&mut list);
@@ -89,8 +107,20 @@ mod tests {
         // If a candidate is lossless but NOT a strict match (e.g. wrong duration/remix),
         // a strict match HighLossy track should be preferred!
         let mut list = vec![
-            make_test_candidate("Non-strict FLAC", AudioQualityTier::Lossless, Some(900), 0.60, false),
-            make_test_candidate("Strict Opus 160", AudioQualityTier::HighLossy, Some(160), 0.95, true),
+            make_test_candidate(
+                "Non-strict FLAC",
+                AudioQualityTier::Lossless,
+                Some(900),
+                0.60,
+                false,
+            ),
+            make_test_candidate(
+                "Strict Opus 160",
+                AudioQualityTier::HighLossy,
+                Some(160),
+                0.95,
+                true,
+            ),
         ];
 
         rank_candidates(&mut list);
@@ -102,9 +132,27 @@ mod tests {
     #[test]
     fn ranks_higher_bitrate_within_same_tier() {
         let mut list = vec![
-            make_test_candidate("Opus 160", AudioQualityTier::HighLossy, Some(160), 0.95, true),
-            make_test_candidate("AAC 256", AudioQualityTier::HighLossy, Some(256), 0.95, true),
-            make_test_candidate("MP3 320", AudioQualityTier::HighLossy, Some(320), 0.95, true),
+            make_test_candidate(
+                "Opus 160",
+                AudioQualityTier::HighLossy,
+                Some(160),
+                0.95,
+                true,
+            ),
+            make_test_candidate(
+                "AAC 256",
+                AudioQualityTier::HighLossy,
+                Some(256),
+                0.95,
+                true,
+            ),
+            make_test_candidate(
+                "MP3 320",
+                AudioQualityTier::HighLossy,
+                Some(320),
+                0.95,
+                true,
+            ),
         ];
 
         rank_candidates(&mut list);

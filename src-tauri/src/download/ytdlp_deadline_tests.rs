@@ -1,5 +1,8 @@
 use super::wait_with_deadline;
-use std::{process::Stdio, time::{Duration, Instant}};
+use std::{
+    process::Stdio,
+    time::{Duration, Instant},
+};
 use tokio::process::Command as TokioCommand;
 
 #[test]
@@ -32,7 +35,10 @@ fn fixture_child(slow: bool) -> tokio::process::Child {
         use std::os::unix::process::CommandExt;
         command.as_std_mut().process_group(0);
     }
-    command.kill_on_drop(true).spawn().expect("test fixture should spawn")
+    command
+        .kill_on_drop(true)
+        .spawn()
+        .expect("test fixture should spawn")
 }
 
 #[tokio::test]
@@ -42,7 +48,10 @@ async fn wait_with_deadline_stops_a_slow_owned_test_child() {
 
     let error = result.expect_err("slow child should exceed the deadline");
     assert!(error.contains("timed out"), "unexpected error: {error}");
-    assert!(started.elapsed() < Duration::from_secs(2), "deadline should bound process wait");
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "deadline should bound process wait"
+    );
 }
 
 #[tokio::test]

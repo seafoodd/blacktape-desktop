@@ -34,12 +34,15 @@ export const DownloaderSettings = ({
   const status = useToolsStatus();
   const check = useToolsStore((s) => s.check);
   const busy = anyBusy(status);
-  const [defaultQuality, setDefaultQuality] = useState<DownloadQualityPreset>("best");
+  const [defaultQuality, setDefaultQuality] =
+    useState<DownloadQualityPreset>("best");
 
   useEffect(() => {
     getDefaultDownloadQuality()
       .then(setDefaultQuality)
-      .catch((err) => console.error("Failed to load default download quality:", err));
+      .catch((err) =>
+        console.error("Failed to load default download quality:", err),
+      );
   }, []);
 
   const handleQualityChange = async (next: DownloadQualityPreset) => {
@@ -56,14 +59,21 @@ export const DownloaderSettings = ({
   return (
     <>
       <div className={rowClassName}>
-        <label htmlFor="default-download-quality-select" className={styles.toolName}>
+        <label
+          htmlFor="default-download-quality-select"
+          className={styles.toolName}
+        >
           <span>Default Download Quality</span>
           <span className={mutedClassName}>
             Used by Quick Download across available sources.
           </span>
         </label>
-        <DefaultQualitySelect id="default-download-quality-select" className={selectClassName}
-          value={defaultQuality} onChange={(quality) => void handleQualityChange(quality)} />
+        <DefaultQualitySelect
+          id="default-download-quality-select"
+          className={selectClassName}
+          value={defaultQuality}
+          onChange={(quality) => void handleQualityChange(quality)}
+        />
       </div>
       {TOOL_NAMES.map((name) => {
         const tool = status?.[name];
@@ -77,7 +87,11 @@ export const DownloaderSettings = ({
               </span>
             </span>
             <span
-              className={tool?.phase === "failed" ? styles.toolFailed : `${mutedClassName} ${styles.toolStatus}`}
+              className={
+                tool?.phase === "failed"
+                  ? styles.toolFailed
+                  : `${mutedClassName} ${styles.toolStatus}`
+              }
               title={tool?.error ?? undefined}
             >
               {tool ? toolStatusText(tool) : "Loading…"}

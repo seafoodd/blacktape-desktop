@@ -4,11 +4,14 @@ import { isLinuxDesktop, setupWindowFrame } from "./windowFrame.ts";
 
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: vi.fn() }));
 
-const WEBKITGTK_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+const WEBKITGTK_UA =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)";
 const WINDOWS_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0";
-const MACOS_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
-const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36";
+const MACOS_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+const ANDROID_UA =
+  "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36";
 
 // The Node test environment has no DOM (no jsdom in the project), so the root is a minimal stand-in that supports
 // the two operations windowFrame.ts uses: dataset writes and toggleAttribute.
@@ -55,7 +58,9 @@ function installWindow(maximized: boolean): FakeWindow {
     fake.resized = callback;
     return fake.unlisten;
   });
-  vi.mocked(getCurrentWindow).mockReturnValue(fake as unknown as ReturnType<typeof getCurrentWindow>);
+  vi.mocked(getCurrentWindow).mockReturnValue(
+    fake as unknown as ReturnType<typeof getCurrentWindow>,
+  );
   return fake;
 }
 

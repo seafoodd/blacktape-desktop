@@ -1,12 +1,12 @@
 use crate::audio::output::AudioOutput;
 use crate::audio::queue_ops;
 use crate::audio::transition::{
-    effective_duration, progress_fraction, resolve_transition, should_buffer, song_key, PendingNext, SongKey,
-    Transition,
+    effective_duration, progress_fraction, resolve_transition, should_buffer, song_key,
+    PendingNext, SongKey, Transition,
 };
 use crate::discord_presence::{
-    discord_rpc::current_timestamp_ms, DesiredPresence, DiscordRpcClient, PresenceWatcher, PushedPresence, SyncAction,
-    DISCORD_SYNC_INTERVAL,
+    discord_rpc::current_timestamp_ms, DesiredPresence, DiscordRpcClient, PresenceWatcher,
+    PushedPresence, SyncAction, DISCORD_SYNC_INTERVAL,
 };
 use crate::download::opus_source::OpusSource;
 use crate::{
@@ -49,7 +49,11 @@ pub fn lock_player(state: &Mutex<AudioPlayer>) -> MutexGuard<'_, AudioPlayer> {
 
 /// A volume from the UI forced into 0..=1 (more than 1 amplifies and can damage hearing and speakers).
 pub fn clamp_volume(volume: f32) -> f32 {
-    if volume.is_nan() { 0.0 } else { volume.clamp(0.0, 1.0) }
+    if volume.is_nan() {
+        0.0
+    } else {
+        volume.clamp(0.0, 1.0)
+    }
 }
 
 /// URI of a cover image for the OS media controls. A local file is passed as `file://<path>`: souvlaki strips the
@@ -91,7 +95,9 @@ pub fn is_stream_song(song: &Song) -> bool {
 }
 
 fn source_key(song: &Song) -> Option<String> {
-    song.source_url.as_deref().and_then(crate::library_index::normalize::normalize_url_key)
+    song.source_url
+        .as_deref()
+        .and_then(crate::library_index::normalize::normalize_url_key)
 }
 
 /// The downloaded file (id and path set) of the same track as the stream song `song`, matched by normalized
@@ -101,14 +107,18 @@ pub fn file_for_stream<'a>(song: &Song, files: &'a [Song]) -> Option<&'a Song> {
         return None;
     }
     let url = source_key(song)?;
-    files
-        .iter()
-        .find(|f| f.id.is_some() && !f.path.is_empty() && source_key(f).as_deref() == Some(url.as_str()))
+    files.iter().find(|f| {
+        f.id.is_some() && !f.path.is_empty() && source_key(f).as_deref() == Some(url.as_str())
+    })
 }
 
 /// A seek fraction from the UI, forced into 0..=1 (`Duration::mul_f32` panics on NaN or a negative factor).
 pub fn clamp_fraction(fraction: f32) -> f32 {
-    if fraction.is_nan() { 0.0 } else { fraction.clamp(0.0, 1.0) }
+    if fraction.is_nan() {
+        0.0
+    } else {
+        fraction.clamp(0.0, 1.0)
+    }
 }
 
 /// How far from the target a position may be after a seek and still count as having landed there.
@@ -129,7 +139,9 @@ fn file_for_stream_url(url: &str, files: &[Song]) -> bool {
     let Some(key) = crate::library_index::normalize::normalize_url_key(url) else {
         return false;
     };
-    files.iter().any(|f| f.id.is_some() && !f.path.is_empty() && source_key(f).as_deref() == Some(key.as_str()))
+    files.iter().any(|f| {
+        f.id.is_some() && !f.path.is_empty() && source_key(f).as_deref() == Some(key.as_str())
+    })
 }
 
 /// The stream version of a library song whose file is gone, when it has a source page to stream from.
@@ -153,7 +165,9 @@ pub fn streamify_deleted(queue: &mut [Song], keep: &[usize], deleted: &[Song]) -
             continue;
         }
         let Some(id) = queued.id else { continue };
-        let Some(gone) = deleted.iter().find(|d| d.id == Some(id)) else { continue };
+        let Some(gone) = deleted.iter().find(|d| d.id == Some(id)) else {
+            continue;
+        };
         if gone.source_url.as_deref().is_none_or(str::is_empty) {
             continue;
         }
@@ -241,7 +255,11 @@ struct PrimedSource {
 }
 
 impl PrimedSource {
-    fn prime(mut tail: BoxedSource, max_samples: usize, trim_leading_silence_samples: usize) -> BoxedSource {
+    fn prime(
+        mut tail: BoxedSource,
+        max_samples: usize,
+        trim_leading_silence_samples: usize,
+    ) -> BoxedSource {
         let channels = tail.channels();
         let sample_rate = tail.sample_rate();
         let total_duration = tail.total_duration();
@@ -318,7 +336,8 @@ impl Source for PrimedSource {
 }
 
 fn prime_stream_source(source: BoxedSource) -> BoxedSource {
-    let rate_ch = (source.sample_rate().get() as usize).saturating_mul(source.channels().get() as usize);
+    let rate_ch =
+        (source.sample_rate().get() as usize).saturating_mul(source.channels().get() as usize);
     let half_second = (rate_ch / 2).max(2048);
     // YouTube .m4a (AAC-LC) streams carry ~35-50 ms of encoder priming silence at the start and
     // ~23-46 ms of trailing padding at the end that symphonia's MP4 demuxer does not trim via `elst`.
@@ -516,7 +535,10 @@ struct BufferJob {
     path: String,
 }
 
-fn next_stream_prepare_url<'a>(next: Option<&'a Song>, pending_key: Option<&SongKey>) -> Option<&'a str> {
+fn next_stream_prepare_url<'a>(
+    next: Option<&'a Song>,
+    pending_key: Option<&SongKey>,
+) -> Option<&'a str> {
     let song = next.filter(|s| is_stream_song(s))?;
     if pending_key.is_some_and(|key| *key == song_key(song)) {
         return None;
@@ -529,7 +551,11 @@ impl AudioPlayer {
         let output = AudioOutput::open_default_or_null();
         let player = Player::connect_new(output.mixer());
         // Without a real device there is no device to compare with: the watcher switches once one appears.
-        let current_device_id = if output.is_null() { None } else { Self::get_default_device_id().ok() };
+        let current_device_id = if output.is_null() {
+            None
+        } else {
+            Self::get_default_device_id().ok()
+        };
         let discord = Self::spawn_discord_worker(handle.clone());
 
         Self::spawn_device_watcher(handle.clone());
@@ -640,14 +666,19 @@ impl AudioPlayer {
             // only an already opened stream can be appended; otherwise it opens when the current song ends
             let url = song.source_url.clone().unwrap_or_default();
             if let Some((source, duration)) = self.take_prepared(&url) {
-                let duration = effective_duration(source.total_duration().or(duration), song.duration_ms);
+                let duration =
+                    effective_duration(source.total_duration().or(duration), song.duration_ms);
                 self.append_pending(cursor, key, source, duration);
             }
             return None;
         }
         self.buffering = true;
         self.buffer_attempt = Some((self.audio_generation, key.clone()));
-        Some(BufferJob { generation: self.audio_generation, key, path: song.path })
+        Some(BufferJob {
+            generation: self.audio_generation,
+            key,
+            path: song.path,
+        })
     }
 
     /// Appends a decoded next file, unless the audio or the queue changed while it was decoded.
@@ -659,7 +690,9 @@ impl AudioPlayer {
         if self.pending_next.is_some() {
             return;
         }
-        let Some(cursor) = self.get_next_cursor() else { return };
+        let Some(cursor) = self.get_next_cursor() else {
+            return;
+        };
         let Some(song) = self.song_at(cursor).filter(|s| song_key(s) == job.key) else {
             return; // another song is next now; the next tick buffers that one
         };
@@ -668,11 +701,20 @@ impl AudioPlayer {
                 let duration = effective_duration(source.total_duration(), song.duration_ms);
                 self.append_pending(cursor, job.key, source, duration);
             }
-            Err(e) => tracing::warn!("Cannot decode next song {:?} ahead of time: {e}", song.title),
+            Err(e) => tracing::warn!(
+                "Cannot decode next song {:?} ahead of time: {e}",
+                song.title
+            ),
         }
     }
 
-    fn append_pending(&mut self, cursor: usize, key: SongKey, source: BoxedSource, duration: Option<Duration>) {
+    fn append_pending(
+        &mut self,
+        cursor: usize,
+        key: SongKey,
+        source: BoxedSource,
+        duration: Option<Duration>,
+    ) {
         self.player.append(source);
         self.pending_next = Some(PendingNext {
             cursor,
@@ -684,16 +726,24 @@ impl AudioPlayer {
 
     /// The appended song started: make it the current song, or correct course when the queue changed since.
     fn commit_transition(&mut self) {
-        let Some(pending) = self.pending_next.take() else { return };
-        let expected = self.get_next_cursor().and_then(|c| self.song_at(c).map(|s| (c, song_key(&s))));
+        let Some(pending) = self.pending_next.take() else {
+            return;
+        };
+        let expected = self
+            .get_next_cursor()
+            .and_then(|c| self.song_at(c).map(|s| (c, song_key(&s))));
         let decision = resolve_transition(&pending.key, expected.as_ref().map(|(c, k)| (*c, k)));
         tracing::info!(decision = ?decision, "Committing gapless transition");
         match decision {
             Transition::Adopt(cursor) => {
-                let Some(song) = self.song_at(cursor) else { return self.stop() };
+                let Some(song) = self.song_at(cursor) else {
+                    return self.stop();
+                };
                 self.cursor = Some(cursor);
                 self.stream_backing_id = None;
-                self.duration = pending.duration.or_else(|| effective_duration(None, song.duration_ms));
+                self.duration = pending
+                    .duration
+                    .or_else(|| effective_duration(None, song.duration_ms));
                 self.seek_offset = Duration::ZERO;
                 self.current_song = Some(song);
                 self.adopt_stream_duration();
@@ -782,7 +832,12 @@ impl AudioPlayer {
         }
         // the file is gone (deleted): play the same track from its page and fix the queue entry
         if let Some(stream) = stream_fallback(&song, Path::new(&song.path).exists()) {
-            if let Some(slot) = self.play_order.as_ref().zip(self.cursor).and_then(|(o, c)| o.get(c).copied()) {
+            if let Some(slot) = self
+                .play_order
+                .as_ref()
+                .zip(self.cursor)
+                .and_then(|(o, c)| o.get(c).copied())
+            {
                 if let Some(entry) = self.queue.get_mut(slot) {
                     if entry.id == song.id {
                         *entry = stream.clone();
@@ -814,7 +869,10 @@ impl AudioPlayer {
     /// `song` (the current song) cannot be played: the player stops on it and the UI is told why.
     fn fail_current(&mut self, song: Song, message: &str) {
         tracing::error!("Cannot play {:?} ({}): {message}", song.title, song.path);
-        let error = PlaybackError { title: song.title.clone(), message: message.to_string() };
+        let error = PlaybackError {
+            title: song.title.clone(),
+            message: message.to_string(),
+        };
         self.current_song = Some(song);
         self.duration = None;
         self.seek_offset = Duration::ZERO;
@@ -1003,7 +1061,11 @@ impl AudioPlayer {
     /// If the library song at play-order position `cursor` has no file any more (deleted), its queue entry becomes
     /// a stream of the same track (when it has a source page).
     fn stream_missing_file_at(&mut self, cursor: usize) {
-        let Some(slot) = self.play_order.as_ref().and_then(|o| o.get(cursor).copied()) else {
+        let Some(slot) = self
+            .play_order
+            .as_ref()
+            .and_then(|o| o.get(cursor).copied())
+        else {
             return;
         };
         let Some(song) = self.queue.get(slot) else {
@@ -1117,8 +1179,9 @@ impl AudioPlayer {
 
     fn apply_shuffle_to_queue(&mut self) {
         if let Some(order) = self.play_order.as_deref() {
-            let (order, cursor) =
-                queue_ops::shuffle_keeping_current(order, self.cursor, |rest| fastrand::shuffle(rest));
+            let (order, cursor) = queue_ops::shuffle_keeping_current(order, self.cursor, |rest| {
+                fastrand::shuffle(rest)
+            });
             self.play_order = Some(order);
             // without a current song the cursor stays where it was (none)
             if self.cursor.is_some() {
@@ -1133,7 +1196,9 @@ impl AudioPlayer {
         };
         let cover = song.cover_url.as_deref().map(cover_uri);
         let display_artists = song.artists.join(", ");
-        let duration = self.duration.or_else(|| effective_duration(None, song.duration_ms));
+        let duration = self
+            .duration
+            .or_else(|| effective_duration(None, song.duration_ms));
 
         self.media_controls.update_metadata(MediaMetadata {
             title: Some(&song.title),
@@ -1266,7 +1331,11 @@ impl AudioPlayer {
         match self.current_song.as_ref() {
             None => "none",
             Some(s) if self.current_is_stream_audio() => {
-                if is_stream_song(s) { "stream" } else { "stream(shown as file)" }
+                if is_stream_song(s) {
+                    "stream"
+                } else {
+                    "stream(shown as file)"
+                }
             }
             Some(s) if s.path.to_ascii_lowercase().ends_with(".opus") => "opus-file",
             Some(_) => "file",
@@ -1292,7 +1361,10 @@ impl AudioPlayer {
         let cursor = std::io::Cursor::new(bytes);
 
         if path.extension().and_then(|ext| ext.to_str()) == Some("opus") {
-            return Ok(Box::new(OpusSource::from_reader(cursor, path.to_path_buf())?));
+            return Ok(Box::new(OpusSource::from_reader(
+                cursor,
+                path.to_path_buf(),
+            )?));
         }
 
         let decoder = Decoder::builder()
@@ -1315,11 +1387,7 @@ impl AudioPlayer {
     /// without holding the player lock) at (almost) the same position, so the file on disk is no longer open and
     /// can be rewritten with no audible gap. Does nothing for other songs. On error playback is left untouched.
     pub fn move_song_to_memory(&mut self, id: i64, bytes: Vec<u8>) -> Result<(), String> {
-        let Some(song) = self
-            .current_song
-            .clone()
-            .filter(|s| s.id == Some(id))
-        else {
+        let Some(song) = self.current_song.clone().filter(|s| s.id == Some(id)) else {
             return Ok(());
         };
 
@@ -1389,7 +1457,9 @@ impl AudioPlayer {
                     self.player.play();
                 }
             }
-            Err(e) => tracing::error!(path = %song.path, error = %e, "Failed to reopen track after tag edit"),
+            Err(e) => {
+                tracing::error!(path = %song.path, error = %e, "Failed to reopen track after tag edit")
+            }
         }
     }
 
@@ -1435,40 +1505,42 @@ impl AudioPlayer {
     /// were made, and only the newest of a burst is sent (Discord rate-limits presence changes anyway).
     fn spawn_discord_worker(handle: AppHandle) -> mpsc::Sender<DiscordUpdate> {
         let (tx, rx) = mpsc::channel::<DiscordUpdate>();
-        let spawned = std::thread::Builder::new().name("discord-presence".into()).spawn(move || {
-            let mut watcher = PresenceWatcher::new(DISCORD_SYNC_INTERVAL);
-            loop {
-                match watcher.next_action(std::time::Instant::now()) {
-                    SyncAction::Idle => {
-                        let Ok(update) = rx.recv() else { break };
-                        watcher.set_desired(Self::into_desired(update));
-                        while let Ok(newer) = rx.try_recv() {
-                            watcher.set_desired(Self::into_desired(newer));
-                        }
-                    }
-                    SyncAction::Wait(wait) => match rx.recv_timeout(wait) {
-                        Ok(update) => {
+        let spawned = std::thread::Builder::new()
+            .name("discord-presence".into())
+            .spawn(move || {
+                let mut watcher = PresenceWatcher::new(DISCORD_SYNC_INTERVAL);
+                loop {
+                    match watcher.next_action(std::time::Instant::now()) {
+                        SyncAction::Idle => {
+                            let Ok(update) = rx.recv() else { break };
                             watcher.set_desired(Self::into_desired(update));
                             while let Ok(newer) = rx.try_recv() {
                                 watcher.set_desired(Self::into_desired(newer));
                             }
                         }
-                        Err(mpsc::RecvTimeoutError::Timeout) => {}
-                        Err(mpsc::RecvTimeoutError::Disconnected) => break,
-                    },
-                    SyncAction::SyncNow => {
-                        while let Ok(newer) = rx.try_recv() {
-                            watcher.set_desired(Self::into_desired(newer));
+                        SyncAction::Wait(wait) => match rx.recv_timeout(wait) {
+                            Ok(update) => {
+                                watcher.set_desired(Self::into_desired(update));
+                                while let Ok(newer) = rx.try_recv() {
+                                    watcher.set_desired(Self::into_desired(newer));
+                                }
+                            }
+                            Err(mpsc::RecvTimeoutError::Timeout) => {}
+                            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                        },
+                        SyncAction::SyncNow => {
+                            while let Ok(newer) = rx.try_recv() {
+                                watcher.set_desired(Self::into_desired(newer));
+                            }
+                            let Some(desired) = watcher.desired().cloned() else {
+                                continue;
+                            };
+                            let pushed = Self::apply_discord_update(&handle, &desired);
+                            watcher.record_sync_result(std::time::Instant::now(), pushed);
                         }
-                        let Some(desired) = watcher.desired().cloned() else {
-                            continue;
-                        };
-                        let pushed = Self::apply_discord_update(&handle, &desired);
-                        watcher.record_sync_result(std::time::Instant::now(), pushed);
                     }
                 }
-            }
-        });
+            });
         if let Err(e) = spawned {
             tracing::error!("Cannot start Discord presence worker thread: {e}");
         }
@@ -1485,9 +1557,14 @@ impl AudioPlayer {
         )
     }
 
-    fn apply_discord_update(handle: &AppHandle, desired: &DesiredPresence) -> Option<PushedPresence> {
+    fn apply_discord_update(
+        handle: &AppHandle,
+        desired: &DesiredPresence,
+    ) -> Option<PushedPresence> {
         let state = handle.state::<Mutex<Option<DiscordRpcClient>>>();
-        let mut client = state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut client = state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if client.is_none() {
             match DiscordRpcClient::new(handle.clone()) {
                 Ok(created) => *client = Some(created),
@@ -1525,8 +1602,8 @@ impl AudioPlayer {
         let Ok(now_epoch_ms) = current_timestamp_ms() else {
             return;
         };
-        let position_ms =
-            force_position_ms.unwrap_or_else(|| i64::try_from(self.current_position().as_millis()).unwrap_or(0));
+        let position_ms = force_position_ms
+            .unwrap_or_else(|| i64::try_from(self.current_position().as_millis()).unwrap_or(0));
         let duration_ms = self
             .duration
             .and_then(|d| i64::try_from(d.as_millis()).ok())
@@ -1633,9 +1710,9 @@ impl AudioPlayer {
     /// True when the audio of the current song is a stream: a stream song, or a song swapped for its file while
     /// the stream keeps playing.
     fn current_is_stream_audio(&self) -> bool {
-        self.current_song
-            .as_ref()
-            .is_some_and(|s| is_stream_song(s) || (s.id.is_some() && s.id == self.stream_backing_id))
+        self.current_song.as_ref().is_some_and(|s| {
+            is_stream_song(s) || (s.id.is_some() && s.id == self.stream_backing_id)
+        })
     }
 
     /// Swaps stream songs for their downloaded files: the queued ones, and the current one in the UI only (the
@@ -1706,7 +1783,8 @@ impl AudioPlayer {
         let handle = self.handle.clone();
         let platform = song.source;
         tauri::async_runtime::spawn(async move {
-            let result = match crate::preview::commands::open_stream(&handle, platform, &url).await {
+            let result = match crate::preview::commands::open_stream(&handle, platform, &url).await
+            {
                 Ok((source, duration)) => {
                     let primed = tokio::task::spawn_blocking(move || prime_stream_source(source))
                         .await
@@ -1716,7 +1794,9 @@ impl AudioPlayer {
                 Err(e) => Err(e),
             };
             let state = handle.state::<Mutex<AudioPlayer>>();
-            let mut player = state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut player = state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             player.on_stream_opened(generation, &url, result);
         });
     }
@@ -1790,7 +1870,9 @@ impl AudioPlayer {
     /// The prepared source of `url`, if that is the one waiting.
     fn take_prepared(&mut self, url: &str) -> Option<(BoxedSource, Option<Duration>)> {
         match self.prepared.take() {
-            Some((prepared_url, source, duration)) if prepared_url == url => Some((source, duration)),
+            Some((prepared_url, source, duration)) if prepared_url == url => {
+                Some((source, duration))
+            }
             other => {
                 self.prepared = other;
                 None
@@ -1814,7 +1896,8 @@ impl AudioPlayer {
         self.stream_missing_file_at(cursor);
         let next = self.song_at(cursor);
         let pending_key = self.pending_next.as_ref().map(|p| &p.key);
-        let Some(url) = next_stream_prepare_url(next.as_ref(), pending_key).map(str::to_string) else {
+        let Some(url) = next_stream_prepare_url(next.as_ref(), pending_key).map(str::to_string)
+        else {
             self.clear_prepared();
             return;
         };
@@ -1832,7 +1915,8 @@ impl AudioPlayer {
         let generation = self.prepare_generation;
         let handle = self.handle.clone();
         tauri::async_runtime::spawn(async move {
-            let result = match crate::preview::commands::open_stream(&handle, platform, &url).await {
+            let result = match crate::preview::commands::open_stream(&handle, platform, &url).await
+            {
                 Ok((source, duration)) => {
                     let primed = tokio::task::spawn_blocking(move || prime_stream_source(source))
                         .await
@@ -1842,14 +1926,20 @@ impl AudioPlayer {
                 Err(e) => Err(e),
             };
             let state = handle.state::<Mutex<AudioPlayer>>();
-            let mut player = state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            if player.prepare_generation != generation || player.preparing.as_deref() != Some(url.as_str()) {
+            let mut player = state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if player.prepare_generation != generation
+                || player.preparing.as_deref() != Some(url.as_str())
+            {
                 return;
             }
             player.preparing = None;
             match result {
                 Ok((source, duration)) => player.prepared = Some((url, source, duration)),
-                Err(e) => tracing::warn!(url = %url, error = %e, "Could not prepare next stream track"),
+                Err(e) => {
+                    tracing::warn!(url = %url, error = %e, "Could not prepare next stream track")
+                }
             }
         });
     }
@@ -1871,9 +1961,9 @@ mod release_tests;
 #[cfg(test)]
 mod tests {
     use super::{
-        apply_song_edit, check_seek_landed, clamp_fraction, clamp_volume, cover_uri, file_for_stream, is_stream_song,
-        is_web_url, order_insert_next, order_push, source_index_at, stream_fallback, streamify_deleted,
-        swap_streams_for_files, AudioPlayer,
+        apply_song_edit, check_seek_landed, clamp_fraction, clamp_volume, cover_uri,
+        file_for_stream, is_stream_song, is_web_url, order_insert_next, order_push,
+        source_index_at, stream_fallback, streamify_deleted, swap_streams_for_files, AudioPlayer,
     };
     use crate::types::{Platform, QualityTier, Song};
     use rodio::Source;
@@ -2018,7 +2108,10 @@ mod tests {
             .expect("seeking a seekable in-memory WAV should succeed");
 
         let produced = source.take(100).count();
-        assert!(produced >= 1, "expected at least one sample after seeking, got {produced}");
+        assert!(
+            produced >= 1,
+            "expected at least one sample after seeking, got {produced}"
+        );
     }
 
     #[test]
@@ -2041,7 +2134,10 @@ mod tests {
         let mut file = make_song(Some(1), "f");
         file.path = "C:/music/a.mp3".into();
         file.source_url = Some("https://youtube.com/watch?v=x".into());
-        assert!(!is_stream_song(&file), "downloaded songs keep their source url but play from the file");
+        assert!(
+            !is_stream_song(&file),
+            "downloaded songs keep their source url but play from the file"
+        );
     }
 
     const STREAM_URL: &str = "https://soundcloud.com/artist/track";
@@ -2075,21 +2171,35 @@ mod tests {
 
     #[test]
     fn swap_streams_for_files_matches_urls_that_differ_only_by_host_prefix_scheme_or_query() {
-        let file = library_file(1, "C:/music/a.opus", Some("https://www.youtube.com/watch?v=abc"));
+        let file = library_file(
+            1,
+            "C:/music/a.opus",
+            Some("https://www.youtube.com/watch?v=abc"),
+        );
 
         let mut queue = vec![stream_song("https://music.youtube.com/watch?v=abc&list=x")];
-        assert_eq!(swap_streams_for_files(&mut queue, &[], std::slice::from_ref(&file)), 1);
+        assert_eq!(
+            swap_streams_for_files(&mut queue, &[], std::slice::from_ref(&file)),
+            1
+        );
         assert_eq!(queue[0].path, "C:/music/a.opus");
 
         let mut queue = vec![stream_song("http://youtube.com/watch?v=abc")];
-        assert_eq!(swap_streams_for_files(&mut queue, &[], std::slice::from_ref(&file)), 1);
+        assert_eq!(
+            swap_streams_for_files(&mut queue, &[], std::slice::from_ref(&file)),
+            1
+        );
         assert_eq!(queue[0].path, "C:/music/a.opus");
     }
 
     #[test]
     fn swap_streams_for_files_does_not_match_a_different_track() {
         let mut queue = vec![stream_song("https://www.youtube.com/watch?v=other")];
-        let files = vec![library_file(1, "C:/music/a.opus", Some("https://www.youtube.com/watch?v=abc"))];
+        let files = vec![library_file(
+            1,
+            "C:/music/a.opus",
+            Some("https://www.youtube.com/watch?v=abc"),
+        )];
 
         assert_eq!(swap_streams_for_files(&mut queue, &[], &files), 0);
         assert!(is_stream_song(&queue[0]));
@@ -2118,7 +2228,10 @@ mod tests {
         let files = vec![library_file(5, "C:/music/track.mp3", Some(STREAM_URL))];
 
         assert_eq!(swap_streams_for_files(&mut queue, &[0], &files), 1);
-        assert!(is_stream_song(&queue[0]), "kept position must stay a stream");
+        assert!(
+            is_stream_song(&queue[0]),
+            "kept position must stay a stream"
+        );
         assert_eq!(queue[1].path, "C:/music/track.mp3");
     }
 
@@ -2141,14 +2254,21 @@ mod tests {
         without_id.id = None;
         let without_path = library_file(2, "", Some(STREAM_URL));
 
-        assert_eq!(swap_streams_for_files(&mut queue, &[], &[without_id, without_path]), 0);
+        assert_eq!(
+            swap_streams_for_files(&mut queue, &[], &[without_id, without_path]),
+            0
+        );
         assert!(is_stream_song(&queue[0]));
     }
 
     #[test]
     fn swap_streams_for_files_without_a_matching_file_leaves_queue_unchanged() {
         let mut queue = vec![stream_song(STREAM_URL)];
-        let files = vec![library_file(1, "C:/music/other.mp3", Some("https://soundcloud.com/artist/other"))];
+        let files = vec![library_file(
+            1,
+            "C:/music/other.mp3",
+            Some("https://soundcloud.com/artist/other"),
+        )];
 
         assert_eq!(swap_streams_for_files(&mut queue, &[], &files), 0);
         assert!(is_stream_song(&queue[0]));
@@ -2179,21 +2299,34 @@ mod tests {
 
     #[test]
     fn streamify_deleted_leaves_kept_positions_alone() {
-        let mut queue = vec![library_song_with_url(5, "Playing", Some(STREAM_URL)), library_song_with_url(5, "Next", Some(STREAM_URL))];
+        let mut queue = vec![
+            library_song_with_url(5, "Playing", Some(STREAM_URL)),
+            library_song_with_url(5, "Next", Some(STREAM_URL)),
+        ];
         let deleted = vec![library_song_with_url(5, "Playing", Some(STREAM_URL))];
 
         let replaced = streamify_deleted(&mut queue, &[0], &deleted);
 
         assert_eq!(replaced, 1);
-        assert_eq!(queue[0].id, Some(5), "kept position must stay a library song");
+        assert_eq!(
+            queue[0].id,
+            Some(5),
+            "kept position must stay a library song"
+        );
         assert_eq!(queue[0].path, "C:/music/5.mp3");
         assert!(is_stream_song(&queue[1]));
     }
 
     #[test]
     fn streamify_deleted_keeps_deleted_songs_without_a_source_url() {
-        let mut queue = vec![library_song_with_url(5, "No url", None), library_song_with_url(6, "Empty url", Some(""))];
-        let deleted = vec![library_song_with_url(5, "No url", None), library_song_with_url(6, "Empty url", Some(""))];
+        let mut queue = vec![
+            library_song_with_url(5, "No url", None),
+            library_song_with_url(6, "Empty url", Some("")),
+        ];
+        let deleted = vec![
+            library_song_with_url(5, "No url", None),
+            library_song_with_url(6, "Empty url", Some("")),
+        ];
 
         let replaced = streamify_deleted(&mut queue, &[], &deleted);
 
@@ -2241,7 +2374,10 @@ mod tests {
             library_song_with_url(3, "Third", Some(one)),
             stream_song(STREAM_URL),
         ];
-        let deleted = vec![library_song_with_url(1, "First", Some(one)), library_song_with_url(3, "Third", Some(one))];
+        let deleted = vec![
+            library_song_with_url(1, "First", Some(one)),
+            library_song_with_url(3, "Third", Some(one)),
+        ];
 
         let replaced = streamify_deleted(&mut queue, &[], &deleted);
 
@@ -2260,7 +2396,8 @@ mod tests {
     fn stream_fallback_turns_a_missing_library_song_into_a_stream_of_the_same_track() {
         let song = library_song_with_url(5, "Gone", Some(STREAM_URL));
 
-        let stream = stream_fallback(&song, false).expect("missing file with a source page should stream");
+        let stream =
+            stream_fallback(&song, false).expect("missing file with a source page should stream");
 
         assert_eq!(stream.id, None);
         assert!(stream.path.is_empty());
@@ -2294,7 +2431,11 @@ mod tests {
 
     #[test]
     fn file_for_stream_returns_the_file_with_the_same_normalized_url() {
-        let file = library_file(1, "C:/music/a.opus", Some("https://www.youtube.com/watch?v=abc"));
+        let file = library_file(
+            1,
+            "C:/music/a.opus",
+            Some("https://www.youtube.com/watch?v=abc"),
+        );
         let stream = stream_song("https://music.youtube.com/watch?v=abc&list=x");
         let files = vec![file];
 
@@ -2308,7 +2449,11 @@ mod tests {
     fn file_for_stream_returns_none_for_a_local_song() {
         let mut local = make_song(Some(9), "local");
         local.source_url = Some("https://www.youtube.com/watch?v=abc".to_string());
-        let files = vec![library_file(1, "C:/music/a.opus", Some("https://www.youtube.com/watch?v=abc"))];
+        let files = vec![library_file(
+            1,
+            "C:/music/a.opus",
+            Some("https://www.youtube.com/watch?v=abc"),
+        )];
 
         assert!(file_for_stream(&local, &files).is_none());
     }
@@ -2327,7 +2472,11 @@ mod tests {
     #[test]
     fn file_for_stream_returns_none_for_a_different_track() {
         let stream = stream_song("https://www.youtube.com/watch?v=other");
-        let files = vec![library_file(1, "C:/music/a.opus", Some("https://www.youtube.com/watch?v=abc"))];
+        let files = vec![library_file(
+            1,
+            "C:/music/a.opus",
+            Some("https://www.youtube.com/watch?v=abc"),
+        )];
 
         assert!(file_for_stream(&stream, &files).is_none());
     }
@@ -2396,7 +2545,11 @@ mod tests {
         for idx in [5usize, 4, 3] {
             order_insert_next(&mut order, &mut cursor, idx);
         }
-        assert_eq!(order, Some(vec![0, 3, 4, 5, 1, 2]), "A B C play right after the current song");
+        assert_eq!(
+            order,
+            Some(vec![0, 3, 4, 5, 1, 2]),
+            "A B C play right after the current song"
+        );
     }
 
     #[test]
@@ -2492,8 +2645,14 @@ mod tests {
     #[test]
     fn seek_check_landed_seek_that_did_not_move_is_err_with_both_durations() {
         let err = check_seek_landed(Duration::from_secs(120), Duration::from_secs(5)).unwrap_err();
-        assert!(err.contains("5s"), "message should contain landed position: {err}");
-        assert!(err.contains("120s"), "message should contain target position: {err}");
+        assert!(
+            err.contains("5s"),
+            "message should contain landed position: {err}"
+        );
+        assert!(
+            err.contains("120s"),
+            "message should contain target position: {err}"
+        );
     }
 
     #[test]
@@ -2543,7 +2702,10 @@ mod tests {
 
     #[test]
     fn cover_uri_web_url_is_unchanged() {
-        assert_eq!(cover_uri("https://example.com/cover.jpg"), "https://example.com/cover.jpg");
+        assert_eq!(
+            cover_uri("https://example.com/cover.jpg"),
+            "https://example.com/cover.jpg"
+        );
     }
 
     #[test]
@@ -2598,7 +2760,10 @@ mod tests {
         assert_eq!(super::next_stream_prepare_url(None, None), None);
 
         let key = crate::audio::transition::song_key(&stream);
-        assert_eq!(super::next_stream_prepare_url(Some(&stream), Some(&key)), None);
+        assert_eq!(
+            super::next_stream_prepare_url(Some(&stream), Some(&key)),
+            None
+        );
     }
 
     #[test]
@@ -2636,7 +2801,10 @@ mod tests {
 
         let expected: Vec<f32> = (0..8000).map(|i| i as f32).collect();
         let primed = super::PrimedSource::prime(
-            Box::new(MockSource { samples: expected.clone(), pos: 0 }),
+            Box::new(MockSource {
+                samples: expected.clone(),
+                pos: 0,
+            }),
             1000,
             0,
         );
@@ -2654,11 +2822,18 @@ mod tests {
             150,
         );
         let trimmed_out: Vec<f32> = trimmed.collect();
-        assert_eq!(trimmed_out.len(), 350, "trims up to 150 leading silent samples");
+        assert_eq!(
+            trimmed_out.len(),
+            350,
+            "trims up to 150 leading silent samples"
+        );
         assert_eq!(trimmed_out[50], 0.5);
 
         let mut seekable = super::PrimedSource::prime(
-            Box::new(MockSource { samples: expected, pos: 0 }),
+            Box::new(MockSource {
+                samples: expected,
+                pos: 0,
+            }),
             1000,
             0,
         );
@@ -2675,6 +2850,10 @@ mod tests {
             150,
         );
         let out: Vec<f32> = tail_trimmed.collect();
-        assert_eq!(out.len(), 300, "trims trailing silent samples within lookahead");
+        assert_eq!(
+            out.len(),
+            300,
+            "trims trailing silent samples within lookahead"
+        );
     }
 }

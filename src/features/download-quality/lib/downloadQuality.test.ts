@@ -20,45 +20,96 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
 it("keeps the missing-track scope and its YouTube option when an unrelated edition is returned", () => {
   const missing: AlbumTrackInfo = {
-    index: 12, title: "Endless, Nameless", url: "https://www.youtube.com/watch?v=missing",
-    artists: ["Nirvana"], disc_number: 1, track_number: 13, available: true, note: null,
+    index: 12,
+    title: "Endless, Nameless",
+    url: "https://www.youtube.com/watch?v=missing",
+    artists: ["Nirvana"],
+    disc_number: 1,
+    track_number: 13,
+    available: true,
+    note: null,
   };
   const unrelated: AlbumTrackInfo = {
-    ...missing, title: "Territorial Pissings",
-    candidates: [{
-      source: { kind: "http_stream", platform: "youtube", url: "https://www.youtube.com/watch?v=wrong" },
-      quality_tier: "high_lossy", codec: "Opus", duration_ms: 143_000, match_confidence: 1,
-      is_strict_match: true, display_label: "Opus",
-    }],
+    ...missing,
+    title: "Territorial Pissings",
+    candidates: [
+      {
+        source: {
+          kind: "http_stream",
+          platform: "youtube",
+          url: "https://www.youtube.com/watch?v=wrong",
+        },
+        quality_tier: "high_lossy",
+        codec: "Opus",
+        duration_ms: 143_000,
+        match_confidence: 1,
+        is_strict_match: true,
+        display_label: "Opus",
+      },
+    ],
   };
   const scoped = mergeScopedQualityTracks([missing], [unrelated]);
   expect(scoped).toHaveLength(1);
   expect(scoped[0].candidates?.[0].source).toMatchObject({ url: missing.url });
-  expect(buildCanonicalQualityPlan(scoped, [missing.url]).options[0].id).toBe("source:youtube:high");
+  expect(buildCanonicalQualityPlan(scoped, [missing.url]).options[0].id).toBe(
+    "source:youtube:high",
+  );
 });
 
 it("never labels an MP3 codec as lossless", () => {
-  const mixed = { tier: "lossless", codec: "MP3", display_label: "MP3 (Lossless)" } as TorrentTierResolution;
+  const mixed = {
+    tier: "lossless",
+    codec: "MP3",
+    display_label: "MP3 (Lossless)",
+  } as TorrentTierResolution;
   expect(torrentQualityLabel(mixed)).toBe("Lossless");
-  expect(torrentQualityLabel({ ...mixed, codec: "FLAC" })).toBe("FLAC (Lossless)");
+  expect(torrentQualityLabel({ ...mixed, codec: "FLAC" })).toBe(
+    "FLAC (Lossless)",
+  );
 });
 
 it("accumulates later platforms for a scoped row and retains its original selection URL", () => {
   const track: AlbumTrackInfo = {
-    index: 3, title: "Sunshine (Mirage)", artists: ["Heaven Pierce Her"], available: true,
-    url: "https://www.youtube.com/watch?v=linked", track_number: 4, note: null,
+    index: 3,
+    title: "Sunshine (Mirage)",
+    artists: ["Heaven Pierce Her"],
+    available: true,
+    url: "https://www.youtube.com/watch?v=linked",
+    track_number: 4,
+    note: null,
   };
   const [linked] = mergeScopedQualityTracks([track], []);
-  const [resolved] = mergeScopedQualityTracks([linked], [{
-    ...track, candidates: [{
-      source: { kind: "http_stream", platform: "bandcamp", url: "https://heavenpierceher.bandcamp.com/track/sunshine" },
-      quality_tier: "lossless", codec: "FLAC", is_strict_match: true, match_confidence: 1,
-      duration_ms: 0, display_label: "FLAC",
-    }],
-  }]);
+  const [resolved] = mergeScopedQualityTracks(
+    [linked],
+    [
+      {
+        ...track,
+        candidates: [
+          {
+            source: {
+              kind: "http_stream",
+              platform: "bandcamp",
+              url: "https://heavenpierceher.bandcamp.com/track/sunshine",
+            },
+            quality_tier: "lossless",
+            codec: "FLAC",
+            is_strict_match: true,
+            match_confidence: 1,
+            duration_ms: 0,
+            display_label: "FLAC",
+          },
+        ],
+      },
+    ],
+  );
   expect(resolved.url).toBe(track.url);
-  expect(buildCanonicalQualityPlan([resolved], [track.url]).options.map((option) => option.id))
-    .toEqual(expect.arrayContaining(["source:bandcamp:lossless", "source:youtube:high"]));
+  expect(
+    buildCanonicalQualityPlan([resolved], [track.url]).options.map(
+      (option) => option.id,
+    ),
+  ).toEqual(
+    expect.arrayContaining(["source:bandcamp:lossless", "source:youtube:high"]),
+  );
 });
 
 const format = (over: Partial<AudioFormat> = {}): AudioFormat => ({
@@ -77,13 +128,21 @@ beforeEach(() => {
 
 describe("expectedQualityOf", () => {
   it("gives the expected quality of YouTube and SoundCloud without asking the backend", () => {
-    expect(expectedQualityOf("youtube")).toEqual({ label: "Opus ~160 kbps", lossless: false });
-    expect(expectedQualityOf("soundcloud")).toEqual({ label: "MP3 128 / AAC 160 kbps", lossless: false });
+    expect(expectedQualityOf("youtube")).toEqual({
+      label: "Opus ~160 kbps",
+      lossless: false,
+    });
+    expect(expectedQualityOf("soundcloud")).toEqual({
+      label: "MP3 128 / AAC 160 kbps",
+      lossless: false,
+    });
   });
 
   it("matches the platform ignoring case", () => {
     expect(expectedQualityOf("YouTube")?.label).toBe("Opus ~160 kbps");
-    expect(expectedQualityOf("SOUNDCLOUD")?.label).toBe("MP3 128 / AAC 160 kbps");
+    expect(expectedQualityOf("SOUNDCLOUD")?.label).toBe(
+      "MP3 128 / AAC 160 kbps",
+    );
   });
 
   it("gives null for Bandcamp (asked from the backend) and for unknown or local platforms", () => {
@@ -95,7 +154,9 @@ describe("expectedQualityOf", () => {
 
 describe("getExpectedQuality", () => {
   it("answers YouTube at once, without an invoke", async () => {
-    await expect(getExpectedQuality("youtube", "https://www.youtube.com/watch?v=a")).resolves.toEqual({
+    await expect(
+      getExpectedQuality("youtube", "https://www.youtube.com/watch?v=a"),
+    ).resolves.toEqual({
       label: "Opus ~160 kbps",
       lossless: false,
     });
@@ -103,8 +164,14 @@ describe("getExpectedQuality", () => {
   });
 
   it("asks the backend for Bandcamp", async () => {
-    vi.mocked(invoke).mockResolvedValueOnce({ label: "FLAC (lossless)", lossless: true });
-    const result = await getExpectedQuality("bandcamp", "https://a.bandcamp.com/album/x");
+    vi.mocked(invoke).mockResolvedValueOnce({
+      label: "FLAC (lossless)",
+      lossless: true,
+    });
+    const result = await getExpectedQuality(
+      "bandcamp",
+      "https://a.bandcamp.com/album/x",
+    );
     expect(invoke).toHaveBeenCalledWith("get_expected_quality", {
       platform: "bandcamp",
       url: "https://a.bandcamp.com/album/x",
@@ -116,7 +183,11 @@ describe("getExpectedQuality", () => {
 describe("probeAudioFormats", () => {
   it("sends the platform, url and album flag, with trackUrl null when none is given", async () => {
     vi.mocked(invoke).mockResolvedValueOnce([format()]);
-    const formats = await probeAudioFormats("bandcamp", "https://a.bandcamp.com/album/x", true);
+    const formats = await probeAudioFormats(
+      "bandcamp",
+      "https://a.bandcamp.com/album/x",
+      true,
+    );
     expect(invoke).toHaveBeenCalledWith("probe_audio_formats", {
       platform: "bandcamp",
       url: "https://a.bandcamp.com/album/x",
@@ -128,7 +199,12 @@ describe("probeAudioFormats", () => {
 
   it("passes the track url when the caller knows the track", async () => {
     vi.mocked(invoke).mockResolvedValueOnce([]);
-    await probeAudioFormats("youtube", "https://www.youtube.com/watch?v=a", false, "https://www.youtube.com/watch?v=a");
+    await probeAudioFormats(
+      "youtube",
+      "https://www.youtube.com/watch?v=a",
+      false,
+      "https://www.youtube.com/watch?v=a",
+    );
     expect(invoke).toHaveBeenCalledWith("probe_audio_formats", {
       platform: "youtube",
       url: "https://www.youtube.com/watch?v=a",
@@ -145,15 +221,21 @@ describe("formatDetails", () => {
   });
 
   it("adds lossless for lossless formats", () => {
-    expect(formatDetails(format({ lossless: true, sample_rate_hz: null }))).toBe("lossless");
+    expect(
+      formatDetails(format({ lossless: true, sample_rate_hz: null })),
+    ).toBe("lossless");
   });
 
   it("joins the sample rate and lossless with a middle dot", () => {
-    expect(formatDetails(format({ lossless: true, sample_rate_hz: 44100 }))).toBe("44.1 kHz · lossless");
+    expect(
+      formatDetails(format({ lossless: true, sample_rate_hz: 44100 })),
+    ).toBe("44.1 kHz · lossless");
   });
 
   it("is empty when yt-dlp gave no sample rate and the format is lossy", () => {
-    expect(formatDetails(format({ sample_rate_hz: null, lossless: false }))).toBe("");
+    expect(
+      formatDetails(format({ sample_rate_hz: null, lossless: false })),
+    ).toBe("");
   });
 });
 
@@ -161,7 +243,11 @@ describe("buildCanonicalQualityPlan", () => {
   it("preserves a manually selected stream when a better torrent candidate arrives", () => {
     const selectedUrl = "https://soundcloud.com/artist/track";
     const selectedCandidate = {
-      source: { kind: "http_stream" as const, platform: "soundcloud", url: selectedUrl },
+      source: {
+        kind: "http_stream" as const,
+        platform: "soundcloud",
+        url: selectedUrl,
+      },
       quality_tier: "standard_lossy" as const,
       codec: "MP3",
       bitrate_kbps: 128,
@@ -170,72 +256,86 @@ describe("buildCanonicalQualityPlan", () => {
       is_strict_match: true,
       display_label: "SoundCloud · MP3 128 kbps",
     };
-    const tracks: AlbumTrackInfo[] = [{
-      index: 0,
-      title: "Track One",
-      artists: ["Artist"],
-      track_number: 1,
-      url: selectedUrl,
-      available: true,
-      note: null,
-      selected_candidate_idx: 1,
-      candidates: [
-        {
-          source: { kind: "http_stream", platform: "youtube", url: "https://youtube.com/watch?v=one" },
-          quality_tier: "high_lossy",
-          codec: "Opus",
-          bitrate_kbps: 160,
-          duration_ms: 180_000,
-          match_confidence: 0.99,
-          is_strict_match: true,
-          display_label: "YouTube · Opus 160 kbps",
-        },
-        selectedCandidate,
-      ],
-    }];
-    const resolutions: TorrentTierResolution[] = [{
-      tier: "lossless",
-      info_hash: "lossless-hash",
-      magnet_uri: "magnet:?xt=urn:btih:lossless-hash",
-      release_title: "Artist - Album [FLAC]",
-      provider: "Archive.org",
-      seeders: 12,
-      codec: "FLAC",
-      bitrate_kbps: null,
-      display_label: "FLAC (Lossless)",
-      matched_count: 1,
-      total_expected: 1,
-      total_matched_bytes: 30_000_000,
-      missing_titles: [],
-      ambiguous_titles: [],
-      layout_warning: null,
-      tracks: [{
-        expected_index: 0,
-        candidate: {
-          source: {
-            kind: "torrent",
-            info_hash: "lossless-hash",
-            magnet_uri: "magnet:?xt=urn:btih:lossless-hash",
-            file_index: 0,
-            file_path: "01 Track One.flac",
-            file_size: 30_000_000,
-            seeders: 12,
+    const tracks: AlbumTrackInfo[] = [
+      {
+        index: 0,
+        title: "Track One",
+        artists: ["Artist"],
+        track_number: 1,
+        url: selectedUrl,
+        available: true,
+        note: null,
+        selected_candidate_idx: 1,
+        candidates: [
+          {
+            source: {
+              kind: "http_stream",
+              platform: "youtube",
+              url: "https://youtube.com/watch?v=one",
+            },
+            quality_tier: "high_lossy",
+            codec: "Opus",
+            bitrate_kbps: 160,
+            duration_ms: 180_000,
+            match_confidence: 0.99,
+            is_strict_match: true,
+            display_label: "YouTube · Opus 160 kbps",
           },
-          quality_tier: "lossless",
-          codec: "FLAC",
-          duration_ms: 180_000,
-          match_confidence: 1,
-          is_strict_match: true,
-          display_label: "Torrent · FLAC",
-        },
-      }],
-    }];
+          selectedCandidate,
+        ],
+      },
+    ];
+    const resolutions: TorrentTierResolution[] = [
+      {
+        tier: "lossless",
+        info_hash: "lossless-hash",
+        magnet_uri: "magnet:?xt=urn:btih:lossless-hash",
+        release_title: "Artist - Album [FLAC]",
+        provider: "Archive.org",
+        seeders: 12,
+        codec: "FLAC",
+        bitrate_kbps: null,
+        display_label: "FLAC (Lossless)",
+        matched_count: 1,
+        total_expected: 1,
+        total_matched_bytes: 30_000_000,
+        missing_titles: [],
+        ambiguous_titles: [],
+        layout_warning: null,
+        tracks: [
+          {
+            expected_index: 0,
+            candidate: {
+              source: {
+                kind: "torrent",
+                info_hash: "lossless-hash",
+                magnet_uri: "magnet:?xt=urn:btih:lossless-hash",
+                file_index: 0,
+                file_path: "01 Track One.flac",
+                file_size: 30_000_000,
+                seeders: 12,
+              },
+              quality_tier: "lossless",
+              codec: "FLAC",
+              duration_ms: 180_000,
+              match_confidence: 1,
+              is_strict_match: true,
+              display_label: "Torrent · FLAC",
+            },
+          },
+        ],
+      },
+    ];
 
     const [merged] = mergeTorrentResolutionsIntoTracks(tracks, resolutions);
 
     expect(merged.selected_candidate_idx).toBe(2);
-    expect(merged.candidates?.[merged.selected_candidate_idx ?? 0]).toBe(selectedCandidate);
-    expect(merged.candidates?.[merged.selected_candidate_idx ?? 0]?.source).toMatchObject({ url: selectedUrl });
+    expect(merged.candidates?.[merged.selected_candidate_idx ?? 0]).toBe(
+      selectedCandidate,
+    );
+    expect(
+      merged.candidates?.[merged.selected_candidate_idx ?? 0]?.source,
+    ).toMatchObject({ url: selectedUrl });
     expect(merged.url).toBe(selectedUrl);
   });
 
@@ -260,7 +360,11 @@ describe("buildCanonicalQualityPlan", () => {
         selected_candidate_idx: 0,
         candidates: [
           {
-            source: { kind: "http_stream", platform: "youtube", url: "https://youtube.com/watch?v=1" },
+            source: {
+              kind: "http_stream",
+              platform: "youtube",
+              url: "https://youtube.com/watch?v=1",
+            },
             quality_tier: "high_lossy",
             codec: "Opus",
             bitrate_kbps: 160,
@@ -270,7 +374,11 @@ describe("buildCanonicalQualityPlan", () => {
             display_label: "YouTube · Opus 160 kbps",
           },
           {
-            source: { kind: "http_stream", platform: "bandcamp", url: "https://a.bandcamp.com/track/1" },
+            source: {
+              kind: "http_stream",
+              platform: "bandcamp",
+              url: "https://a.bandcamp.com/track/1",
+            },
             quality_tier: "standard_lossy",
             codec: "MP3",
             bitrate_kbps: 128,
@@ -286,7 +394,10 @@ describe("buildCanonicalQualityPlan", () => {
     expect(plan.hasDiscoveredCandidates).toBe(true);
     expect(plan.best.lossless).toBe(false);
     expect(plan.best.details).toContain("Opus 160 kbps (YOUTUBE)");
-    expect(plan.options.map((o) => o.id)).toEqual(["source:youtube:high", "source:bandcamp:standard"]);
+    expect(plan.options.map((o) => o.id)).toEqual([
+      "source:youtube:high",
+      "source:bandcamp:standard",
+    ]);
     expect(plan.options[0].platform).toBe("youtube");
     expect(plan.options[1].platform).toBe("bandcamp");
   });
@@ -304,7 +415,11 @@ describe("buildCanonicalQualityPlan", () => {
         selected_candidate_idx: 0,
         candidates: [
           {
-            source: { kind: "http_stream", platform: "bandcamp", url: "https://heavenpierceher.bandcamp.com/track/in-absentia" },
+            source: {
+              kind: "http_stream",
+              platform: "bandcamp",
+              url: "https://heavenpierceher.bandcamp.com/track/in-absentia",
+            },
             quality_tier: "lossless",
             codec: "FLAC",
             duration_ms: 273_000,
@@ -313,7 +428,11 @@ describe("buildCanonicalQualityPlan", () => {
             display_label: "Bandcamp · FLAC (Lossless)",
           },
           {
-            source: { kind: "http_stream", platform: "youtube", url: "https://youtube.com/watch?v=1" },
+            source: {
+              kind: "http_stream",
+              platform: "youtube",
+              url: "https://youtube.com/watch?v=1",
+            },
             quality_tier: "high_lossy",
             codec: "Opus",
             bitrate_kbps: 160,
@@ -328,7 +447,10 @@ describe("buildCanonicalQualityPlan", () => {
 
     expect(plan.best.lossless).toBe(true);
     expect(plan.best.details).toContain("FLAC (Lossless) (BANDCAMP)");
-    expect(plan.options.map((o) => o.id)).toEqual(["source:bandcamp:lossless", "source:youtube:high"]);
+    expect(plan.options.map((o) => o.id)).toEqual([
+      "source:bandcamp:lossless",
+      "source:youtube:high",
+    ]);
     expect(plan.options[0].lossless).toBe(true);
   });
 
@@ -345,7 +467,11 @@ describe("buildCanonicalQualityPlan", () => {
         selected_candidate_idx: 0,
         candidates: [
           {
-            source: { kind: "http_stream", platform: "youtube", url: "https://youtube.com/watch?v=1" },
+            source: {
+              kind: "http_stream",
+              platform: "youtube",
+              url: "https://youtube.com/watch?v=1",
+            },
             quality_tier: "high_lossy",
             codec: "Opus",
             bitrate_kbps: 160,
@@ -367,7 +493,11 @@ describe("buildCanonicalQualityPlan", () => {
         selected_candidate_idx: 0,
         candidates: [
           {
-            source: { kind: "http_stream", platform: "youtube", url: "https://youtube.com/watch?v=2" },
+            source: {
+              kind: "http_stream",
+              platform: "youtube",
+              url: "https://youtube.com/watch?v=2",
+            },
             quality_tier: "high_lossy",
             codec: "Opus",
             bitrate_kbps: 160,
@@ -395,7 +525,11 @@ describe("buildCanonicalQualityPlan", () => {
         selected_candidate_idx: 0,
         candidates: [
           {
-            source: { kind: "http_stream", platform: "youtube", url: "https://youtube.com/watch?v=1" },
+            source: {
+              kind: "http_stream",
+              platform: "youtube",
+              url: "https://youtube.com/watch?v=1",
+            },
             quality_tier: "high_lossy",
             codec: "Opus",
             bitrate_kbps: 160,
@@ -409,7 +543,9 @@ describe("buildCanonicalQualityPlan", () => {
     ]);
 
     expect(allHighPlan.best.upgradableCount).toBe(0);
-    expect(allHighPlan.best.details).toBe("Already at equal or higher quality (no upgrade needed)");
+    expect(allHighPlan.best.details).toBe(
+      "Already at equal or higher quality (no upgrade needed)",
+    );
     expect(allHighPlan.options[0].upgradableCount).toBe(0);
   });
 
@@ -426,7 +562,11 @@ describe("buildCanonicalQualityPlan", () => {
         selected_candidate_idx: 0,
         candidates: [
           {
-            source: { kind: "http_stream" as const, platform: "youtube", url: "https://youtube.com/watch?v=1" },
+            source: {
+              kind: "http_stream" as const,
+              platform: "youtube",
+              url: "https://youtube.com/watch?v=1",
+            },
             quality_tier: "high_lossy" as const,
             codec: "Opus",
             bitrate_kbps: 160,
@@ -448,7 +588,11 @@ describe("buildCanonicalQualityPlan", () => {
         selected_candidate_idx: 0,
         candidates: [
           {
-            source: { kind: "http_stream" as const, platform: "youtube", url: "https://youtube.com/watch?v=2" },
+            source: {
+              kind: "http_stream" as const,
+              platform: "youtube",
+              url: "https://youtube.com/watch?v=2",
+            },
             quality_tier: "high_lossy" as const,
             codec: "Opus",
             bitrate_kbps: 160,
@@ -691,50 +835,53 @@ describe("buildCanonicalQualityPlan", () => {
   });
 
   it("synthesizes track entries for matched torrent files when baseTracks is empty", () => {
-    const merged = mergeTorrentResolutionsIntoTracks([], [
-      {
-        tier: "lossless" as const,
-        info_hash: "abc123",
-        magnet_uri: "magnet:?xt=urn:btih:abc123",
-        release_title: "The Doors - The Doors [FLAC]",
-        provider: "Archive.org",
-        seeders: 10,
-        codec: "FLAC",
-        bitrate_kbps: null,
-        display_label: "FLAC (Lossless)",
-        matched_count: 1,
-        total_expected: 1,
-        total_matched_bytes: 25_000_000,
-        missing_titles: [],
-        ambiguous_titles: [],
-        layout_warning: null,
-        tracks: [
-          {
-            expected_index: 0,
-            candidate: {
-              source: {
-                kind: "torrent" as const,
-                info_hash: "abc123",
-                magnet_uri: "magnet:?xt=urn:btih:abc123",
-                file_index: 0,
-                file_path: "01 Break On Through.flac",
-                file_size: 25_000_000,
-                seeders: 10,
+    const merged = mergeTorrentResolutionsIntoTracks(
+      [],
+      [
+        {
+          tier: "lossless" as const,
+          info_hash: "abc123",
+          magnet_uri: "magnet:?xt=urn:btih:abc123",
+          release_title: "The Doors - The Doors [FLAC]",
+          provider: "Archive.org",
+          seeders: 10,
+          codec: "FLAC",
+          bitrate_kbps: null,
+          display_label: "FLAC (Lossless)",
+          matched_count: 1,
+          total_expected: 1,
+          total_matched_bytes: 25_000_000,
+          missing_titles: [],
+          ambiguous_titles: [],
+          layout_warning: null,
+          tracks: [
+            {
+              expected_index: 0,
+              candidate: {
+                source: {
+                  kind: "torrent" as const,
+                  info_hash: "abc123",
+                  magnet_uri: "magnet:?xt=urn:btih:abc123",
+                  file_index: 0,
+                  file_path: "01 Break On Through.flac",
+                  file_size: 25_000_000,
+                  seeders: 10,
+                },
+                quality_tier: "lossless" as const,
+                codec: "FLAC",
+                bitrate_kbps: undefined,
+                duration_ms: 148_000,
+                match_confidence: 0.95,
+                is_strict_match: true,
+                display_label: "Torrent · FLAC (Lossless)",
+                matched_title: "Break On Through",
+                matched_artist: "The Doors",
               },
-              quality_tier: "lossless" as const,
-              codec: "FLAC",
-              bitrate_kbps: undefined,
-              duration_ms: 148_000,
-              match_confidence: 0.95,
-              is_strict_match: true,
-              display_label: "Torrent · FLAC (Lossless)",
-              matched_title: "Break On Through",
-              matched_artist: "The Doors",
             },
-          },
-        ],
-      },
-    ]);
+          ],
+        },
+      ],
+    );
 
     expect(merged).toHaveLength(1);
     expect(merged[0].url).toBe("magnet:?xt=urn:btih:abc123");
@@ -749,18 +896,28 @@ describe("extractResolveSongIds", () => {
     expect(extractResolveSongIds("resolve:song:42")).toEqual([42]);
     expect(extractResolveSongIds("resolve:batch:10,20,10")).toEqual([10, 20]);
     expect(
-      extractResolveSongIds("resolve:album:Artist::Album", ["resolve:song:5", "resolve:song:6", "resolve:song:5"]),
+      extractResolveSongIds("resolve:album:Artist::Album", [
+        "resolve:song:5",
+        "resolve:song:6",
+        "resolve:song:5",
+      ]),
     ).toEqual([5, 6]);
   });
 });
 
 describe("downloadButtonLabel", () => {
   it("labels best-quality option accurately and uses plain Download for other presets", () => {
-    expect(downloadButtonLabel(true, "best", [])).toBe("Download in the best quality");
+    expect(downloadButtonLabel(true, "best", [])).toBe(
+      "Download in the best quality",
+    );
     expect(downloadButtonLabel(true, "high", [])).toBe("Download");
     expect(downloadButtonLabel(true, "standard", [])).toBe("Download");
-    expect(downloadButtonLabel(true, "source:bandcamp:standard", [])).toBe("Download");
-    expect(downloadButtonLabel(false, null, [])).toBe("Download in the best quality");
+    expect(downloadButtonLabel(true, "source:bandcamp:standard", [])).toBe(
+      "Download",
+    );
+    expect(downloadButtonLabel(false, null, [])).toBe(
+      "Download in the best quality",
+    );
     expect(downloadButtonLabel(false, "251", [format()])).toBe("Download");
   });
 });

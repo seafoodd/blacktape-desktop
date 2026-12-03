@@ -282,7 +282,9 @@ pub(crate) async fn youtube_download_session_ready(app: &AppHandle) -> Result<bo
     match status.state {
         AccountState::Connected => Ok(true),
         AccountState::Disconnected => Ok(false),
-        AccountState::Error => Err(status.message.unwrap_or_else(|| "Could not check the YouTube account.".into())),
+        AccountState::Error => Err(status
+            .message
+            .unwrap_or_else(|| "Could not check the YouTube account.".into())),
     }
 }
 
@@ -332,7 +334,11 @@ pub async fn account_status(
     auth_lock: State<'_, AuthLock>,
     provider: AccountProvider,
 ) -> Result<AccountStatus, String> {
-    let Some(_guard) = lock_status_check(&auth_lock, || app.get_webview_window(LOGIN_WINDOW).is_some()).await else {
+    let Some(_guard) = lock_status_check(&auth_lock, || {
+        app.get_webview_window(LOGIN_WINDOW).is_some()
+    })
+    .await
+    else {
         return Ok(busy_status(provider));
     };
     Ok(match provider {
@@ -356,7 +362,9 @@ async fn lock_status_check(
 async fn three_polling_checks_wait_for_the_shared_profile() {
     let lock = AuthLock(tokio::sync::Mutex::new(()));
     let run_check = || async {
-        let _guard = lock_status_check(&lock, || false).await.expect("status checks should queue");
+        let _guard = lock_status_check(&lock, || false)
+            .await
+            .expect("status checks should queue");
         tokio::task::yield_now().await;
     };
     tokio::join!(run_check(), run_check(), run_check());
@@ -414,7 +422,9 @@ pub async fn account_disconnect(
                 AccountState::Connected => AccountStatus::new(
                     provider,
                     AccountState::Error,
-                    Some("Sign-out did not take effect: YouTube still sees the session. Try again."),
+                    Some(
+                        "Sign-out did not take effect: YouTube still sees the session. Try again.",
+                    ),
                 ),
                 AccountState::Disconnected => {
                     AccountStatus::new(provider, AccountState::Disconnected, Some("Signed out."))
@@ -436,25 +446,46 @@ mod tests {
 
     #[test]
     fn classify_host_reads_youtube_pages() {
-        assert_eq!(classify_host(Some("www.youtube.com")), HostVerdict::ReadPage);
+        assert_eq!(
+            classify_host(Some("www.youtube.com")),
+            HostVerdict::ReadPage
+        );
         assert_eq!(classify_host(Some("youtube.com")), HostVerdict::ReadPage);
         assert_eq!(classify_host(Some("m.youtube.com")), HostVerdict::ReadPage);
     }
 
     #[test]
     fn classify_host_treats_consent_as_signed_out_and_sign_in_as_pending() {
-        assert_eq!(classify_host(Some("accounts.google.com")), HostVerdict::SignIn);
-        assert_eq!(classify_host(Some("consent.youtube.com")), HostVerdict::SignedOut);
-        assert_eq!(classify_host(Some("consent.google.com")), HostVerdict::SignedOut);
+        assert_eq!(
+            classify_host(Some("accounts.google.com")),
+            HostVerdict::SignIn
+        );
+        assert_eq!(
+            classify_host(Some("consent.youtube.com")),
+            HostVerdict::SignedOut
+        );
+        assert_eq!(
+            classify_host(Some("consent.google.com")),
+            HostVerdict::SignedOut
+        );
     }
 
     #[test]
     fn classify_host_ignores_everything_else() {
         assert_eq!(classify_host(None), HostVerdict::Ignore);
-        assert_eq!(classify_host(Some("music.youtube.com")), HostVerdict::Ignore);
-        assert_eq!(classify_host(Some("accounts.youtube.com")), HostVerdict::Ignore);
+        assert_eq!(
+            classify_host(Some("music.youtube.com")),
+            HostVerdict::Ignore
+        );
+        assert_eq!(
+            classify_host(Some("accounts.youtube.com")),
+            HostVerdict::Ignore
+        );
         assert_eq!(classify_host(Some("evil.com")), HostVerdict::Ignore);
-        assert_eq!(classify_host(Some("youtube.com.evil.com")), HostVerdict::Ignore);
+        assert_eq!(
+            classify_host(Some("youtube.com.evil.com")),
+            HostVerdict::Ignore
+        );
     }
 
     #[test]

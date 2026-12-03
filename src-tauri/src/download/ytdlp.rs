@@ -89,16 +89,31 @@ pub async fn check_and_update(app: &AppHandle, force: bool) -> Result<(), String
     let local_marker = fs::read_to_string(&version_file).unwrap_or_default();
     let files = [binary_path.clone()];
     if installed {
-        tools::found(app, Tool::YtDlp, tools::version_of_marker(&local_marker), Source::App, &files);
+        tools::found(
+            app,
+            Tool::YtDlp,
+            tools::version_of_marker(&local_marker),
+            Source::App,
+            &files,
+        );
         if !force && !tools::check_due(Tool::YtDlp, &stamp) {
-            tools::ready(app, Tool::YtDlp, tools::version_of_marker(&local_marker), Source::App, &files);
+            tools::ready(
+                app,
+                Tool::YtDlp,
+                tools::version_of_marker(&local_marker),
+                Source::App,
+                &files,
+            );
             return Ok(());
         }
     }
 
     let client = tools::http_client()?;
-    let release: GithubRelease =
-        tools::get_json(&client, "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest").await?;
+    let release: GithubRelease = tools::get_json(
+        &client,
+        "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest",
+    )
+    .await?;
     let target_asset = release_asset(std::env::consts::OS, std::env::consts::ARCH);
     // The marker names the asset too, so a switch to another asset (yt-dlp -> yt-dlp_linux) replaces the binary
     // even when the version did not change.
@@ -123,7 +138,16 @@ pub async fn check_and_update(app: &AppHandle, force: bool) -> Result<(), String
         let expected = expected_sha256(&sums, target_asset)
             .ok_or_else(|| format!("{CHECKSUMS_ASSET} has no checksum for {target_asset}"))?;
         let partial = binary_path.with_extension("download");
-        tools::download(app, Tool::YtDlp, &client, &binary_url, DOWNLOAD_PREFIX, &expected, &partial).await?;
+        tools::download(
+            app,
+            Tool::YtDlp,
+            &client,
+            &binary_url,
+            DOWNLOAD_PREFIX,
+            &expected,
+            &partial,
+        )
+        .await?;
         tools::swap_in(&partial, &binary_path)?;
         fs::write(&version_file, &latest).map_err(|e| e.to_string())?;
         // the waiting preview process still runs the old binary
@@ -131,7 +155,13 @@ pub async fn check_and_update(app: &AppHandle, force: bool) -> Result<(), String
         tracing::info!("yt-dlp update complete");
     }
     tools::mark_checked(&stamp);
-    tools::ready(app, Tool::YtDlp, tools::version_of_marker(&latest), Source::App, &files);
+    tools::ready(
+        app,
+        Tool::YtDlp,
+        tools::version_of_marker(&latest),
+        Source::App,
+        &files,
+    );
     Ok(())
 }
 
@@ -146,7 +176,10 @@ pub async fn execute(app: &AppHandle, args: &[&str]) -> Result<String, String> {
     let process_start = Instant::now();
     let mut cmd = Command::new(binary_path);
     prepare_command(&mut cmd, app);
-    cmd.args(args).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+    cmd.args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
 
     #[cfg(target_os = "windows")]
     {
@@ -229,7 +262,10 @@ fn failure_reason(stderr: &str, code: Option<i32>) -> String {
     let error = lines.clone().rev().find(|l| l.starts_with("ERROR:"));
     match error.or_else(|| lines.last()) {
         Some(line) => line.to_string(),
-        None => format!("yt-dlp exited with code {}", code.map_or("?".to_string(), |c| c.to_string())),
+        None => format!(
+            "yt-dlp exited with code {}",
+            code.map_or("?".to_string(), |c| c.to_string())
+        ),
     }
 }
 
@@ -247,12 +283,12 @@ pub const SYSTEM_CERTIFICATES: [&str; 2] = ["--compat-options", "no-certifi"];
 
 /// Where Linux distributions keep the system's CA bundle (the list Go's crypto/x509 searches).
 const LINUX_CA_BUNDLES: [&str; 6] = [
-    "/etc/ssl/certs/ca-certificates.crt",                // Debian, Ubuntu, Arch, Gentoo
-    "/etc/pki/tls/certs/ca-bundle.crt",                  // Fedora, RHEL
-    "/etc/ssl/ca-bundle.pem",                            // openSUSE
-    "/etc/pki/tls/cacert.pem",                           // OpenELEC
+    "/etc/ssl/certs/ca-certificates.crt", // Debian, Ubuntu, Arch, Gentoo
+    "/etc/pki/tls/certs/ca-bundle.crt",   // Fedora, RHEL
+    "/etc/ssl/ca-bundle.pem",             // openSUSE
+    "/etc/pki/tls/cacert.pem",            // OpenELEC
     "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", // CentOS, RHEL 7
-    "/etc/ssl/cert.pem",                                 // Alpine
+    "/etc/ssl/cert.pem",                  // Alpine
 ];
 
 /// The CA bundle the standalone Linux yt-dlp should read for `SYSTEM_CERTIFICATES`: its bundled OpenSSL looks in
@@ -262,7 +298,9 @@ fn linux_ca_bundle(user_set: bool, exists: impl Fn(&Path) -> bool) -> Option<&'s
     if user_set {
         return None;
     }
-    LINUX_CA_BUNDLES.into_iter().find(|bundle| exists(Path::new(bundle)))
+    LINUX_CA_BUNDLES
+        .into_iter()
+        .find(|bundle| exists(Path::new(bundle)))
 }
 
 /// What every yt-dlp process needs besides its own arguments: the app's JavaScript runtime for YouTube, ffmpeg for
@@ -276,7 +314,9 @@ pub fn prepare_command(cmd: &mut Command, app: &AppHandle) {
     cmd.args(crate::download::deno::runtime_args(app));
     cmd.args(crate::download::ffmpeg::location_args(app));
     if cfg!(target_os = "linux") {
-        if let Some(bundle) = linux_ca_bundle(std::env::var_os("SSL_CERT_FILE").is_some(), Path::is_file) {
+        if let Some(bundle) =
+            linux_ca_bundle(std::env::var_os("SSL_CERT_FILE").is_some(), Path::is_file)
+        {
             cmd.env("SSL_CERT_FILE", bundle);
         }
     }
@@ -287,7 +327,8 @@ pub fn prepare_command(cmd: &mut Command, app: &AppHandle) {
 pub fn checked_url(url: &str) -> Result<&str, String> {
     let refused = || format!("Not a web address: {url}");
     let parsed = url::Url::parse(url).map_err(|_| refused())?;
-    let web = matches!(parsed.scheme(), "http" | "https") && parsed.host_str().is_some_and(|h| !h.is_empty());
+    let web = matches!(parsed.scheme(), "http" | "https")
+        && parsed.host_str().is_some_and(|h| !h.is_empty());
     if !web || url.starts_with('-') || url.chars().any(char::is_control) {
         return Err(refused());
     }
@@ -418,7 +459,12 @@ impl DownloadContext {
             .duration_since(std::time::UNIX_EPOCH)
             .map_err(|e| e.to_string())?
             .as_millis();
-        let session_id = format!("{}_{}_{}", session_prefix, timestamp, uuid::Uuid::new_v4().simple());
+        let session_id = format!(
+            "{}_{}_{}",
+            session_prefix,
+            timestamp,
+            uuid::Uuid::new_v4().simple()
+        );
         let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
 
         let temp_root = PathBuf::from(output_dir).join(".temp");
@@ -500,11 +546,16 @@ async fn download_track_internal(
     track_num: usize,
     total_tracks: usize,
 ) -> Option<PathBuf> {
-    let _permit = match acquire_download_slot(sign_in_for_url(
-        &track.url,
-        &ctx.youtube_sign_in,
-        super::youtube_sign_in::ensure_session(&ctx.app, &ctx.task_id),
-    ), http_download_semaphore()).await {
+    let _permit = match acquire_download_slot(
+        sign_in_for_url(
+            &track.url,
+            &ctx.youtube_sign_in,
+            super::youtube_sign_in::ensure_session(&ctx.app, &ctx.task_id),
+        ),
+        http_download_semaphore(),
+    )
+    .await
+    {
         Ok(permit) => permit,
         Err(error) => {
             ctx.record_failure(error);
@@ -513,7 +564,9 @@ async fn download_track_internal(
     };
     let output_template = ctx.temp_dir.join(format!("{}.%(ext)s", track_num));
     // `_cookie_copy` deletes this run's cookie file copy when the track is done
-    let copy_path = ctx.cookie_copies.join(format!("{}_{}.txt", ctx.session_id, track_num));
+    let copy_path = ctx
+        .cookie_copies
+        .join(format!("{}_{}.txt", ctx.session_id, track_num));
     let cookie_source = if download_site(&track.url) == DownloadSite::Youtube {
         match crate::auth::youtube::profile_dir(&ctx.app) {
             Ok(profile) => crate::download::cookies::find(&profile),
@@ -538,7 +591,12 @@ async fn download_track_internal(
             (Vec::new(), None)
         }
     };
-    let args = match download_args(&track.url, &output_template.to_string_lossy(), &cookie_args, ctx.format.as_deref()) {
+    let args = match download_args(
+        &track.url,
+        &output_template.to_string_lossy(),
+        &cookie_args,
+        ctx.format.as_deref(),
+    ) {
         Ok(args) => args,
         Err(err) => {
             tracing::error!(
@@ -598,7 +656,9 @@ async fn download_track_internal(
     let track_index = track.source_track_index.unwrap_or(track_num - 1);
     let pid = child.id();
     if let (Some(registry), Some(p)) = (ctx.app.try_state::<crate::download::TaskRegistry>(), pid) {
-        registry.register_track_pid(&ctx.task_id, track_index, p).await;
+        registry
+            .register_track_pid(&ctx.task_id, track_index, p)
+            .await;
         if registry.is_track_cancelled(&ctx.task_id, track_index).await {
             let _ = child.kill().await;
             return None;
@@ -671,7 +731,9 @@ async fn download_track_internal(
             if let (Some(registry), Some(p)) =
                 (ctx.app.try_state::<crate::download::TaskRegistry>(), pid)
             {
-                registry.unregister_track_pid(&ctx.task_id, track_index, p).await;
+                registry
+                    .unregister_track_pid(&ctx.task_id, track_index, p)
+                    .await;
             }
             s
         }
@@ -679,7 +741,9 @@ async fn download_track_internal(
             if let (Some(registry), Some(p)) =
                 (ctx.app.try_state::<crate::download::TaskRegistry>(), pid)
             {
-                registry.unregister_track_pid(&ctx.task_id, track_index, p).await;
+                registry
+                    .unregister_track_pid(&ctx.task_id, track_index, p)
+                    .await;
             }
             tracing::error!(
                 session = %ctx.session_id,
@@ -892,17 +956,21 @@ pub async fn download_batch_streaming(
                 let app_handle = app_handle.clone();
                 let task_id = task_id.clone();
                 async move {
-                    if let Some(registry) = app_handle.try_state::<crate::download::TaskRegistry>() {
+                    if let Some(registry) = app_handle.try_state::<crate::download::TaskRegistry>()
+                    {
                         if registry.is_track_cancelled(&task_id, emit_index).await {
                             return None;
                         }
                     }
                     download_track_internal(&ctx, &candidate, track_num, total_tracks).await
                 }
-            }).await;
+            })
+            .await;
 
             if let Some(registry) = app_handle.try_state::<crate::download::TaskRegistry>() {
-                registry.clear_track_abort_handle(&task_id, emit_index).await;
+                registry
+                    .clear_track_abort_handle(&task_id, emit_index)
+                    .await;
             }
 
             if let Some((path, track)) = downloaded {
@@ -942,9 +1010,7 @@ pub async fn download_batch_streaming(
                     }),
                 );
 
-                if let Some(registry) =
-                    app_handle.try_state::<crate::download::TaskRegistry>()
-                {
+                if let Some(registry) = app_handle.try_state::<crate::download::TaskRegistry>() {
                     registry
                         .update_track_progress(&task_id, emit_index, &track.title, 100)
                         .await;
@@ -953,10 +1019,7 @@ pub async fn download_batch_streaming(
                             &task_id,
                             current,
                             total_tracks,
-                            &format!(
-                                "Downloaded {} of {} tracks",
-                                current, total_tracks
-                            ),
+                            &format!("Downloaded {} of {} tracks", current, total_tracks),
                         )
                         .await;
                 }
@@ -979,7 +1042,9 @@ pub async fn download_batch_streaming(
             }
         });
         if let Some(registry) = app.try_state::<crate::download::TaskRegistry>() {
-            registry.set_track_abort_handle(&task_id_outer, emit_index, abort_handle).await;
+            registry
+                .set_track_abort_handle(&task_id_outer, emit_index, abort_handle)
+                .await;
         }
     }
 
@@ -1041,7 +1106,9 @@ impl OwnedPreviewProcess {
             Ok(job) => job,
             Err(error) => {
                 let mut child = child;
-                if let Some(pid) = child.id() { crate::download::TaskRegistry::kill_pid(pid); }
+                if let Some(pid) = child.id() {
+                    crate::download::TaskRegistry::kill_pid(pid);
+                }
                 let _ = child.start_kill();
                 return Err(error);
             }
@@ -1058,31 +1125,52 @@ impl OwnedPreviewProcess {
 }
 
 #[cfg(target_os = "windows")]
-fn preview_process_job(child: &tokio::process::Child) -> Result<std::os::windows::io::OwnedHandle, String> {
+fn preview_process_job(
+    child: &tokio::process::Child,
+) -> Result<std::os::windows::io::OwnedHandle, String> {
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
     use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, SetInformationJobObject,
-        JobObjectExtendedLimitInformation, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
         JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     };
     // An unnamed job owns only this preview and its descendants. Closing its last handle
     // terminates descendants even if their parent has exited while they still hold pipes.
     let raw = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
-    if raw.is_null() { return Err(format!("Could not create preview process job: {}", std::io::Error::last_os_error())); }
+    if raw.is_null() {
+        return Err(format!(
+            "Could not create preview process job: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
     // SAFETY: CreateJobObjectW returned a new, non-null handle owned by this scope.
     let job = unsafe { OwnedHandle::from_raw_handle(raw) };
     let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
     // SAFETY: the handle is live; limits points to the structure of the stated size/class.
-    if unsafe { SetInformationJobObject(job.as_raw_handle(), JobObjectExtendedLimitInformation,
-        (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
-        std::mem::size_of_val(&limits) as u32) } == 0 {
-        return Err(format!("Could not configure preview process job: {}", std::io::Error::last_os_error()));
+    if unsafe {
+        SetInformationJobObject(
+            job.as_raw_handle(),
+            JobObjectExtendedLimitInformation,
+            (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+            std::mem::size_of_val(&limits) as u32,
+        )
+    } == 0
+    {
+        return Err(format!(
+            "Could not configure preview process job: {}",
+            std::io::Error::last_os_error()
+        ));
     }
-    let process = child.raw_handle().ok_or("Preview process handle unavailable")?;
+    let process = child
+        .raw_handle()
+        .ok_or("Preview process handle unavailable")?;
     // SAFETY: both handles are valid for the duration of this call. No other process is queried.
     if unsafe { AssignProcessToJobObject(job.as_raw_handle(), process) } == 0 {
-        return Err(format!("Could not own preview process tree: {}", std::io::Error::last_os_error()));
+        return Err(format!(
+            "Could not own preview process tree: {}",
+            std::io::Error::last_os_error()
+        ));
     }
     Ok(job)
 }
@@ -1094,14 +1182,17 @@ impl Drop for OwnedPreviewProcess {
             if let Some(pid) = self.group {
                 // Retain the original group ID: Child::id() is gone after wait reaps the parent.
                 let _ = std::process::Command::new("kill")
-                    .args(["-KILL", "--", &format!("-{pid}")]).output();
+                    .args(["-KILL", "--", &format!("-{pid}")])
+                    .output();
             }
             let _ = self.child.start_kill();
         }
     }
 }
 
-async fn read_process_pipe<R: tokio::io::AsyncRead + Unpin>(pipe: Option<R>) -> std::io::Result<Vec<u8>> {
+async fn read_process_pipe<R: tokio::io::AsyncRead + Unpin>(
+    pipe: Option<R>,
+) -> std::io::Result<Vec<u8>> {
     use tokio::io::AsyncReadExt;
     let mut bytes = Vec::new();
     if let Some(mut pipe) = pipe {
@@ -1120,16 +1211,32 @@ pub(crate) async fn wait_with_deadline(
     let mut process = OwnedPreviewProcess::new(child)?;
     let result = tokio::time::timeout(limit, async {
         if let Some(input) = input {
-            let mut stdin = process.child.stdin.take().ok_or("yt-dlp stdin unavailable")?;
-            stdin.write_all(&input).await.map_err(|error| error.to_string())?;
+            let mut stdin = process
+                .child
+                .stdin
+                .take()
+                .ok_or("yt-dlp stdin unavailable")?;
+            stdin
+                .write_all(&input)
+                .await
+                .map_err(|error| error.to_string())?;
         }
         let stdout = process.child.stdout.take();
         let stderr = process.child.stderr.take();
         let (status, stdout, stderr) = tokio::try_join!(
-            process.child.wait(), read_process_pipe(stdout), read_process_pipe(stderr)
-        ).map_err(|error| error.to_string())?;
-        Ok(std::process::Output { status, stdout, stderr })
-    }).await.map_err(|_| "yt-dlp timed out after its preview deadline".to_string())?;
+            process.child.wait(),
+            read_process_pipe(stdout),
+            read_process_pipe(stderr)
+        )
+        .map_err(|error| error.to_string())?;
+        Ok(std::process::Output {
+            status,
+            stdout,
+            stderr,
+        })
+    })
+    .await
+    .map_err(|_| "yt-dlp timed out after its preview deadline".to_string())?;
     process.completed = result.is_ok();
     result
 }
@@ -1142,12 +1249,18 @@ mod descendant_tests;
 #[path = "ytdlp_deadline_tests.rs"]
 mod deadline_tests;
 
-async fn download_with_fallbacks<F, Fut>(track: &TrackDownload, mut attempt: F) -> Option<(PathBuf, TrackDownload)>
+async fn download_with_fallbacks<F, Fut>(
+    track: &TrackDownload,
+    mut attempt: F,
+) -> Option<(PathBuf, TrackDownload)>
 where
     F: FnMut(TrackDownload) -> Fut,
     Fut: std::future::Future<Output = Option<PathBuf>>,
 {
-    for (index, url) in std::iter::once(&track.url).chain(&track.fallback_urls).enumerate() {
+    for (index, url) in std::iter::once(&track.url)
+        .chain(&track.fallback_urls)
+        .enumerate()
+    {
         if index > 0 && checked_url(url).is_err() {
             continue;
         }
@@ -1172,7 +1285,10 @@ async fn acquire_download_slot(
     semaphore: Arc<Semaphore>,
 ) -> Result<tokio::sync::OwnedSemaphorePermit, String> {
     sign_in.await?;
-    semaphore.acquire_owned().await.map_err(|_| "Download queue is closed".into())
+    semaphore
+        .acquire_owned()
+        .await
+        .map_err(|_| "Download queue is closed".into())
 }
 
 #[cfg(test)]
@@ -1209,7 +1325,9 @@ async fn removing_failed_batch_keeps_other_temporary_jobs() {
     let other = root.path().join("batch_other");
     tokio::fs::create_dir(&failed).await.unwrap();
     tokio::fs::create_dir(&other).await.unwrap();
-    tokio::fs::write(failed.join("track.part"), b"partial").await.unwrap();
+    tokio::fs::write(failed.join("track.part"), b"partial")
+        .await
+        .unwrap();
     discard_failed_batch(&failed).await;
     assert!(!failed.exists());
     assert!(other.exists());
@@ -1246,11 +1364,16 @@ ERROR: [Bandcamp] 1: No video formats found!; please report
 
     #[test]
     fn falls_back_to_last_line_then_exit_code() {
-        assert_eq!(failure_reason("a
+        assert_eq!(
+            failure_reason(
+                "a
 b
-", Some(1)), "b");
-        assert_eq!(failure_reason("  
-", Some(2)), "yt-dlp exited with code 2");
+",
+                Some(1)
+            ),
+            "b"
+        );
+        assert_eq!(failure_reason("  \n", Some(2)), "yt-dlp exited with code 2");
     }
 }
 
@@ -1301,12 +1424,27 @@ mod hardening_tests {
     #[test]
     fn download_site_is_chosen_by_host_only() {
         assert_eq!(download_site(YT), DownloadSite::Youtube);
-        assert_eq!(download_site("https://music.youtube.com/watch?v=abc"), DownloadSite::Youtube);
+        assert_eq!(
+            download_site("https://music.youtube.com/watch?v=abc"),
+            DownloadSite::Youtube
+        );
         assert_eq!(download_site("https://youtu.be/abc"), DownloadSite::Youtube);
-        assert_eq!(download_site("https://artist.bandcamp.com/track/a"), DownloadSite::Bandcamp);
-        assert_eq!(download_site("https://soundcloud.com/artist/track"), DownloadSite::Soundcloud);
-        assert_eq!(download_site("https://evil.com/?youtube.com"), DownloadSite::Other);
-        assert_eq!(download_site("https://notyoutube.com/x"), DownloadSite::Other);
+        assert_eq!(
+            download_site("https://artist.bandcamp.com/track/a"),
+            DownloadSite::Bandcamp
+        );
+        assert_eq!(
+            download_site("https://soundcloud.com/artist/track"),
+            DownloadSite::Soundcloud
+        );
+        assert_eq!(
+            download_site("https://evil.com/?youtube.com"),
+            DownloadSite::Other
+        );
+        assert_eq!(
+            download_site("https://notyoutube.com/x"),
+            DownloadSite::Other
+        );
     }
 
     #[tokio::test]
@@ -1317,16 +1455,37 @@ mod hardening_tests {
             "https://soundcloud.com/artist/track",
             "https://example.test/youtube.com?next=https://youtube.com",
         ] {
-            assert!(sign_in_for_url(url, &session, async { panic!("unexpected YouTube sign-in") }).await.is_ok());
+            assert!(sign_in_for_url(url, &session, async {
+                panic!("unexpected YouTube sign-in")
+            })
+            .await
+            .is_ok());
         }
-        for url in ["canonical:album:youtube", "resolve:song:1", "magnet:?xt=urn:btih:abc", "ftp://youtube.com/a"] {
-            assert!(sign_in_for_url(url, &session, async { panic!("unexpected YouTube sign-in") }).await.is_err());
+        for url in [
+            "canonical:album:youtube",
+            "resolve:song:1",
+            "magnet:?xt=urn:btih:abc",
+            "ftp://youtube.com/a",
+        ] {
+            assert!(sign_in_for_url(url, &session, async {
+                panic!("unexpected YouTube sign-in")
+            })
+            .await
+            .is_err());
         }
         assert!(session.get().is_none());
 
         // YouTube can be the fallback URL of a track from a different platform.
-        assert!(sign_in_for_url("https://youtu.be/abc", &session, async { Ok(()) }).await.is_ok());
-        assert!(sign_in_for_url(YT, &session, async { panic!("session already checked") }).await.is_ok());
+        assert!(
+            sign_in_for_url("https://youtu.be/abc", &session, async { Ok(()) })
+                .await
+                .is_ok()
+        );
+        assert!(
+            sign_in_for_url(YT, &session, async { panic!("session already checked") })
+                .await
+                .is_ok()
+        );
     }
 
     #[tokio::test]
@@ -1345,7 +1504,11 @@ mod hardening_tests {
         assert_eq!(first, Err(super::super::youtube_sign_in::CANCELLED.into()));
         assert_eq!(next, first);
         assert_eq!(attempts.load(Ordering::Relaxed), 1);
-        assert!(sign_in_for_url("https://artist.bandcamp.com/track/a", &session, check()).await.is_ok());
+        assert!(
+            sign_in_for_url("https://artist.bandcamp.com/track/a", &session, check())
+                .await
+                .is_ok()
+        );
         assert_eq!(attempts.load(Ordering::Relaxed), 1);
     }
 
@@ -1359,19 +1522,32 @@ mod hardening_tests {
         assert_eq!(args[compat + 1], "no-certifi");
         assert!(!args.iter().any(|a| a == "--no-check-certificates"));
 
-        let cookies = args.iter().position(|a| a == "--cookies-from-browser").unwrap();
+        let cookies = args
+            .iter()
+            .position(|a| a == "--cookies-from-browser")
+            .unwrap();
         assert_eq!(args[cookies + 1], COOKIES);
 
         let clients = args.iter().position(|a| a == "--extractor-args").unwrap();
-        assert_eq!(args[clients + 1], "youtube:player_js_variant=tv;player-client=tv_samsung,web");
+        assert_eq!(
+            args[clients + 1],
+            "youtube:player_js_variant=tv;player-client=tv_samsung,web"
+        );
 
-        let frags = args.iter().position(|a| a == "--concurrent-fragments").unwrap();
+        let frags = args
+            .iter()
+            .position(|a| a == "--concurrent-fragments")
+            .unwrap();
         assert_eq!(args[frags + 1], "4");
     }
 
     #[test]
     fn non_youtube_urls_never_get_browser_cookies() {
-        for url in ["https://evil.com/?youtube.com", "https://artist.bandcamp.com/track/a", "https://soundcloud.com/artist/track"] {
+        for url in [
+            "https://evil.com/?youtube.com",
+            "https://artist.bandcamp.com/track/a",
+            "https://soundcloud.com/artist/track",
+        ] {
             let args = download_args(url, TEMPLATE, &cookie_args(), None).unwrap();
             assert!(!args.iter().any(|a| a.starts_with("--cookies")));
         }
@@ -1390,7 +1566,10 @@ mod hardening_tests {
 
     #[test]
     fn a_cookie_file_is_passed_before_the_separator() {
-        let cookies = vec!["--cookies".to_string(), "/data/cookie-copies/1.txt".to_string()];
+        let cookies = vec![
+            "--cookies".to_string(),
+            "/data/cookie-copies/1.txt".to_string(),
+        ];
         let args = download_args(YT, TEMPLATE, &cookies, None).unwrap();
         let at = args.iter().position(|a| a == "--cookies").unwrap();
         assert_eq!(args[at + 1], "/data/cookie-copies/1.txt");
@@ -1404,7 +1583,8 @@ mod hardening_tests {
 
     #[test]
     fn download_args_includes_performance_flags() {
-        let args = download_args("https://music.youtube.com/watch?v=abc", TEMPLATE, &[], None).unwrap();
+        let args =
+            download_args("https://music.youtube.com/watch?v=abc", TEMPLATE, &[], None).unwrap();
         assert!(args.contains(&"--buffer-size".to_string()));
         let buf_idx = args.iter().position(|a| a == "--buffer-size").unwrap();
         assert_eq!(args[buf_idx + 1], "16M");
@@ -1436,7 +1616,10 @@ mod hardening_tests {
         };
         let sample_path = PathBuf::from("/temp/1.opus");
         let sender: TrackDoneSender = tx;
-        sender.send((sample_path.clone(), sample_track.clone(), 0)).await.unwrap();
+        sender
+            .send((sample_path.clone(), sample_track.clone(), 0))
+            .await
+            .unwrap();
         drop(sender);
 
         let received = rx.recv().await;
@@ -1456,7 +1639,10 @@ mod hardening_tests {
 
     #[test]
     fn failure_reason_shows_the_certificate_hint_for_ssl_errors() {
-        assert_eq!(failure_reason(SSL_STDERR, Some(1)), certificate_hint(SSL_STDERR).unwrap());
+        assert_eq!(
+            failure_reason(SSL_STDERR, Some(1)),
+            certificate_hint(SSL_STDERR).unwrap()
+        );
     }
 
     #[test]
@@ -1480,7 +1666,10 @@ mod hardening_tests {
     fn expected_sha256_returns_lowercase_for_uppercase_hex() {
         let upper = "ABCDEF0123456789".repeat(4);
         let sums = format!("{upper}  yt-dlp\n");
-        assert_eq!(expected_sha256(&sums, "yt-dlp"), Some(upper.to_ascii_lowercase()));
+        assert_eq!(
+            expected_sha256(&sums, "yt-dlp"),
+            Some(upper.to_ascii_lowercase())
+        );
     }
 
     #[test]
@@ -1498,8 +1687,14 @@ mod hardening_tests {
     #[test]
     fn linux_yt_dlp_reads_the_first_system_ca_bundle_that_exists() {
         let fedora = |p: &Path| p == Path::new("/etc/pki/tls/certs/ca-bundle.crt");
-        assert_eq!(linux_ca_bundle(false, fedora), Some("/etc/pki/tls/certs/ca-bundle.crt"));
-        assert_eq!(linux_ca_bundle(false, |_| true), Some("/etc/ssl/certs/ca-certificates.crt"));
+        assert_eq!(
+            linux_ca_bundle(false, fedora),
+            Some("/etc/pki/tls/certs/ca-bundle.crt")
+        );
+        assert_eq!(
+            linux_ca_bundle(false, |_| true),
+            Some("/etc/ssl/certs/ca-certificates.crt")
+        );
         assert_eq!(linux_ca_bundle(false, |_| false), None);
     }
 
@@ -1521,8 +1716,14 @@ mod hardening_tests {
     fn a_binary_installed_from_another_asset_is_replaced() {
         // installs before the asset was recorded wrote only the tag
         assert_ne!(installed_marker("2026.10.01", "yt-dlp_linux"), "2026.10.01");
-        assert_ne!(installed_marker("2026.10.01", "yt-dlp_linux"), installed_marker("2026.10.01", "yt-dlp"));
-        assert_eq!(installed_marker(" 2026.10.01\n", "yt-dlp_linux"), "2026.10.01 yt-dlp_linux");
+        assert_ne!(
+            installed_marker("2026.10.01", "yt-dlp_linux"),
+            installed_marker("2026.10.01", "yt-dlp")
+        );
+        assert_eq!(
+            installed_marker(" 2026.10.01\n", "yt-dlp_linux"),
+            "2026.10.01 yt-dlp_linux"
+        );
     }
 }
 
@@ -1563,13 +1764,23 @@ mod format_choice_tests {
 
     #[test]
     fn chosen_format_is_tried_first_for_soundcloud() {
-        let args = download_args(SOUNDCLOUD, TEMPLATE, &cookie_args(), Some("hls_aac_160k")).unwrap();
-        assert_eq!(selector(&args), "hls_aac_160k/bestaudio[protocol^=http]/bestaudio/best");
+        let args =
+            download_args(SOUNDCLOUD, TEMPLATE, &cookie_args(), Some("hls_aac_160k")).unwrap();
+        assert_eq!(
+            selector(&args),
+            "hls_aac_160k/bestaudio[protocol^=http]/bestaudio/best"
+        );
     }
 
     #[test]
     fn chosen_format_is_tried_first_for_other_sites() {
-        let args = download_args("https://example.test/a.mp3", TEMPLATE, &cookie_args(), Some("ab-1")).unwrap();
+        let args = download_args(
+            "https://example.test/a.mp3",
+            TEMPLATE,
+            &cookie_args(),
+            Some("ab-1"),
+        )
+        .unwrap();
         assert_eq!(selector(&args), "ab-1/bestaudio/best");
     }
 

@@ -39,9 +39,7 @@ pub async fn parse_track(url: &str) -> Result<(TrackDownload, Option<String>), S
         ScResource::Playlist(_) => {
             Err("This SoundCloud link is a set; download it as an album instead.".into())
         }
-        ScResource::User(_) => {
-            Err("This SoundCloud link is a profile, not a track.".into())
-        }
+        ScResource::User(_) => Err("This SoundCloud link is a profile, not a track.".into()),
         ScResource::Other => Err("Unsupported SoundCloud link.".into()),
     }
 }
@@ -59,7 +57,10 @@ pub async fn parse_album_with_skipped(
             return Err("This SoundCloud link is a single track, not a set.".into())
         }
         ScResource::User(_) => {
-            return Err("Downloading a whole SoundCloud profile isn't supported; open one of its sets.".into())
+            return Err(
+                "Downloading a whole SoundCloud profile isn't supported; open one of its sets."
+                    .into(),
+            )
         }
         ScResource::Other => return Err("Unsupported SoundCloud link.".into()),
     };
@@ -85,8 +86,13 @@ pub fn track_to_download(
     track_number: Option<i32>,
 ) -> Result<TrackDownload, String> {
     if let Some(reason) = availability(track).reason() {
-        let title = track.title.clone().unwrap_or_else(|| format!("track {}", track.id));
-        return Err(format!("Can't download \"{title}\" from SoundCloud: {reason}."));
+        let title = track
+            .title
+            .clone()
+            .unwrap_or_else(|| format!("track {}", track.id));
+        return Err(format!(
+            "Can't download \"{title}\" from SoundCloud: {reason}."
+        ));
     }
     let url = track_download_url(track).ok_or("SoundCloud track has no permalink URL")?;
     let (artist, title) = artist_and_title(track);
@@ -255,7 +261,11 @@ mod tests {
     #[test]
     fn single_track_has_its_full_duration() {
         let t = track_to_download(&track(), None, None).unwrap();
-        assert_eq!(t.duration_ms, Some(213_890), "full_duration wins over duration (213886)");
+        assert_eq!(
+            t.duration_ms,
+            Some(213_890),
+            "full_duration wins over duration (213886)"
+        );
     }
 
     #[test]
@@ -347,6 +357,9 @@ mod tests {
     fn empty_set_is_an_error() {
         let mut p = playlist();
         p.tracks.clear();
-        assert_eq!(playlist_to_album(&p).unwrap_err(), "This SoundCloud set is empty.");
+        assert_eq!(
+            playlist_to_album(&p).unwrap_err(),
+            "This SoundCloud set is empty."
+        );
     }
 }

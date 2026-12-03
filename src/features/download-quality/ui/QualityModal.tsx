@@ -3,7 +3,12 @@ import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { MdCheck, MdHelpOutline } from "react-icons/md";
 import { useModalStore } from "@/shared/store/modalStore.ts";
-import { ItemType, useLibraryStore, type DownloadOverrides, type StartDownloadParams } from "@/shared/store/libraryStore.ts";
+import {
+  ItemType,
+  useLibraryStore,
+  type DownloadOverrides,
+  type StartDownloadParams,
+} from "@/shared/store/libraryStore.ts";
 import { useAlbumPreviewStore } from "@/features/album-preview/model/albumPreviewStore.ts";
 import {
   probeUpgradeCandidates,
@@ -11,7 +16,10 @@ import {
   type ExpectedTorrentTrackInput,
 } from "@/shared/lib/audio.ts";
 import { useTorrentDiscovery } from "@/features/download-quality/lib/useTorrentDiscovery.ts";
-import { getAlbumPreview, type AlbumTrackInfo } from "@/shared/lib/remote/albumPreview.ts";
+import {
+  getAlbumPreview,
+  type AlbumTrackInfo,
+} from "@/shared/lib/remote/albumPreview.ts";
 import { platformLabel } from "@/shared/lib/remote/platforms.ts";
 import { PlatformBadge } from "@/shared/ui/platform-badge/PlatformBadge.tsx";
 import {
@@ -47,9 +55,13 @@ interface QualityModalProps extends QualityMenuOptions {
 }
 
 const isAlbumDownload = (params: StartDownloadParams) =>
-  params.downloadType === ItemType.Album || String(params.downloadType).toLowerCase() === "album";
+  params.downloadType === ItemType.Album ||
+  String(params.downloadType).toLowerCase() === "album";
 
-export function submitQualityDownload(params: StartDownloadParams, { start, onStarted }: QualityMenuOptions) {
+export function submitQualityDownload(
+  params: StartDownloadParams,
+  { start, onStarted }: QualityMenuOptions,
+) {
   // Album Preview may open a confirmation before starting the download.
   useModalStore.getState().closeModal();
   if (start) start(params.format, params.overrides);
@@ -62,14 +74,24 @@ export function submitQualityDownload(params: StartDownloadParams, { start, onSt
  * picks. The probe takes a few seconds; the text says so. When it fails the download still runs in the best
  * quality.
  */
-const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, displayTitle }: QualityModalProps) => {
+const QualityModal = ({
+  params,
+  onStarted,
+  start,
+  scopeTracks: selectedScope,
+  displayTitle,
+}: QualityModalProps) => {
   const closeModal = useModalStore((s) => s.closeModal);
   const goBack = useModalStore((s) => s.goBack);
   const canGoBack = useModalStore((s) => s.stack.length > 0);
   const [formats, setFormats] = useState<AudioFormat[] | null>(null);
-  const [resolvedUpgradeTracks, setResolvedUpgradeTracks] = useState<AlbumTrackInfo[] | null>(null);
+  const [resolvedUpgradeTracks, setResolvedUpgradeTracks] = useState<
+    AlbumTrackInfo[] | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
-  const [scopedCandidates, setScopedCandidates] = useState<AlbumTrackInfo[]>([]);
+  const [scopedCandidates, setScopedCandidates] = useState<AlbumTrackInfo[]>(
+    [],
+  );
   const [searchingStreams, setSearchingStreams] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [hintOpen, setHintOpen] = useState(false);
@@ -79,33 +101,71 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
   const platform = String(params.platform).toLowerCase();
 
   const isResolveUpgrade = params.url.startsWith("resolve:");
-  const isDirectTrack = !album && !isResolveUpgrade && !!params.title && !!params.artistName;
-  const scopeTracks = useMemo(() => selectedScope ?? (isDirectTrack ? [{
-    index: 0, title: params.placement?.title ?? params.title!, artists: [params.artistName!], url: params.url,
-    available: true, track_number: params.placement?.track_number ?? null, note: null,
-  }] : undefined), [selectedScope, isDirectTrack, params]);
-  const isMultiSource = params.url.startsWith("canonical:") || isResolveUpgrade || !!scopeTracks;
+  const isDirectTrack =
+    !album && !isResolveUpgrade && !!params.title && !!params.artistName;
+  const scopeTracks = useMemo(
+    () =>
+      selectedScope ??
+      (isDirectTrack
+        ? [
+            {
+              index: 0,
+              title: params.placement?.title ?? params.title!,
+              artists: [params.artistName!],
+              url: params.url,
+              available: true,
+              track_number: params.placement?.track_number ?? null,
+              note: null,
+            },
+          ]
+        : undefined),
+    [selectedScope, isDirectTrack, params],
+  );
+  const isMultiSource =
+    params.url.startsWith("canonical:") || isResolveUpgrade || !!scopeTracks;
   const resolveSongIds = useMemo(
-    () => (isResolveUpgrade ? extractResolveSongIds(params.url, params.trackUrls) : []),
+    () =>
+      isResolveUpgrade
+        ? extractResolveSongIds(params.url, params.trackUrls)
+        : [],
     [isResolveUpgrade, params.url, params.trackUrls],
   );
   const resolveSongIdsKey = resolveSongIds.join(",");
   const waitingUpgradeProbe =
-    isResolveUpgrade && resolveSongIds.length > 0 && resolvedUpgradeTracks === null;
+    isResolveUpgrade &&
+    resolveSongIds.length > 0 &&
+    resolvedUpgradeTracks === null;
 
   useEffect(() => {
     if (!scopeTracks || !params.url.startsWith("canonical:")) return;
-    if (platform !== "youtube" && platform !== "bandcamp" && platform !== "soundcloud") return;
+    if (
+      platform !== "youtube" &&
+      platform !== "bandcamp" &&
+      platform !== "soundcloud"
+    )
+      return;
     let current = true;
-    void getAlbumPreview(platform, params.url).then((preview) => {
-      if (current) setScopedCandidates((rows) =>
-        mergeScopedQualityTracks(rows.length ? rows : mergeScopedQualityTracks(scopeTracks, []), preview.tracks));
-    }).catch(() => {});
-    return () => { current = false; };
+    void getAlbumPreview(platform, params.url)
+      .then((preview) => {
+        if (current)
+          setScopedCandidates((rows) =>
+            mergeScopedQualityTracks(
+              rows.length ? rows : mergeScopedQualityTracks(scopeTracks, []),
+              preview.tracks,
+            ),
+          );
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
   }, [scopeTracks, platform, params.url]);
 
-  const scopedTracks = useMemo(() => scopeTracks && mergeScopedQualityTracks(scopeTracks, scopedCandidates),
-    [scopeTracks, scopedCandidates]);
+  const scopedTracks = useMemo(
+    () =>
+      scopeTracks && mergeScopedQualityTracks(scopeTracks, scopedCandidates),
+    [scopeTracks, scopedCandidates],
+  );
 
   const torrentScope = useMemo<{
     artist: string;
@@ -113,18 +173,26 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
     expected: ExpectedTorrentTrackInput[];
   } | null>(() => {
     if (isResolveUpgrade) {
-      const songById = new Map(localAlbums.flatMap((a) => a.songs).map((s) => [s.id, s]));
+      const songById = new Map(
+        localAlbums.flatMap((a) => a.songs).map((s) => [s.id, s]),
+      );
       const matchedSongs = resolveSongIds
         .map((id) => songById.get(id))
         .filter((s): s is NonNullable<typeof s> => s !== undefined);
       if (matchedSongs.length === 0) return null;
       const distinctAlbums = new Set(
-        matchedSongs.map((s) => `${s.album_artist.toLowerCase()}::${s.album.toLowerCase()}`),
+        matchedSongs.map(
+          (s) => `${s.album_artist.toLowerCase()}::${s.album.toLowerCase()}`,
+        ),
       );
       if (distinctAlbums.size > 1) return null;
       const first = matchedSongs[0];
       const searchTitle = first.album.trim() || first.title.trim();
-      const searchArtist = (first.album_artist.trim() || first.artists[0]?.trim() || "").trim();
+      const searchArtist = (
+        first.album_artist.trim() ||
+        first.artists[0]?.trim() ||
+        ""
+      ).trim();
       if (!searchArtist || !searchTitle) return null;
       return {
         artist: searchArtist,
@@ -145,19 +213,25 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
         artist: params.artistName,
         title: params.placement?.album || params.title,
         expected: scopeTracks.map((track) => ({
-          index: track.index, title: track.title, artist: track.artists[0] ?? params.artistName,
-          disc_number: track.disc_number ?? null, track_number: track.track_number ?? null,
+          index: track.index,
+          title: track.title,
+          artist: track.artists[0] ?? params.artistName,
+          disc_number: track.disc_number ?? null,
+          track_number: track.track_number ?? null,
           duration_ms: track.duration_ms ?? null,
         })),
       };
     }
 
     if (previewState && previewState.url === params.url) {
-      const selectedSet = params.trackUrls?.length ? new Set(params.trackUrls) : null;
+      const selectedSet = params.trackUrls?.length
+        ? new Set(params.trackUrls)
+        : null;
       const tracks = previewState.tracks.filter(
         (t) => !selectedSet || selectedSet.has(t.url),
       );
-      if (!previewState.artist.trim() || !previewState.title.trim()) return null;
+      if (!previewState.artist.trim() || !previewState.title.trim())
+        return null;
       return {
         artist: previewState.artist,
         title: previewState.title,
@@ -190,43 +264,71 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
               },
             ],
     };
-  }, [isResolveUpgrade, resolveSongIds, localAlbums, previewState, params, album, scopeTracks]);
+  }, [
+    isResolveUpgrade,
+    resolveSongIds,
+    localAlbums,
+    previewState,
+    params,
+    album,
+    scopeTracks,
+  ]);
 
   useEffect(() => {
     if (!scopeTracks?.length || !torrentScope) return;
     let current = true;
     setSearchingStreams(true);
-    void probeDownloadStreams(torrentScope.artist, torrentScope.title, torrentScope.expected, (match) => {
-      if (!current) return;
-      const track = scopeTracks.find((row) => row.index === match.index);
-      if (!track) return;
-      setScopedCandidates((rows) => mergeScopedQualityTracks(
-        rows.length ? rows : mergeScopedQualityTracks(scopeTracks, []),
-        [{ ...track, candidates: match.candidates }],
-      ));
-    }).catch(() => {}).finally(() => {
-      if (current) setSearchingStreams(false);
-    });
-    return () => { current = false; };
+    void probeDownloadStreams(
+      torrentScope.artist,
+      torrentScope.title,
+      torrentScope.expected,
+      (match) => {
+        if (!current) return;
+        const track = scopeTracks.find((row) => row.index === match.index);
+        if (!track) return;
+        setScopedCandidates((rows) =>
+          mergeScopedQualityTracks(
+            rows.length ? rows : mergeScopedQualityTracks(scopeTracks, []),
+            [{ ...track, candidates: match.candidates }],
+          ),
+        );
+      },
+    )
+      .catch(() => {})
+      .finally(() => {
+        if (current) setSearchingStreams(false);
+      });
+    return () => {
+      current = false;
+    };
   }, [scopeTracks, torrentScope]);
 
   const torrentDiscovery = useTorrentDiscovery(params.url, torrentScope);
   const torrentPhase = torrentDiscovery.phase;
   const torrentResolutions = torrentDiscovery.resolutions ?? [];
-  const torrentEstimates = torrentPhase === "estimated"
-    ? torrentDiscovery.estimates.filter((estimate) =>
-        !torrentResolutions.some((release) => release.tier === estimate.tier && release.matched_count > 0),
-      )
-    : [];
+  const torrentEstimates =
+    torrentPhase === "estimated"
+      ? torrentDiscovery.estimates.filter(
+          (estimate) =>
+            !torrentResolutions.some(
+              (release) =>
+                release.tier === estimate.tier && release.matched_count > 0,
+            ),
+        )
+      : [];
 
   const canonicalPlan = useMemo(() => {
     if (!isMultiSource) return null;
     const baseTracks = isResolveUpgrade
       ? (resolvedUpgradeTracks ?? [])
-      : scopedTracks ?? (previewState && previewState.url === params.url
-        ? previewState.tracks
-        : []);
-    const mergedTracks = mergeTorrentResolutionsIntoTracks(baseTracks, torrentResolutions);
+      : (scopedTracks ??
+        (previewState && previewState.url === params.url
+          ? previewState.tracks
+          : []));
+    const mergedTracks = mergeTorrentResolutionsIntoTracks(
+      baseTracks,
+      torrentResolutions,
+    );
     return buildCanonicalQualityPlan(
       mergedTracks,
       isResolveUpgrade ? undefined : params.trackUrls,
@@ -290,7 +392,16 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
     return () => {
       cancelled = true;
     };
-  }, [params.platform, params.url, params.trackUrls, album, isMultiSource, isDirectTrack, isResolveUpgrade, resolveSongIdsKey]);
+  }, [
+    params.platform,
+    params.url,
+    params.trackUrls,
+    album,
+    isMultiSource,
+    isDirectTrack,
+    isResolveUpgrade,
+    resolveSongIdsKey,
+  ]);
 
   const toTrackOverrides = (
     tracks: readonly AlbumTrackInfo[],
@@ -299,30 +410,46 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
   ): NonNullable<DownloadOverrides["tracks"]> =>
     tracks.map((t) => ({
       index: t.index,
-      ...(includeOriginalUrl && !params.url.startsWith("canonical:") ? { original_url: t.url } : {}),
+      ...(includeOriginalUrl && !params.url.startsWith("canonical:")
+        ? { original_url: t.url }
+        : {}),
       title: t.title,
       candidates: t.candidates,
-      selected_candidate_idx: format === "best" ? 0 : (t.selected_candidate_idx ?? 0),
+      selected_candidate_idx:
+        format === "best" ? 0 : (t.selected_candidate_idx ?? 0),
     }));
 
   const download = () => {
     const format = picked ?? undefined;
     let overrides: DownloadOverrides | undefined = params.overrides;
-    if (scopedTracks && !(isDirectTrack && formats?.some((option) => option.id === format))) {
+    if (
+      scopedTracks &&
+      !(isDirectTrack && formats?.some((option) => option.id === format))
+    ) {
       overrides = {
         ...params.overrides,
-        tracks: toTrackOverrides(mergeTorrentResolutionsIntoTracks(scopedTracks, torrentResolutions), format, true),
+        tracks: toTrackOverrides(
+          mergeTorrentResolutionsIntoTracks(scopedTracks, torrentResolutions),
+          format,
+          true,
+        ),
       };
     }
     if (!scopedTracks && torrentResolutions.some((r) => r.matched_count > 0)) {
       if (isResolveUpgrade) {
-        const merged = mergeTorrentResolutionsIntoTracks(resolvedUpgradeTracks ?? [], torrentResolutions);
+        const merged = mergeTorrentResolutionsIntoTracks(
+          resolvedUpgradeTracks ?? [],
+          torrentResolutions,
+        );
         overrides = {
           ...params.overrides,
           tracks: toTrackOverrides(merged, format),
         };
       } else if (previewState && previewState.url === params.url) {
-        const merged = mergeTorrentResolutionsIntoTracks(previewState.tracks, torrentResolutions);
+        const merged = mergeTorrentResolutionsIntoTracks(
+          previewState.tracks,
+          torrentResolutions,
+        );
         overrides = {
           ...params.overrides,
           title: previewState.title,
@@ -331,7 +458,10 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
           tracks: toTrackOverrides(merged, format),
         };
       } else {
-        const byIndex = new Map<number, NonNullable<DownloadOverrides["tracks"]>[number]>();
+        const byIndex = new Map<
+          number,
+          NonNullable<DownloadOverrides["tracks"]>[number]
+        >();
         for (const res of torrentResolutions) {
           if (res.matched_count === 0) continue;
           for (const entry of res.tracks) {
@@ -353,26 +483,43 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
     if (start && torrentResolutions.length > 0) {
       useAlbumPreviewStore.setState((state) => {
         if (!state.preview || state.preview.url !== params.url) return state;
-        const tracks = mergeTorrentResolutionsIntoTracks(state.preview.tracks, torrentResolutions);
+        const tracks = mergeTorrentResolutionsIntoTracks(
+          state.preview.tracks,
+          torrentResolutions,
+        );
         return { preview: { ...state.preview, tracks } };
       });
     }
-    submitQualityDownload({ ...params, format, overrides }, { start, onStarted });
+    submitQualityDownload(
+      { ...params, format, overrides },
+      { start, onStarted },
+    );
   };
 
-  const onlyLossy = formats !== null && formats.length > 0 && !formats.some((f) => f.lossless);
-  const showBandcampHint = !isMultiSource && platform === "bandcamp" && (onlyLossy || error !== null);
+  const onlyLossy =
+    formats !== null && formats.length > 0 && !formats.some((f) => f.lossless);
+  const showBandcampHint =
+    !isMultiSource && platform === "bandcamp" && (onlyLossy || error !== null);
 
   const torrentPendingBlock =
-    torrentPhase === "searching" || (torrentPhase === "estimated" && torrentEstimates.length === 0) ? (
+    torrentPhase === "searching" ||
+    (torrentPhase === "estimated" && torrentEstimates.length === 0) ? (
       <div className={clsx(styles.option, styles.optionDisabled)} role="status">
         <span className={styles.miniSpinner} aria-hidden="true" />
         <span className={styles.optionText}>
           <span className={styles.optionLabel}>
             <PlatformBadge platform="torrent" />
-            <span>{torrentResolutions.length > 0 ? "Checking more releases…" : "Lossless / MP3 320 kbps"}</span>
+            <span>
+              {torrentResolutions.length > 0
+                ? "Checking more releases…"
+                : "Lossless / MP3 320 kbps"}
+            </span>
           </span>
-          <span className={styles.muted}>{torrentPhase === "searching" ? "Searching torrent sources…" : "Matching torrent files…"}</span>
+          <span className={styles.muted}>
+            {torrentPhase === "searching"
+              ? "Searching torrent sources…"
+              : "Matching torrent files…"}
+          </span>
         </span>
       </div>
     ) : torrentPhase === "estimated" && torrentEstimates.length > 0 ? (
@@ -382,11 +529,17 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
           const metaParts = [
             "Matching files…",
             size,
-            est.seeders != null ? `${est.seeders} seeder${est.seeders === 1 ? "" : "s"}` : null,
+            est.seeders != null
+              ? `${est.seeders} seeder${est.seeders === 1 ? "" : "s"}`
+              : null,
             est.provider,
           ].filter(Boolean);
           return (
-            <div key={`${est.tier}:${est.release_title}`} className={clsx(styles.option, styles.optionDisabled)} role="status">
+            <div
+              key={`${est.tier}:${est.release_title}`}
+              className={clsx(styles.option, styles.optionDisabled)}
+              role="status"
+            >
               <span className={styles.miniSpinner} aria-hidden="true" />
               <span className={styles.optionText}>
                 <span className={styles.optionLabel}>
@@ -415,13 +568,18 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
           <span className={styles.spinner} aria-hidden="true" />
           <span>
             Discovering lossless &amp; platform sources…{" "}
-            <span className={styles.muted}>Checking YouTube, Bandcamp &amp; SoundCloud.</span>
+            <span className={styles.muted}>
+              Checking YouTube, Bandcamp &amp; SoundCloud.
+            </span>
           </span>
         </div>
       ) : isMultiSource && canonicalPlan ? (
         <div className={styles.list} role="radiogroup" aria-label="Formats">
           {searchingStreams && (
-            <div className={clsx(styles.option, styles.optionDisabled)} role="status">
+            <div
+              className={clsx(styles.option, styles.optionDisabled)}
+              role="status"
+            >
               <span className={styles.miniSpinner} aria-hidden="true" />
               Checking YouTube, Bandcamp and SoundCloud…
             </div>
@@ -450,7 +608,8 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
             </span>
           </button>
 
-          {(canonicalPlan.options.length > 0 || torrentPendingBlock !== null) && (
+          {(canonicalPlan.options.length > 0 ||
+            torrentPendingBlock !== null) && (
             <>
               <div className={styles.sectionDivider}>
                 <span>
@@ -480,11 +639,17 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
                   </span>
                   <span className={styles.optionText}>
                     <span className={styles.optionLabel}>
-                      {opt.platform && <PlatformBadge platform={opt.platform} />}
+                      {opt.platform && (
+                        <PlatformBadge platform={opt.platform} />
+                      )}
                       <span>{opt.label}</span>
                     </span>
-                    {opt.details && <span className={styles.muted}>{opt.details}</span>}
-                    {opt.warning && <span className={styles.optionWarn}>{opt.warning}</span>}
+                    {opt.details && (
+                      <span className={styles.muted}>{opt.details}</span>
+                    )}
+                    {opt.warning && (
+                      <span className={styles.optionWarn}>{opt.warning}</span>
+                    )}
                   </span>
                 </button>
               ))}
@@ -493,17 +658,32 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
           )}
           {isDirectTrack && !!formats?.length && (
             <>
-              <div className={styles.sectionDivider}><span>Formats on {platformLabel(params.platform)}</span></div>
+              <div className={styles.sectionDivider}>
+                <span>Formats on {platformLabel(params.platform)}</span>
+              </div>
               {formats.map((format) => (
-                <button key={format.id} type="button" role="radio" aria-checked={picked === format.id}
-                  className={clsx(styles.option, picked === format.id && styles.picked)} onClick={() => setPicked(format.id)}>
-                  <span className={styles.radio} aria-hidden="true">{picked === format.id && <MdCheck />}</span>
+                <button
+                  key={format.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={picked === format.id}
+                  className={clsx(
+                    styles.option,
+                    picked === format.id && styles.picked,
+                  )}
+                  onClick={() => setPicked(format.id)}
+                >
+                  <span className={styles.radio} aria-hidden="true">
+                    {picked === format.id && <MdCheck />}
+                  </span>
                   <span className={styles.optionText}>
                     <span className={styles.optionLabel}>
                       <PlatformBadge platform={params.platform} />
                       <span>{format.label}</span>
                     </span>
-                    <span className={styles.muted}>{formatDetails(format)}</span>
+                    <span className={styles.muted}>
+                      {formatDetails(format)}
+                    </span>
                   </span>
                 </button>
               ))}
@@ -514,11 +694,17 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
         <div className={styles.waiting} role="status">
           <span className={styles.spinner} aria-hidden="true" />
           <span>
-            Checking the formats {album && !params.trackUrls?.length ? "of the album's first track " : ""}on {platformLabel(params.platform)}…{" "}
+            Checking the formats{" "}
+            {album && !params.trackUrls?.length
+              ? "of the album's first track "
+              : ""}
+            on {platformLabel(params.platform)}…{" "}
             <span className={styles.muted}>{PROBE_WAIT_TEXT}</span>
           </span>
         </div>
-      ) : formats.length > 0 || torrentResolutions.length > 0 || torrentPendingBlock !== null ? (
+      ) : formats.length > 0 ||
+        torrentResolutions.length > 0 ||
+        torrentPendingBlock !== null ? (
         <div className={styles.list} role="radiogroup" aria-label="Formats">
           {formats.map((format, i) => (
             <button
@@ -542,7 +728,9 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
                   <span>{format.label}</span>
                   {i === 0 && <span className={styles.best}>Best</span>}
                 </span>
-                {formatDetails(format) && <span className={styles.muted}>{formatDetails(format)}</span>}
+                {formatDetails(format) && (
+                  <span className={styles.muted}>{formatDetails(format)}</span>
+                )}
               </span>
             </button>
           ))}
@@ -554,7 +742,8 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
               {(() => {
                 const seenTiers = new Set<string>();
                 return torrentResolutions.map((res) => {
-                  const isCueOnly = res.matched_count === 0 && !!res.layout_warning;
+                  const isCueOnly =
+                    res.matched_count === 0 && !!res.layout_warning;
                   const firstInTier = !isCueOnly && !seenTiers.has(res.tier);
                   if (!isCueOnly) seenTiers.add(res.tier);
                   const optId = isCueOnly
@@ -562,84 +751,111 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
                     : firstInTier
                       ? `source:torrent${tierSuffixFor(res.tier)}`
                       : `source:torrent${tierSuffixFor(res.tier) || ":"}:${res.info_hash}`;
-                const metaParts = [
-                  res.total_expected > 1
-                    ? `${res.matched_count}/${res.total_expected} tracks`
-                    : res.matched_count > 0
-                      ? "Verified match"
+                  const metaParts = [
+                    res.total_expected > 1
+                      ? `${res.matched_count}/${res.total_expected} tracks`
+                      : res.matched_count > 0
+                        ? "Verified match"
+                        : null,
+                    formatByteSize(res.total_matched_bytes),
+                    res.seeders != null
+                      ? `${res.seeders} seeder${res.seeders === 1 ? "" : "s"}`
                       : null,
-                  formatByteSize(res.total_matched_bytes),
-                  res.seeders != null
-                    ? `${res.seeders} seeder${res.seeders === 1 ? "" : "s"}`
-                    : null,
-                  res.provider,
-                ].filter(Boolean);
-                return (
-                  <button
-                    key={optId}
-                    type="button"
-                    role="radio"
-                    aria-checked={picked === optId}
-                    disabled={isCueOnly}
-                    className={clsx(
-                      styles.option,
-                      picked === optId && styles.picked,
-                      isCueOnly && styles.optionDisabled,
-                    )}
-                    onClick={() => {
-                      if (!isCueOnly) setPicked(optId);
-                    }}
-                  >
-                    <span className={styles.radio} aria-hidden="true">
-                      {picked === optId && <MdCheck />}
-                    </span>
-                    <span className={styles.optionText}>
-                      <span className={styles.optionLabel}>
-                        <PlatformBadge platform="torrent" />
-                        <span>{torrentQualityLabel(res)}</span>
+                    res.provider,
+                  ].filter(Boolean);
+                  return (
+                    <button
+                      key={optId}
+                      type="button"
+                      role="radio"
+                      aria-checked={picked === optId}
+                      disabled={isCueOnly}
+                      className={clsx(
+                        styles.option,
+                        picked === optId && styles.picked,
+                        isCueOnly && styles.optionDisabled,
+                      )}
+                      onClick={() => {
+                        if (!isCueOnly) setPicked(optId);
+                      }}
+                    >
+                      <span className={styles.radio} aria-hidden="true">
+                        {picked === optId && <MdCheck />}
                       </span>
-                      {metaParts.length > 0 && <span className={styles.muted}>{metaParts.join(" · ")}</span>}
-                      {res.layout_warning && <span className={styles.optionWarn}>{res.layout_warning}</span>}
-                    </span>
-                  </button>
-                );
-              });
-            })()}
+                      <span className={styles.optionText}>
+                        <span className={styles.optionLabel}>
+                          <PlatformBadge platform="torrent" />
+                          <span>{torrentQualityLabel(res)}</span>
+                        </span>
+                        {metaParts.length > 0 && (
+                          <span className={styles.muted}>
+                            {metaParts.join(" · ")}
+                          </span>
+                        )}
+                        {res.layout_warning && (
+                          <span className={styles.optionWarn}>
+                            {res.layout_warning}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                });
+              })()}
               {torrentPendingBlock}
             </>
           )}
         </div>
       ) : (
         <span className={styles.error}>
-          Could not read the formats{error ? `: ${error}` : "."} The download still works in the best quality the
-          platform gives.
+          Could not read the formats{error ? `: ${error}` : "."} The download
+          still works in the best quality the platform gives.
         </span>
       )}
 
-      {album && (params.trackUrls?.length ?? 2) > 1 && formats !== null && formats.length > 0 && (
-        <span className={styles.note}>
-          Applies to every track; a track without this format downloads in the next best one.
-        </span>
-      )}
+      {album &&
+        (params.trackUrls?.length ?? 2) > 1 &&
+        formats !== null &&
+        formats.length > 0 && (
+          <span className={styles.note}>
+            Applies to every track; a track without this format downloads in the
+            next best one.
+          </span>
+        )}
 
       {showBandcampHint && (
         <div className={styles.hint}>
-          <button type="button" className={styles.hintToggle} onClick={() => setHintOpen((v) => !v)} aria-expanded={hintOpen}>
+          <button
+            type="button"
+            className={styles.hintToggle}
+            onClick={() => setHintOpen((v) => !v)}
+            aria-expanded={hintOpen}
+          >
             <MdHelpOutline /> Why only MP3 128 kbps?
           </button>
-          {hintOpen && <p className={styles.hintText}>{BANDCAMP_QUALITY_HINT}</p>}
+          {hintOpen && (
+            <p className={styles.hintText}>{BANDCAMP_QUALITY_HINT}</p>
+          )}
         </div>
       )}
 
       <div className={styles.buttons}>
-        <button type="button" className={styles.secondary} onClick={canGoBack ? goBack : closeModal}>
+        <button
+          type="button"
+          className={styles.secondary}
+          onClick={canGoBack ? goBack : closeModal}
+        >
           {canGoBack ? "Back" : "Cancel"}
         </button>
         <button
           type="button"
           className={styles.primary}
           onClick={download}
-          disabled={(!isMultiSource && formats === null) || waitingUpgradeProbe || upgradeNotNeeded}
+          disabled={
+            (!isMultiSource && formats === null) ||
+            waitingUpgradeProbe ||
+            upgradeNotNeeded
+          }
         >
           {upgradeNotNeeded
             ? "Already up to date"
@@ -651,8 +867,19 @@ const QualityModal = ({ params, onStarted, start, scopeTracks: selectedScope, di
 };
 
 /** Opens the quality menu for `params` (on top of an open modal, which "Back" returns to). */
-export function openQualityMenu(params: StartDownloadParams, options: QualityMenuOptions = {}) {
-  useModalStore.getState().openModal(<QualityModal key={JSON.stringify([params.url, params.trackUrls])} params={params} {...options} />);
+export function openQualityMenu(
+  params: StartDownloadParams,
+  options: QualityMenuOptions = {},
+) {
+  useModalStore
+    .getState()
+    .openModal(
+      <QualityModal
+        key={JSON.stringify([params.url, params.trackUrls])}
+        params={params}
+        {...options}
+      />,
+    );
 }
 
 export default QualityModal;

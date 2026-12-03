@@ -1,5 +1,9 @@
 use super::{checked_public_url, read_bytes_limited};
-use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener, time::{timeout, Duration}};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+    time::{timeout, Duration},
+};
 
 #[test]
 fn checked_public_url_accepts_https_public_domains() {
@@ -31,7 +35,10 @@ fn checked_public_url_rejects_non_public_or_unsupported_urls() {
         "https://intranet/",
         "not a URL",
     ] {
-        assert!(checked_public_url(raw).is_err(), "URL should be rejected: {raw}");
+        assert!(
+            checked_public_url(raw).is_err(),
+            "URL should be rejected: {raw}"
+        );
     }
 }
 

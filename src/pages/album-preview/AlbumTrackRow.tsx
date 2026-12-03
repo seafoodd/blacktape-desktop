@@ -4,7 +4,12 @@ import { HiOutlineMusicNote } from "react-icons/hi";
 import { HiMiniPause } from "react-icons/hi2";
 import { DownloadSplitButton } from "@/shared/ui/download-split-button/DownloadSplitButton.tsx";
 import { CancelDownloadButton } from "@/shared/ui/cancel-download-button/CancelDownloadButton.tsx";
-import { MdKeyboardArrowDown, MdPause, MdPlayArrow, MdWarningAmber } from "react-icons/md";
+import {
+  MdKeyboardArrowDown,
+  MdPause,
+  MdPlayArrow,
+  MdWarningAmber,
+} from "react-icons/md";
 import { FiCheck } from "react-icons/fi";
 import rowStyles from "@/features/library/ui/song-list-item/song-list-item.module.css";
 import { useStreamStore } from "@/features/preview/model/streamStore.ts";
@@ -40,7 +45,10 @@ const tierClass = (tier: string) => {
 };
 
 const shortPlatformTag = (cand: AudioCandidate): string => {
-  const plat = cand.source.kind === "http_stream" ? cand.source.platform.toLowerCase() : cand.source.kind;
+  const plat =
+    cand.source.kind === "http_stream"
+      ? cand.source.platform.toLowerCase()
+      : cand.source.kind;
   switch (plat) {
     case "youtube":
       return "YT";
@@ -94,13 +102,17 @@ const CandidateSelector = ({
       }
     };
     document.addEventListener("pointerdown", handleClickOutside);
-    return () => document.removeEventListener("pointerdown", handleClickOutside);
+    return () =>
+      document.removeEventListener("pointerdown", handleClickOutside);
   }, [open]);
 
   if (!selected) return null;
 
   const warningText = candidateMatchWarning(track, selected);
-  const canInspectMenu = candidates.length > 1 || Boolean(selected.matched_title) || warningText !== null;
+  const canInspectMenu =
+    candidates.length > 1 ||
+    Boolean(selected.matched_title) ||
+    warningText !== null;
   const matchedSummary = selected.matched_title
     ? `${selected.matched_title}${selected.matched_artist ? ` · ${selected.matched_artist}` : ""}`
     : null;
@@ -128,22 +140,32 @@ const CandidateSelector = ({
               : `Audio source: ${selected.display_label} (${candidates.length} candidate${candidates.length > 1 ? "s" : ""})`
         }
       >
-        {warningText && <MdWarningAmber className={styles.warningIcon} aria-label="Unverified match" />}
+        {warningText && (
+          <MdWarningAmber
+            className={styles.warningIcon}
+            aria-label="Unverified match"
+          />
+        )}
         <span>{candidateShortBadge(selected)}</span>
         {candidates.length > 1 && (
-          <MdKeyboardArrowDown className={clsx(styles.arrowIcon, open && styles.arrowOpen)} />
+          <MdKeyboardArrowDown
+            className={clsx(styles.arrowIcon, open && styles.arrowOpen)}
+          />
         )}
       </button>
 
       {open && canInspectMenu && (
         <div className={styles.candidateMenu} role="menu">
           <div className={styles.candidateMenuHeader}>
-            {candidates.length > 1 ? `Available Audio Sources (${candidates.length})` : "Matched Audio Source"}
+            {candidates.length > 1
+              ? `Available Audio Sources (${candidates.length})`
+              : "Matched Audio Source"}
           </div>
           {candidates.map((cand, idx) => {
             const isSelected = idx === selectedIdx;
             const itemWarning = candidateMatchWarning(track, cand);
-            const itemDuration = cand.duration_ms > 0 ? formatTrackDuration(cand.duration_ms) : "";
+            const itemDuration =
+              cand.duration_ms > 0 ? formatTrackDuration(cand.duration_ms) : "";
             const sourceDesc = [
               cand.matched_title ?? "",
               cand.matched_artist ?? "",
@@ -165,20 +187,40 @@ const CandidateSelector = ({
                   setOpen(false);
                 }}
               >
-                <span className={clsx(styles.candidateItemBadge, tierClass(cand.quality_tier))}>
+                <span
+                  className={clsx(
+                    styles.candidateItemBadge,
+                    tierClass(cand.quality_tier),
+                  )}
+                >
                   {cand.codec.toUpperCase()}
                 </span>
                 <div className={styles.candidateDetails}>
                   <span className={styles.candidateTitle}>
                     {cand.display_label}
-                    {itemWarning && <MdWarningAmber className={styles.menuWarningIcon} title={itemWarning} />}
+                    {itemWarning && (
+                      <MdWarningAmber
+                        className={styles.menuWarningIcon}
+                        title={itemWarning}
+                      />
+                    )}
                   </span>
                   {sourceDesc && (
-                    <span className={clsx(styles.candidateMatchedInfo, itemWarning && styles.candidateMetaWarn)}>
+                    <span
+                      className={clsx(
+                        styles.candidateMatchedInfo,
+                        itemWarning && styles.candidateMetaWarn,
+                      )}
+                    >
                       {sourceDesc}
                     </span>
                   )}
-                  <span className={clsx(styles.candidateMeta, itemWarning && styles.candidateMetaWarn)}>
+                  <span
+                    className={clsx(
+                      styles.candidateMeta,
+                      itemWarning && styles.candidateMetaWarn,
+                    )}
+                  >
                     {itemWarning ?? "Exact match"}
                     {cand.bitrate_kbps ? ` · ${cand.bitrate_kbps} kbps` : ""}
                   </span>
@@ -249,9 +291,12 @@ export const AlbumTrackRow = ({
   const loadingUrl = useStreamStore((s) => s.pendingUrl);
   const active = isTrackRowActive(track, localSongId, currentSong, albumTitle);
   const playing = active && isPlaying && !(isStreaming && streamLoading);
-  const loading = track.available && (loadingUrl === track.url || (active && isStreaming && streamLoading));
+  const loading =
+    track.available &&
+    (loadingUrl === track.url || (active && isStreaming && streamLoading));
   const status = trackRowStatus(track, libraryState, task);
-  const canPlay = track.available && (localSongId !== undefined || track.url !== "");
+  const canPlay =
+    track.available && (localSongId !== undefined || track.url !== "");
   const noSourceFound =
     track.available &&
     !resolving &&
@@ -287,7 +332,9 @@ export const AlbumTrackRow = ({
     >
       <div className={rowStyles.songLeft}>
         <div className={rowStyles.numSlot}>
-          <div className={clsx(rowStyles.numContent, loading && styles.numHidden)}>
+          <div
+            className={clsx(rowStyles.numContent, loading && styles.numHidden)}
+          >
             {active ? (
               isPlaying ? (
                 <HiOutlineMusicNote className={rowStyles.playingIcon} />
@@ -302,9 +349,24 @@ export const AlbumTrackRow = ({
           </div>
           {canPlay && (
             <button
-              className={clsx(rowStyles.rowPlayButton, loading && styles.alwaysShown)}
-              title={playing ? "Pause" : localSongId !== undefined ? "Play" : "Play preview"}
-              aria-label={playing ? "Pause" : localSongId !== undefined ? "Play" : "Play preview"}
+              className={clsx(
+                rowStyles.rowPlayButton,
+                loading && styles.alwaysShown,
+              )}
+              title={
+                playing
+                  ? "Pause"
+                  : localSongId !== undefined
+                    ? "Play"
+                    : "Play preview"
+              }
+              aria-label={
+                playing
+                  ? "Pause"
+                  : localSongId !== undefined
+                    ? "Play"
+                    : "Play preview"
+              }
               onClick={(e) => {
                 e.stopPropagation();
                 onPlay();
@@ -338,7 +400,9 @@ export const AlbumTrackRow = ({
           />
         ) : (
           <div className={styles.trackTitleWrap}>
-            <span className={styles.trackTitleText}>{decodeHtmlEntities(track.title)}</span>
+            <span className={styles.trackTitleText}>
+              {decodeHtmlEntities(track.title)}
+            </span>
             {track.artists.length > 0 && (
               <span className={styles.trackArtist}>
                 {track.artists.join(", ")}
@@ -353,8 +417,9 @@ export const AlbumTrackRow = ({
             {!track.available && track.note ? track.note : "No verified source"}
           </div>
         ) : null}
-        {status.kind !== "running" && status.kind !== "downloaded" && (
-          track.candidates && track.candidates.length > 0 ? (
+        {status.kind !== "running" &&
+          status.kind !== "downloaded" &&
+          (track.candidates && track.candidates.length > 0 ? (
             <CandidateSelector
               track={track}
               candidates={track.candidates}
@@ -362,7 +427,9 @@ export const AlbumTrackRow = ({
               onSelect={onSelectCandidate}
             />
           ) : (
-            resolving && track.available && estimate && (
+            resolving &&
+            track.available &&
+            estimate && (
               <span
                 className={clsx(styles.estimateBadge, styles[estimate.tier])}
                 title="Checking exact multi-source audio quality…"
@@ -371,16 +438,21 @@ export const AlbumTrackRow = ({
                 <span>{estimate.label}</span>
               </span>
             )
-          )
-        )}
-        <span className={styles.duration}>{formatTrackDuration(track.duration_ms)}</span>
+          ))}
+        <span className={styles.duration}>
+          {formatTrackDuration(track.duration_ms)}
+        </span>
         <div className={styles.rowAction}>
-          {status.kind === "downloaded" && <DownloadStatusBadge state="downloaded" size={16} />}
+          {status.kind === "downloaded" && (
+            <DownloadStatusBadge state="downloaded" size={16} />
+          )}
           {status.kind === "running" && (
             <span
               className={clsx(
                 styles.transferSlot,
-                task?.phase === "running" && task.taskId && styles.transferCancellable,
+                task?.phase === "running" &&
+                  task.taskId &&
+                  styles.transferCancellable,
               )}
             >
               <span
@@ -397,7 +469,10 @@ export const AlbumTrackRow = ({
                 {status.percent}%
               </span>
               {task?.phase === "running" && task.taskId && (
-                <CancelDownloadButton taskId={task.taskId} trackIndex={task.trackIndex} />
+                <CancelDownloadButton
+                  taskId={task.taskId}
+                  trackIndex={task.trackIndex}
+                />
               )}
             </span>
           )}
@@ -408,7 +483,10 @@ export const AlbumTrackRow = ({
                 className={styles.rowSplit}
                 title={`Download ${track.title}`}
                 onDownload={(e) => {
-                  flyToLibrary(e.currentTarget.getBoundingClientRect(), cover ?? undefined);
+                  flyToLibrary(
+                    e.currentTarget.getBoundingClientRect(),
+                    cover ?? undefined,
+                  );
                   onDownload();
                 }}
                 onChooseQuality={onChooseQuality}

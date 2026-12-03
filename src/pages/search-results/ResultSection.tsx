@@ -15,10 +15,7 @@ import {
   SectionSkeleton,
   TrackRow,
 } from "./ResultItems.tsx";
-import {
-  formatCountLabel,
-  type DownloadMap,
-} from "./searchResultsFormat.ts";
+import { formatCountLabel, type DownloadMap } from "./searchResultsFormat.ts";
 
 interface ResultSectionProps {
   kind: SearchKind;
@@ -37,7 +34,13 @@ interface ResultSectionProps {
   onResetFilters: () => void;
 }
 
-const StateBox = ({ message, children }: { message: string; children?: ReactNode }) => (
+const StateBox = ({
+  message,
+  children,
+}: {
+  message: string;
+  children?: ReactNode;
+}) => (
   <div className={styles.stateBox} role="status">
     <p>{message}</p>
     {children}
@@ -64,7 +67,8 @@ export const ResultSection = ({
   const failed = status === "error";
   const inlineError = items.length > 0 && error !== null;
   const filteredOut = !loading && items.length > 0 && visible.length === 0;
-  const shown = previewLimit === null ? visible : visible.slice(0, previewLimit);
+  const shown =
+    previewLimit === null ? visible : visible.slice(0, previewLimit);
   const countText = loading ? null : formatCountLabel(visible.length, hasMore);
   const headingId = `search-section-${kind}`;
 
@@ -82,7 +86,11 @@ export const ResultSection = ({
   } else if (filteredOut) {
     body = (
       <StateBox message="No results match your filters.">
-        <button type="button" className={styles.actionBtn} onClick={onResetFilters}>
+        <button
+          type="button"
+          className={styles.actionBtn}
+          onClick={onResetFilters}
+        >
           Reset filters
         </button>
       </StateBox>
@@ -129,32 +137,34 @@ export const ResultSection = ({
           </p>
         )}
 
-        {previewLimit !== null ? (
-          (visible.length > previewLimit || hasMore) && (
-            <div className={styles.moreRow}>
-              <button type="button" className={styles.linkBtn} onClick={onSeeAll}>
-                See all {countText}
-              </button>
-            </div>
-          )
-        ) : (
-          hasMore && (
-            <div className={styles.moreRow}>
-              <button
-                type="button"
-                className={styles.actionBtn}
-                disabled={status === "loadingMore"}
-                onClick={onLoadMore}
-              >
-                {status === "loadingMore"
-                  ? "Loading..."
-                  : inlineError
-                    ? "Retry Show more"
-                    : "Show more"}
-              </button>
-            </div>
-          )
-        )}
+        {previewLimit !== null
+          ? (visible.length > previewLimit || hasMore) && (
+              <div className={styles.moreRow}>
+                <button
+                  type="button"
+                  className={styles.linkBtn}
+                  onClick={onSeeAll}
+                >
+                  See all {countText}
+                </button>
+              </div>
+            )
+          : hasMore && (
+              <div className={styles.moreRow}>
+                <button
+                  type="button"
+                  className={styles.actionBtn}
+                  disabled={status === "loadingMore"}
+                  onClick={onLoadMore}
+                >
+                  {status === "loadingMore"
+                    ? "Loading..."
+                    : inlineError
+                      ? "Retry Show more"
+                      : "Show more"}
+                </button>
+              </div>
+            )}
       </>
     );
   }
@@ -166,11 +176,20 @@ export const ResultSection = ({
           {title}
         </h3>
         <div className={styles.sectionActions}>
-          {kind === ItemType.Track && !loading && visible.length > 0 && <StreamActionRow items={visible} />}
-          {countText !== null && <span className={styles.sectionCount}>{countText}</span>}
+          {kind === ItemType.Track && !loading && visible.length > 0 && (
+            <StreamActionRow items={visible} />
+          )}
+          {countText !== null && (
+            <span className={styles.sectionCount}>{countText}</span>
+          )}
         </div>
       </div>
-      <SourceChips sources={section.progress} onRetry={(source) => { void useSearchPageStore.getState().retrySource(kind, source); }} />
+      <SourceChips
+        sources={section.progress}
+        onRetry={(source) => {
+          void useSearchPageStore.getState().retrySource(kind, source);
+        }}
+      />
       {body}
     </section>
   );

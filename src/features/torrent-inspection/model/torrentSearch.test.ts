@@ -1,16 +1,29 @@
 import { describe, expect, it, vi } from "vitest";
-import { mergeTorrentHits, torrentQueryKey, useTorrentSearch } from "@/features/torrent-inspection/model/torrentSearch.ts";
+import {
+  mergeTorrentHits,
+  torrentQueryKey,
+  useTorrentSearch,
+} from "@/features/torrent-inspection/model/torrentSearch.ts";
 import type { TorrentReleaseHit } from "@/shared/lib/audio.ts";
 
 const mocks = vi.hoisted(() => ({ mounted: vi.fn(), search: vi.fn() }));
 vi.mock("react", () => ({
   useCallback: (callback: unknown) => callback,
-  useSyncExternalStore: (subscribe: unknown, snapshot: unknown) => mocks.mounted(subscribe, snapshot),
+  useSyncExternalStore: (subscribe: unknown, snapshot: unknown) =>
+    mocks.mounted(subscribe, snapshot),
 }));
-vi.mock("@/shared/lib/audio.ts", () => ({ searchTorrentReleases: mocks.search }));
+vi.mock("@/shared/lib/audio.ts", () => ({
+  searchTorrentReleases: mocks.search,
+}));
 
 const hit = (id: string, rank: number, seeders: number): TorrentReleaseHit => ({
-  id, rank, seeders, title: id, input: id, provider: "Archive.org", size_bytes: null,
+  id,
+  rank,
+  seeders,
+  title: id,
+  input: id,
+  provider: "Archive.org",
+  size_bytes: null,
 });
 
 describe("progressive torrent results", () => {
@@ -18,12 +31,20 @@ describe("progressive torrent results", () => {
     const weak = hit("same", 1, 80);
     const stronger = hit("same", 3, 0);
     const distant = hit("other", 2, 800);
-    expect(mergeTorrentHits([weak], [distant, stronger])).toEqual([stronger, distant]);
-    expect(mergeTorrentHits([distant, stronger], [weak])).toEqual([stronger, distant]);
+    expect(mergeTorrentHits([weak], [distant, stronger])).toEqual([
+      stronger,
+      distant,
+    ]);
+    expect(mergeTorrentHits([distant, stronger], [weak])).toEqual([
+      stronger,
+      distant,
+    ]);
   });
 
   it("shares a cache key across equivalent scopes and preserves artist/title boundaries", () => {
-    expect(torrentQueryKey("  BJÖRK", "Debut   Live ")).toBe(torrentQueryKey("Björk", "debut live"));
+    expect(torrentQueryKey("  BJÖRK", "Debut   Live ")).toBe(
+      torrentQueryKey("Björk", "debut live"),
+    );
     expect(torrentQueryKey("AB", "C")).not.toBe(torrentQueryKey("A", "BC"));
   });
 

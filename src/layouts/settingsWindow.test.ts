@@ -5,7 +5,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 vi.mock("@tauri-apps/api/webviewWindow", () => {
   const MockWebviewWindow = vi.fn();
-  (MockWebviewWindow as unknown as { getByLabel: unknown }).getByLabel = vi.fn();
+  (MockWebviewWindow as unknown as { getByLabel: unknown }).getByLabel =
+    vi.fn();
   return { WebviewWindow: MockWebviewWindow };
 });
 
@@ -45,7 +46,9 @@ describe("focusOrOpenSettingsWindow", () => {
     vi.mocked(WebviewWindow.getByLabel).mockResolvedValue(
       existingWindow as unknown as WebviewWindow,
     );
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
 
     await expect(focusOrOpenSettingsWindow()).resolves.toBeUndefined();
     expect(consoleErrorSpy).toHaveBeenCalled();

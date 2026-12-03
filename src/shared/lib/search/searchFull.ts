@@ -4,7 +4,10 @@
  * Owner: architect (contract). Part C only imports from here.
  */
 import { invoke } from "@tauri-apps/api/core";
-import type { ItemType, SearchSuggestion } from "@/shared/store/libraryStore.ts";
+import type {
+  ItemType,
+  SearchSuggestion,
+} from "@/shared/store/libraryStore.ts";
 import type { Platform } from "@/shared/types.ts";
 import type { SearchSource } from "@/shared/lib/search/searchProgress.ts";
 
@@ -84,7 +87,14 @@ export const searchFull = ({
   requestId,
   sources,
 }: SearchFullArgs): Promise<FullSearchPage> =>
-  invoke<FullSearchPage>("search_full", { query, kind, platforms, cursor, requestId, ...(sources ? { sources } : {}) });
+  invoke<FullSearchPage>("search_full", {
+    query,
+    kind,
+    platforms,
+    cursor,
+    requestId,
+    ...(sources ? { sources } : {}),
+  });
 
 /** Profile of an artist item (`item_url_path` of an Artist `SearchSuggestion`). Rejects when unavailable. */
 export const getArtistProfile = (

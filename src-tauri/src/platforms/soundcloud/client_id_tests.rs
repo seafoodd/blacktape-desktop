@@ -1,6 +1,12 @@
 use super::shared_client_id;
-use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
-use tokio::{sync::Mutex, time::{sleep, Duration}};
+use std::sync::{
+    atomic::{AtomicUsize, Ordering},
+    Arc,
+};
+use tokio::{
+    sync::Mutex,
+    time::{sleep, Duration},
+};
 
 #[tokio::test]
 async fn concurrent_requests_share_one_fetch() {
@@ -22,7 +28,10 @@ async fn concurrent_requests_share_one_fetch() {
     }
 
     for task in tasks {
-        assert_eq!(task.await.expect("request task should complete").unwrap(), "shared-client-id");
+        assert_eq!(
+            task.await.expect("request task should complete").unwrap(),
+            "shared-client-id"
+        );
     }
     assert_eq!(fetch_count.load(Ordering::SeqCst), 1);
     assert_eq!(*cache.lock().await, Some("shared-client-id".to_string()));
