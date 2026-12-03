@@ -45,13 +45,11 @@ describe("quality selection submission", () => {
             <button
               onClick={() => {
                 closeModal();
-                void useDownloadStore
-                  .getState()
-                  .startDownload({
-                    ...album,
-                    format: selectedFormat,
-                    overrides,
-                  });
+                void useDownloadStore.getState().startDownload({
+                  ...album,
+                  format: selectedFormat,
+                  overrides,
+                });
               }}
             >
               Download anyway
