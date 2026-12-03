@@ -50,6 +50,20 @@ fn same_page(a: &str, b: &str) -> bool {
     a == b || matches!((normalize_url_key(a), normalize_url_key(b)), (Some(x), Some(y)) if x == y)
 }
 
+fn canonical_source_url(url: &str, canonical: &crate::metadata::types::CanonicalRelease) -> String {
+    if url.starts_with("canonical:rg:") {
+        if let Some(release_id) = canonical
+            .mbid
+            .as_deref()
+            .map(str::trim)
+            .filter(|id| uuid::Uuid::parse_str(id).is_ok())
+        {
+            return format!("canonical:{release_id}");
+        }
+    }
+    url.to_string()
+}
+
 fn selected_album_positions(
     tracks: &[TrackDownload],
     canonical_urls: &[String],
@@ -833,6 +847,7 @@ pub async fn process_album_url(
     let mut upgrade_target_dir: Option<PathBuf> = None;
 
     let mut canonical_urls = Vec::new();
+    let mut stored_source_url = url.to_string(); // For album source bookkeeping only.
     let mut album_info = if is_upgrade {
         let (info, dir) = build_bulk_upgrade_album(
             app_handle,
@@ -878,6 +893,7 @@ pub async fn process_album_url(
             crate::resolver::persist_complete_release(&client, &canonical, complete).await;
         }
 
+        stored_source_url = canonical_source_url(url, &canonical);
         let mut track_downloads = Vec::new();
         for disc in &canonical.discs {
             for t in &disc.tracks {
@@ -941,6 +957,7 @@ pub async fn process_album_url(
     let selected_positions = if is_upgrade {
         None
     } else {
+        // Use the task URL so an automatic edition request still rejects raw positions.
         selected_album_positions(&album_info.tracks, &canonical_urls, selected, url, target)?
     };
     if !is_upgrade {
@@ -997,7 +1014,14 @@ pub async fn process_album_url(
     }
     if !is_upgrade {
         // Before the selection: the source holds the whole album, also when only some tracks are downloaded.
-        record_album_source(app_handle, platform, url, &album_info, &skipped_tracks).await;
+        record_album_source(
+            app_handle,
+            platform,
+            &stored_source_url,
+            &album_info,
+            &skipped_tracks,
+        )
+        .await;
     }
 
     let mut tracks = album_info.tracks;
@@ -1377,6 +1401,102 @@ mod tests {
     use super::*;
     use crate::db::db::tests::setup_test_db;
     use crate::library_index::normalize::normalize_url_key;
+
+    #[test]
+    fn pinned_edition_accepts_linked_positions_while_rg_rejects() {
+        use crate::download::types::LibraryAlbumTarget;
+        let album = album_of(&["https://u/1", "https://u/2", "https://u/3"]);
+        let target = LibraryAlbumTarget {
+            album: "Album".into(),
+            album_artist: "Artist".into(),
+            track_indices: vec![0, 2],
+        };
+        assert!(selected_album_positions(
+            &album.tracks,
+            &[],
+            None,
+            "canonical:rg:deee6f92-2662-3095-8aea-6892b10b8265",
+            Some(&target)
+        )
+        .is_err());
+        let got = selected_album_positions(
+            &album.tracks,
+            &[],
+            None,
+            "canonical:deee6f92-2662-3095-8aea-6892b10b8265",
+            Some(&target),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(got, [0, 2].into_iter().collect());
+    }
+
+    #[test]
+    fn automatic_edition_request_is_refused_even_though_the_stored_link_is_pinned() {
+        use crate::download::types::LibraryAlbumTarget;
+
+        let album = album_of(&["https://u/1", "https://u/2"]);
+        let target = LibraryAlbumTarget {
+            album: album.title.clone(),
+            album_artist: album.album_artist.clone(),
+            track_indices: vec![1],
+        };
+        assert!(selected_album_positions(
+            &album.tracks,
+            &[],
+            None,
+            "canonical:deee6f92-2662-3095-8aea-6892b10b8265",
+            Some(&target),
+        )
+        .is_ok());
+        assert!(selected_album_positions(
+            &album.tracks,
+            &[],
+            None,
+            "canonical:rg:old-group",
+            Some(&target),
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn rg_download_pins_the_resolved_edition_as_the_album_link() {
+        use crate::metadata::types::CanonicalRelease;
+        let release = CanonicalRelease {
+            id: "rg:group".into(),
+            mbid: Some("deee6f92-2662-3095-8aea-6892b10b8265".into()),
+            release_group_id: Some("group".into()),
+            title: "Album".into(),
+            album_artist: "Artist".into(),
+            is_various_artists: false,
+            release_year: None,
+            total_tracks: 0,
+            total_discs: 0,
+            discs: vec![],
+            cover_url: None,
+            metadata_source: "musicbrainz".into(),
+        };
+        assert_eq!(
+            canonical_source_url("canonical:rg:group", &release),
+            "canonical:deee6f92-2662-3095-8aea-6892b10b8265"
+        );
+        // already-pinned and non-canonical URLs pass through untouched
+        assert_eq!(
+            canonical_source_url("canonical:deee6f92-2662-3095-8aea-6892b10b8265", &release),
+            "canonical:deee6f92-2662-3095-8aea-6892b10b8265"
+        );
+        assert_eq!(
+            canonical_source_url("https://a.bandcamp.com/album/x", &release),
+            "https://a.bandcamp.com/album/x"
+        );
+        // no concrete edition known → keep the rg link (guard still applies)
+        let mut unpinned = release.clone();
+        unpinned.mbid = None;
+        assert_eq!(
+            canonical_source_url("canonical:rg:group", &unpinned),
+            "canonical:rg:group"
+        );
+    }
 
     #[test]
     fn discarding_a_failed_album_removes_its_cover_and_empty_parents_only() {
