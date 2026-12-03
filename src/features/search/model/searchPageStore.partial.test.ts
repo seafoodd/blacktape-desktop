@@ -1,20 +1,33 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ItemType, useLibraryStore, type SearchSuggestion } from "@/shared/store/libraryStore.ts";
-import type { FullSearchPage, SearchKind } from "@/shared/lib/search/searchFull.ts";
+import {
+  ItemType,
+  useLibraryStore,
+  type SearchSuggestion,
+} from "@/shared/store/libraryStore.ts";
+import type {
+  FullSearchPage,
+  SearchKind,
+} from "@/shared/lib/search/searchFull.ts";
 import { useSearchPageStore } from "./searchPageStore.ts";
 
 type Handler = (event: { payload: unknown }) => void;
 
-const { searchFullMock, getArtistProfileMock, listenMock, listeners } = vi.hoisted(() => {
-  const listeners = new Map<string, Set<Handler>>();
-  const listenMock = vi.fn(async (event: string, handler: Handler) => {
-    const handlers = listeners.get(event) ?? new Set<Handler>();
-    handlers.add(handler);
-    listeners.set(event, handlers);
-    return () => handlers.delete(handler);
+const { searchFullMock, getArtistProfileMock, listenMock, listeners } =
+  vi.hoisted(() => {
+    const listeners = new Map<string, Set<Handler>>();
+    const listenMock = vi.fn(async (event: string, handler: Handler) => {
+      const handlers = listeners.get(event) ?? new Set<Handler>();
+      handlers.add(handler);
+      listeners.set(event, handlers);
+      return () => handlers.delete(handler);
+    });
+    return {
+      searchFullMock: vi.fn(),
+      getArtistProfileMock: vi.fn(),
+      listenMock,
+      listeners,
+    };
   });
-  return { searchFullMock: vi.fn(), getArtistProfileMock: vi.fn(), listenMock, listeners };
-});
 
 vi.mock("@/shared/lib/search/searchFull.ts", () => ({
   searchFull: searchFullMock,
@@ -22,7 +35,10 @@ vi.mock("@/shared/lib/search/searchFull.ts", () => ({
 }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: listenMock }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@/shared/lib/audio.ts", () => ({ getArtistAlbums: vi.fn(), getArtists: vi.fn() }));
+vi.mock("@/shared/lib/audio.ts", () => ({
+  getArtistAlbums: vi.fn(),
+  getArtists: vi.fn(),
+}));
 vi.mock("@/shared/lib/search/search.ts", () => ({ searchPlatforms: vi.fn() }));
 
 interface Deferred<T> {
@@ -62,13 +78,23 @@ async function waitForRequests(count: number) {
 }
 
 function requestId(query: string, kind: SearchKind): number {
-  const call = searchFullMock.mock.calls.find(([args]) => args.query === query && args.kind === kind);
+  const call = searchFullMock.mock.calls.find(
+    ([args]) => args.query === query && args.kind === kind,
+  );
   if (!call) throw new Error(`missing request for ${query} ${kind}`);
   return call[0].requestId;
 }
 
-function resolveQuery(query: string, values: Map<string, Deferred<FullSearchPage>>, result: (kind: SearchKind) => FullSearchPage) {
-  for (const kind of [ItemType.Track, ItemType.Album, ItemType.Artist] as SearchKind[]) {
+function resolveQuery(
+  query: string,
+  values: Map<string, Deferred<FullSearchPage>>,
+  result: (kind: SearchKind) => FullSearchPage,
+) {
+  for (const kind of [
+    ItemType.Track,
+    ItemType.Album,
+    ItemType.Artist,
+  ] as SearchKind[]) {
     values.get(`${query}:${kind}`)?.resolve(result(kind));
   }
 }
@@ -87,32 +113,48 @@ afterEach(() => vi.unstubAllGlobals());
 describe("search full partial events", () => {
   it("fills the matching section while keeping it loading until the final response", async () => {
     const pending = new Map<string, Deferred<FullSearchPage>>();
-    searchFullMock.mockImplementation(({ query, kind }: { query: string; kind: SearchKind }) => {
-      const task = deferred<FullSearchPage>();
-      pending.set(`${query}:${kind}`, task);
-      return task.promise;
-    });
+    searchFullMock.mockImplementation(
+      ({ query, kind }: { query: string; kind: SearchKind }) => {
+        const task = deferred<FullSearchPage>();
+        pending.set(`${query}:${kind}`, task);
+        return task.promise;
+      },
+    );
     useSearchPageStore.getState().open("radiohead");
     await waitForRequests(3);
 
     const id = requestId("radiohead", ItemType.Track);
     const partialPage = page([item("early track")]);
-    emit("search-full-partial", { requestId: id, kind: ItemType.Track, page: partialPage });
+    emit("search-full-partial", {
+      requestId: id,
+      kind: ItemType.Track,
+      page: partialPage,
+    });
 
-    expect(useSearchPageStore.getState().sections[ItemType.Track].items).toEqual(partialPage.items);
-    expect(useSearchPageStore.getState().sections[ItemType.Track].status).toBe("loading");
+    expect(
+      useSearchPageStore.getState().sections[ItemType.Track].items,
+    ).toEqual(partialPage.items);
+    expect(useSearchPageStore.getState().sections[ItemType.Track].status).toBe(
+      "loading",
+    );
 
     resolveQuery("radiohead", pending, () => page([]));
-    await vi.waitFor(() => expect(useSearchPageStore.getState().sections[ItemType.Track].status).toBe("ready"));
+    await vi.waitFor(() =>
+      expect(
+        useSearchPageStore.getState().sections[ItemType.Track].status,
+      ).toBe("ready"),
+    );
   });
 
   it("ignores partial events with a foreign request id", async () => {
     const pending = new Map<string, Deferred<FullSearchPage>>();
-    searchFullMock.mockImplementation(({ query, kind }: { query: string; kind: SearchKind }) => {
-      const task = deferred<FullSearchPage>();
-      pending.set(`${query}:${kind}`, task);
-      return task.promise;
-    });
+    searchFullMock.mockImplementation(
+      ({ query, kind }: { query: string; kind: SearchKind }) => {
+        const task = deferred<FullSearchPage>();
+        pending.set(`${query}:${kind}`, task);
+        return task.promise;
+      },
+    );
     useSearchPageStore.getState().open("radiohead");
     await waitForRequests(3);
 
@@ -121,19 +163,27 @@ describe("search full partial events", () => {
       kind: ItemType.Track,
       page: page([item("foreign")]),
     });
-    expect(useSearchPageStore.getState().sections[ItemType.Track].items).toEqual([]);
+    expect(
+      useSearchPageStore.getState().sections[ItemType.Track].items,
+    ).toEqual([]);
 
     resolveQuery("radiohead", pending, () => page([]));
-    await vi.waitFor(() => expect(useSearchPageStore.getState().sections[ItemType.Track].status).toBe("ready"));
+    await vi.waitFor(() =>
+      expect(
+        useSearchPageStore.getState().sections[ItemType.Track].status,
+      ).toBe("ready"),
+    );
   });
 
   it("ignores an old query partial after a newer query starts", async () => {
     const pending = new Map<string, Deferred<FullSearchPage>>();
-    searchFullMock.mockImplementation(({ query, kind }: { query: string; kind: SearchKind }) => {
-      const task = deferred<FullSearchPage>();
-      pending.set(`${query}:${kind}`, task);
-      return task.promise;
-    });
+    searchFullMock.mockImplementation(
+      ({ query, kind }: { query: string; kind: SearchKind }) => {
+        const task = deferred<FullSearchPage>();
+        pending.set(`${query}:${kind}`, task);
+        return task.promise;
+      },
+    );
     useSearchPageStore.getState().open("old query");
     await waitForRequests(3);
     useSearchPageStore.getState().open("new query");
@@ -145,32 +195,46 @@ describe("search full partial events", () => {
       page: page([item("stale")]),
     });
     expect(useSearchPageStore.getState().query).toBe("new query");
-    expect(useSearchPageStore.getState().sections[ItemType.Track].items).toEqual([]);
+    expect(
+      useSearchPageStore.getState().sections[ItemType.Track].items,
+    ).toEqual([]);
 
     resolveQuery("old query", pending, () => page([]));
     resolveQuery("new query", pending, () => page([]));
-    await vi.waitFor(() => expect(useSearchPageStore.getState().sections[ItemType.Track].status).toBe("ready"));
+    await vi.waitFor(() =>
+      expect(
+        useSearchPageStore.getState().sections[ItemType.Track].status,
+      ).toBe("ready"),
+    );
   });
 
   it("ignores a partial event after the final section response", async () => {
     const pending = new Map<string, Deferred<FullSearchPage>>();
-    searchFullMock.mockImplementation(({ query, kind }: { query: string; kind: SearchKind }) => {
-      const task = deferred<FullSearchPage>();
-      pending.set(`${query}:${kind}`, task);
-      return task.promise;
-    });
+    searchFullMock.mockImplementation(
+      ({ query, kind }: { query: string; kind: SearchKind }) => {
+        const task = deferred<FullSearchPage>();
+        pending.set(`${query}:${kind}`, task);
+        return task.promise;
+      },
+    );
     useSearchPageStore.getState().open("radiohead");
     await waitForRequests(3);
 
     const final = page([item("final track")]);
     pending.get(`radiohead:${ItemType.Track}`)?.resolve(final);
-    await vi.waitFor(() => expect(useSearchPageStore.getState().sections[ItemType.Track].status).toBe("ready"));
+    await vi.waitFor(() =>
+      expect(
+        useSearchPageStore.getState().sections[ItemType.Track].status,
+      ).toBe("ready"),
+    );
     emit("search-full-partial", {
       requestId: requestId("radiohead", ItemType.Track),
       kind: ItemType.Track,
       page: page([item("late partial")]),
     });
-    expect(useSearchPageStore.getState().sections[ItemType.Track].items).toEqual(final.items);
+    expect(
+      useSearchPageStore.getState().sections[ItemType.Track].items,
+    ).toEqual(final.items);
 
     resolveQuery("radiohead", pending, () => page([]));
   });

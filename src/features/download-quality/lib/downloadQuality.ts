@@ -1,6 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { TorrentTierResolution } from "@/shared/lib/audio.ts";
-import { audioTierRank, type AlbumTrackInfo } from "@/shared/lib/remote/albumPreview.ts";
+import {
+  audioTierRank,
+  type AlbumTrackInfo,
+} from "@/shared/lib/remote/albumPreview.ts";
 import type { Platform } from "@/shared/types.ts";
 import type { AudioCandidate } from "@/shared/types/canonical.ts";
 import { sameUrl } from "@/shared/lib/remote/urlKey.ts";
@@ -50,7 +53,9 @@ export function downloadButtonLabel(
   if (isMultiSource) {
     return picked === "best" ? "Download in the best quality" : "Download";
   }
-  return formats !== null && formats.length === 0 ? "Download in the best quality" : "Download";
+  return formats !== null && formats.length === 0
+    ? "Download in the best quality"
+    : "Download";
 }
 
 /** How long the format probe usually takes: shown so a waiting user does not think the app hung. */
@@ -63,7 +68,9 @@ export const BANDCAMP_QUALITY_HINT =
   "or once you bought the album on Bandcamp.";
 
 /** Expected quality without a probe, for the platforms that answer at once (Bandcamp asks the backend). Pure. */
-export function expectedQualityOf(platform: Platform | string): ExpectedQuality | null {
+export function expectedQualityOf(
+  platform: Platform | string,
+): ExpectedQuality | null {
   switch (platform.toLowerCase()) {
     case "youtube":
       return { label: "Opus ~160 kbps", lossless: false };
@@ -75,8 +82,14 @@ export function expectedQualityOf(platform: Platform | string): ExpectedQuality 
 }
 
 /** Expected quality of a platform album or track (Bandcamp reads the page, about 1 s; the rest at once). */
-export async function getExpectedQuality(platform: Platform | string, url: string): Promise<ExpectedQuality> {
-  return expectedQualityOf(platform) ?? invoke<ExpectedQuality>("get_expected_quality", { platform, url });
+export async function getExpectedQuality(
+  platform: Platform | string,
+  url: string,
+): Promise<ExpectedQuality> {
+  return (
+    expectedQualityOf(platform) ??
+    invoke<ExpectedQuality>("get_expected_quality", { platform, url })
+  );
 }
 
 /** The formats yt-dlp finds for the track, or the first track of the album (about 3-6 s). */
@@ -97,12 +110,15 @@ export async function probeAudioFormats(
 /** Second line of a format row: "48 kHz" etc.; empty when yt-dlp gave nothing more than the label. Pure. */
 export function formatDetails(format: AudioFormat): string {
   const parts: string[] = [];
-  if (format.sample_rate_hz) parts.push(`${+(format.sample_rate_hz / 1000).toFixed(1)} kHz`);
+  if (format.sample_rate_hz)
+    parts.push(`${+(format.sample_rate_hz / 1000).toFixed(1)} kHz`);
   if (format.lossless) parts.push("lossless");
   return parts.join(" · ");
 }
 
-function candidatePlatformName(cand: NonNullable<AlbumTrackInfo["candidates"]>[number]): string {
+function candidatePlatformName(
+  cand: NonNullable<AlbumTrackInfo["candidates"]>[number],
+): string {
   return cand.source.kind === "http_stream"
     ? cand.source.platform.toLowerCase()
     : cand.source.kind.toLowerCase();
@@ -114,9 +130,12 @@ function tierDisplayLabel(
   bitrateKbps: number | null | undefined,
 ): string {
   const upper = codec.toUpperCase();
-  const displayCodec = upper === "OPUS" ? "Opus" : upper === "VORBIS" ? "Vorbis" : upper;
+  const displayCodec =
+    upper === "OPUS" ? "Opus" : upper === "VORBIS" ? "Vorbis" : upper;
   if (tier === "lossless") {
-    return /^(FLAC|WAV|ALAC|AIFF|APE|WAVPACK|WV|DSF|DFF|TAK|TTA|SHN|PCM)$/.test(upper)
+    return /^(FLAC|WAV|ALAC|AIFF|APE|WAVPACK|WV|DSF|DFF|TAK|TTA|SHN|PCM)$/.test(
+      upper,
+    )
       ? `${displayCodec} (Lossless)`
       : "Lossless";
   }
@@ -137,42 +156,79 @@ export function mergeScopedQualityTracks(
   resolved: readonly AlbumTrackInfo[],
 ): AlbumTrackInfo[] {
   return selected.map((track) => {
-    const match = resolved.find((candidate) => candidate.index === track.index &&
-      candidate.title.trim().toLowerCase() === track.title.trim().toLowerCase() &&
-      candidate.disc_number === track.disc_number && candidate.track_number === track.track_number)
-      ?? resolved.find((candidate) => candidate.title.trim().toLowerCase() === track.title.trim().toLowerCase() &&
-        sameUrl(candidate.url, track.url));
+    const match =
+      resolved.find(
+        (candidate) =>
+          candidate.index === track.index &&
+          candidate.title.trim().toLowerCase() ===
+            track.title.trim().toLowerCase() &&
+          candidate.disc_number === track.disc_number &&
+          candidate.track_number === track.track_number,
+      ) ??
+      resolved.find(
+        (candidate) =>
+          candidate.title.trim().toLowerCase() ===
+            track.title.trim().toLowerCase() &&
+          sameUrl(candidate.url, track.url),
+      );
     if (match?.candidates?.length) {
       const merged = [...match.candidates];
       for (const candidate of track.candidates ?? []) {
-        if (!merged.some((other) => other.source.kind === "http_stream" && candidate.source.kind === "http_stream" &&
-          sameUrl(other.source.url, candidate.source.url)) &&
-          !merged.some((other) => other === candidate)) merged.push(candidate);
+        if (
+          !merged.some(
+            (other) =>
+              other.source.kind === "http_stream" &&
+              candidate.source.kind === "http_stream" &&
+              sameUrl(other.source.url, candidate.source.url),
+          ) &&
+          !merged.some((other) => other === candidate)
+        )
+          merged.push(candidate);
       }
-      return { ...track, candidates: merged.sort(compareCandidates), selected_candidate_idx: 0 };
+      return {
+        ...track,
+        candidates: merged.sort(compareCandidates),
+        selected_candidate_idx: 0,
+      };
     }
     if (track.candidates?.length) return track;
 
     // The linked track's existing URL still provides its platform option while candidates load.
     let url: URL;
-    try { url = new URL(track.url); } catch { return track; }
+    try {
+      url = new URL(track.url);
+    } catch {
+      return track;
+    }
     if (url.protocol !== "https:") return track;
-    const youtube = url.hostname === "youtu.be" ||
-      (["www.youtube.com", "music.youtube.com", "youtube.com"].includes(url.hostname) && url.searchParams.has("v"));
-    const bandcamp = url.hostname.endsWith(".bandcamp.com") && url.pathname.startsWith("/track/");
-    const soundcloud = ["soundcloud.com", "www.soundcloud.com"].includes(url.hostname) &&
+    const youtube =
+      url.hostname === "youtu.be" ||
+      (["www.youtube.com", "music.youtube.com", "youtube.com"].includes(
+        url.hostname,
+      ) &&
+        url.searchParams.has("v"));
+    const bandcamp =
+      url.hostname.endsWith(".bandcamp.com") &&
+      url.pathname.startsWith("/track/");
+    const soundcloud =
+      ["soundcloud.com", "www.soundcloud.com"].includes(url.hostname) &&
       url.pathname.split("/").filter(Boolean).length === 2;
     if (!youtube && !bandcamp && !soundcloud) return track;
     const platform = youtube ? "youtube" : bandcamp ? "bandcamp" : "soundcloud";
     return {
       ...track,
-      candidates: [{
-        source: { kind: "http_stream", platform, url: track.url },
-        quality_tier: youtube ? "high_lossy" : "standard_lossy", codec: youtube ? "Opus" : "MP3",
-        bitrate_kbps: youtube ? 160 : 128,
-        duration_ms: track.duration_ms ?? 0, match_confidence: 1, is_strict_match: true,
-        display_label: platform,
-      }],
+      candidates: [
+        {
+          source: { kind: "http_stream", platform, url: track.url },
+          quality_tier: youtube ? "high_lossy" : "standard_lossy",
+          codec: youtube ? "Opus" : "MP3",
+          bitrate_kbps: youtube ? 160 : 128,
+          duration_ms: track.duration_ms ?? 0,
+          match_confidence: 1,
+          is_strict_match: true,
+          display_label: platform,
+        },
+      ],
       selected_candidate_idx: 0,
     };
   });
@@ -222,7 +278,9 @@ export function tierSuffixFor(tier: string): string {
   }
 }
 
-export function formatByteSize(bytes: number | null | undefined): string | null {
+export function formatByteSize(
+  bytes: number | null | undefined,
+): string | null {
   if (!bytes || bytes <= 0) return null;
   const mb = bytes / (1024 * 1024);
   if (mb >= 1024) {
@@ -235,7 +293,8 @@ function compareCandidates(a: AudioCandidate, b: AudioCandidate): number {
   if (a.is_strict_match !== b.is_strict_match) {
     return a.is_strict_match ? -1 : 1;
   }
-  const rankDiff = audioTierRank(b.quality_tier) - audioTierRank(a.quality_tier);
+  const rankDiff =
+    audioTierRank(b.quality_tier) - audioTierRank(a.quality_tier);
   if (rankDiff !== 0) return rankDiff;
   if (a.source.kind === "torrent" && b.source.kind === "torrent") return 0;
 
@@ -270,7 +329,9 @@ export function mergeTorrentResolutionsIntoTracks(
 
   if (tracks.length === 0) {
     const out: AlbumTrackInfo[] = [];
-    for (const [index, cands] of [...byIndex.entries()].sort((a, b) => a[0] - b[0])) {
+    for (const [index, cands] of [...byIndex.entries()].sort(
+      (a, b) => a[0] - b[0],
+    )) {
       const sorted = [...cands].sort(compareCandidates);
       const top = sorted[0];
       out.push({
@@ -313,10 +374,14 @@ export function mergeTorrentResolutionsIntoTracks(
     merged.sort(compareCandidates);
     const top = merged[0];
     const shouldPromoteTop =
-      !selected ||
-      (track.selected_candidate_idx ?? 0) === 0;
+      !selected || (track.selected_candidate_idx ?? 0) === 0;
     const nextUrl =
-      track.url || (top?.source.kind === "http_stream" ? top.source.url : top?.source.kind === "torrent" ? top.source.magnet_uri : "");
+      track.url ||
+      (top?.source.kind === "http_stream"
+        ? top.source.url
+        : top?.source.kind === "torrent"
+          ? top.source.magnet_uri
+          : "");
     return {
       ...track,
       available: track.available || merged.length > 0,
@@ -342,7 +407,10 @@ export function buildCanonicalQualityPlan(
     return selectedUrls.includes(t.url);
   });
 
-  const bestSummaryCounts = new Map<string, { label: string; count: number; lossless: boolean }>();
+  const bestSummaryCounts = new Map<
+    string,
+    { label: string; count: number; lossless: boolean }
+  >();
   const sourceGroups = new Map<
     string,
     {
@@ -361,7 +429,9 @@ export function buildCanonicalQualityPlan(
   let anyHasLocalTier = false;
   let bestUpgradableCount = 0;
 
-  const parseLocalTierRank = (note: string | null | undefined): number | null => {
+  const parseLocalTierRank = (
+    note: string | null | undefined,
+  ): number | null => {
     if (!note || !note.startsWith("local_tier:")) return null;
     return audioTierRank(note.slice("local_tier:".length));
   };
@@ -376,11 +446,16 @@ export function buildCanonicalQualityPlan(
 
     const top = cands[0];
     if (top.quality_tier === "lossless") anyLossless = true;
-    const topImproves = localRank === null || audioTierRank(top.quality_tier) > localRank;
+    const topImproves =
+      localRank === null || audioTierRank(top.quality_tier) > localRank;
     if (topImproves) {
       bestUpgradableCount += 1;
       const topPlat = candidatePlatformName(top);
-      const topCodec = tierDisplayLabel(top.codec, top.quality_tier, top.bitrate_kbps);
+      const topCodec = tierDisplayLabel(
+        top.codec,
+        top.quality_tier,
+        top.bitrate_kbps,
+      );
       const topKey = `${topPlat}::${topCodec}`;
       const prevTop = bestSummaryCounts.get(topKey);
       if (prevTop) prevTop.count += 1;
@@ -399,7 +474,8 @@ export function buildCanonicalQualityPlan(
       const bucket = `${plat}::${c.quality_tier}`;
       if (seenInTrack.has(bucket)) continue;
       seenInTrack.add(bucket);
-      const improves = localRank === null || audioTierRank(c.quality_tier) > localRank;
+      const improves =
+        localRank === null || audioTierRank(c.quality_tier) > localRank;
       const existing = sourceGroups.get(bucket);
       if (existing) {
         existing.count += 1;
@@ -423,7 +499,8 @@ export function buildCanonicalQualityPlan(
       best: {
         id: "best",
         label: "Automatic Best Quality",
-        details: "Selects the best discovered quality per track across platforms",
+        details:
+          "Selects the best discovered quality per track across platforms",
         isBest: true,
         lossless: false,
       },
@@ -454,10 +531,16 @@ export function buildCanonicalQualityPlan(
     );
 
   const sortedSources = [...sourceGroups.values()].sort(
-    (a, b) => b.tierRank - a.tierRank || b.count - a.count || a.platform.localeCompare(b.platform),
+    (a, b) =>
+      b.tierRank - a.tierRank ||
+      b.count - a.count ||
+      a.platform.localeCompare(b.platform),
   );
 
-  const torrentsByTier = new Map<TorrentTierResolution["tier"], TorrentTierResolution[]>();
+  const torrentsByTier = new Map<
+    TorrentTierResolution["tier"],
+    TorrentTierResolution[]
+  >();
   for (const res of torrentResolutions ?? []) {
     if (res.matched_count <= 0) continue;
     const list = torrentsByTier.get(res.tier) ?? [];
@@ -468,14 +551,17 @@ export function buildCanonicalQualityPlan(
   const options: CanonicalQualityOption[] = [];
   for (const src of sortedSources) {
     const tierSuffix = tierSuffixFor(src.tier);
-    const tierTorrents = src.platform === "torrent"
-      ? (torrentsByTier.get(src.tier as TorrentTierResolution["tier"]) ?? [])
-      : [];
+    const tierTorrents =
+      src.platform === "torrent"
+        ? (torrentsByTier.get(src.tier as TorrentTierResolution["tier"]) ?? [])
+        : [];
 
     if (src.platform === "torrent" && tierTorrents.length > 0) {
       tierTorrents.forEach((torrentRes, idx) => {
         const coverage =
-          totalCount > 1 ? `${torrentRes.matched_count}/${totalCount} tracks` : "Verified candidate";
+          totalCount > 1
+            ? `${torrentRes.matched_count}/${totalCount} tracks`
+            : "Verified candidate";
         const metaParts: string[] = [];
         if (anyHasLocalTier) {
           metaParts.push(
@@ -493,14 +579,17 @@ export function buildCanonicalQualityPlan(
         const size = formatByteSize(torrentRes.total_matched_bytes);
         if (size) metaParts.push(size);
         if (torrentRes.seeders != null) {
-          metaParts.push(`${torrentRes.seeders} seeder${torrentRes.seeders === 1 ? "" : "s"}`);
+          metaParts.push(
+            `${torrentRes.seeders} seeder${torrentRes.seeders === 1 ? "" : "s"}`,
+          );
         }
         if (torrentRes.provider) {
           metaParts.push(torrentRes.provider);
         }
-        const optId = idx === 0
-          ? `source:${src.platform}${tierSuffix}`
-          : `source:${src.platform}${tierSuffix || ":"}:${torrentRes.info_hash}`;
+        const optId =
+          idx === 0
+            ? `source:${src.platform}${tierSuffix}`
+            : `source:${src.platform}${tierSuffix || ":"}:${torrentRes.info_hash}`;
         options.push({
           id: optId,
           label: torrentQualityLabel(torrentRes),
@@ -515,7 +604,9 @@ export function buildCanonicalQualityPlan(
     }
 
     const coverage =
-      totalCount > 1 ? `${src.count}/${totalCount} tracks` : "Verified candidate";
+      totalCount > 1
+        ? `${src.count}/${totalCount} tracks`
+        : "Verified candidate";
     const metaParts: string[] = [];
     if (anyHasLocalTier) {
       metaParts.push(

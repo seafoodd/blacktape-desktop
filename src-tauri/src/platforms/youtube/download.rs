@@ -106,9 +106,14 @@ pub async fn parse_album(browse_url: &str) -> Result<AlbumDownload, String> {
                 .collect();
 
             if track_downloads.is_empty() {
-                return Err("The album was fetched successfully, but contained 0 tracks.".to_string());
+                return Err(
+                    "The album was fetched successfully, but contained 0 tracks.".to_string(),
+                );
             }
-            tracing::debug!(count = track_downloads.len(), "Extracted track downloads for YouTube album");
+            tracing::debug!(
+                count = track_downloads.len(),
+                "Extracted track downloads for YouTube album"
+            );
             Ok(AlbumDownload {
                 title,
                 artists,
@@ -153,7 +158,9 @@ async fn parse_album_innertube(browse_id: &str) -> Result<AlbumDownload, String>
         .send()
         .await
         .map_err(|e| e.without_url().to_string())?;
-    let bytes = crate::platforms::http::read_bytes_limited(resp, crate::platforms::http::PAGE_LIMIT).await?;
+    let bytes =
+        crate::platforms::http::read_bytes_limited(resp, crate::platforms::http::PAGE_LIMIT)
+            .await?;
     let json: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
     parse_innertube_album_json(&json)
 }
@@ -179,9 +186,16 @@ fn parse_duration_ms_str(s: &str) -> Option<u64> {
         Some(hours) => hours.parse::<u64>().ok()?,
         None => 0,
     };
-    if parts.next().is_some() { return None; }
-    let total = hours.checked_mul(3600)?.checked_add(mins.checked_mul(60)?)?.checked_add(secs)?;
-    if total == 0 { return None; }
+    if parts.next().is_some() {
+        return None;
+    }
+    let total = hours
+        .checked_mul(3600)?
+        .checked_add(mins.checked_mul(60)?)?
+        .checked_add(secs)?;
+    if total == 0 {
+        return None;
+    }
     total.checked_mul(1000)
 }
 
@@ -214,10 +228,11 @@ fn parse_innertube_album_json(json: &serde_json::Value) -> Result<AlbumDownload,
         .and_then(|h| h.get("subtitle"))
         .map(runs_text)
         .unwrap_or_default();
-    let release_year = subtitle
-        .split('•')
-        .map(str::trim)
-        .find_map(|part| (part.len() == 4).then(|| part.parse::<i32>().ok()).flatten());
+    let release_year = subtitle.split('•').map(str::trim).find_map(|part| {
+        (part.len() == 4)
+            .then(|| part.parse::<i32>().ok())
+            .flatten()
+    });
     if artists.is_empty() {
         for part in subtitle.split('•').map(str::trim) {
             if !part.is_empty()
@@ -238,7 +253,9 @@ fn parse_innertube_album_json(json: &serde_json::Value) -> Result<AlbumDownload,
     let external_cover_url = header
         .and_then(|h| {
             h.pointer("/thumbnail/musicThumbnailRenderer/thumbnail/thumbnails")
-                .or_else(|| h.pointer("/thumbnail/croppedSquareThumbnailRenderer/thumbnail/thumbnails"))
+                .or_else(|| {
+                    h.pointer("/thumbnail/croppedSquareThumbnailRenderer/thumbnail/thumbnails")
+                })
         })
         .and_then(|t| t.as_array())
         .and_then(|arr| arr.last())
@@ -523,6 +540,9 @@ mod tests {
         assert_eq!(album.tracks.len(), 1);
         assert_eq!(album.tracks[0].title, "You Know How We Do It");
         assert_eq!(album.tracks[0].duration_ms, Some(232_000));
-        assert_eq!(album.tracks[0].url, "https://music.youtube.com/watch?v=abc12345678");
+        assert_eq!(
+            album.tracks[0].url,
+            "https://music.youtube.com/watch?v=abc12345678"
+        );
     }
 }

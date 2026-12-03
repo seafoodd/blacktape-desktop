@@ -15,7 +15,13 @@ const MIN_MAJOR: u32 = 2;
 
 /// The version in `deno --version` output ("deno 2.7.7 (stable, release, x86_64-pc-windows-msvc)"). Pure.
 fn parse_version(output: &str) -> Option<(u32, u32, u32)> {
-    let version = output.lines().next()?.trim().strip_prefix("deno ")?.split_whitespace().next()?;
+    let version = output
+        .lines()
+        .next()?
+        .trim()
+        .strip_prefix("deno ")?
+        .split_whitespace()
+        .next()?;
     let mut parts = version.split('.').map(|p| p.parse::<u32>().ok());
     Some((parts.next()??, parts.next()??, parts.next()??))
 }
@@ -35,16 +41,24 @@ fn first_usable(
 /// Where a deno the user installed can be: on PATH, in deno's own install folder, or where distributions and
 /// Homebrew put it.
 fn system_candidates(os: &str) -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> =
-        std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
-    if let Some(home) = std::env::var_os(if os == "windows" { "USERPROFILE" } else { "HOME" }) {
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    if let Some(home) = std::env::var_os(if os == "windows" {
+        "USERPROFILE"
+    } else {
+        "HOME"
+    }) {
         dirs.push(PathBuf::from(home).join(".deno").join("bin"));
     }
     if os != "windows" {
         dirs.extend(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].map(PathBuf::from));
     }
     // a relative entry (".") would run whatever deno sits in the current folder
-    dirs.into_iter().filter(|dir| dir.is_absolute()).map(|dir| dir.join(binary_name(os))).collect()
+    dirs.into_iter()
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join(binary_name(os)))
+        .collect()
 }
 
 /// `deno --version` of the binary at `path`.
@@ -65,7 +79,13 @@ fn version_of(path: &Path) -> Option<(u32, u32, u32)> {
 fn system_deno() -> Option<&'static Path> {
     static FOUND: OnceLock<Option<PathBuf>> = OnceLock::new();
     FOUND
-        .get_or_init(|| first_usable(system_candidates(std::env::consts::OS), Path::is_file, version_of))
+        .get_or_init(|| {
+            first_usable(
+                system_candidates(std::env::consts::OS),
+                Path::is_file,
+                version_of,
+            )
+        })
         .as_deref()
 }
 
@@ -84,7 +104,10 @@ const DOWNLOAD_PREFIX: &str = "https://github.com/denoland/deno/releases/downloa
 
 /// Where the app keeps deno.
 pub fn get_path(app: &AppHandle) -> PathBuf {
-    let dir = app.path().resolve("", BaseDirectory::AppLocalData).unwrap_or_default();
+    let dir = app
+        .path()
+        .resolve("", BaseDirectory::AppLocalData)
+        .unwrap_or_default();
     dir.join(binary_name(std::env::consts::OS))
 }
 
@@ -130,7 +153,10 @@ pub fn runtime_args(app: &AppHandle) -> Vec<String> {
 
 fn runtime_args_for(deno: &Path) -> Vec<String> {
     if deno.is_file() {
-        vec!["--js-runtimes".to_string(), format!("deno:{}", deno.to_string_lossy())]
+        vec![
+            "--js-runtimes".to_string(),
+            format!("deno:{}", deno.to_string_lossy()),
+        ]
     } else {
         Vec::new()
     }
@@ -140,7 +166,9 @@ fn runtime_args_for(deno: &Path) -> Vec<String> {
 /// extracted by the paths the archive gives.
 fn binary_from_zip<R: Read + Seek>(zip: R, name: &str, out: &mut impl Write) -> Result<(), String> {
     let mut archive = zip::ZipArchive::new(zip).map_err(|e| e.to_string())?;
-    let mut entry = archive.by_name(name).map_err(|e| format!("{name} not found in the deno zip: {e}"))?;
+    let mut entry = archive
+        .by_name(name)
+        .map_err(|e| format!("{name} not found in the deno zip: {e}"))?;
     std::io::copy(&mut entry, out).map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -149,7 +177,8 @@ fn binary_from_zip<R: Read + Seek>(zip: R, name: &str, out: &mut impl Write) -> 
 fn unpack(zip: &Path, name: &str, dest: &Path) -> Result<(), String> {
     let file = fs::File::open(zip).map_err(|e| e.to_string())?;
     let mut out = fs::File::create(dest).map_err(|e| e.to_string())?;
-    let result = binary_from_zip(std::io::BufReader::new(file), name, &mut out).and_then(|()| out.sync_all().map_err(|e| e.to_string()));
+    let result = binary_from_zip(std::io::BufReader::new(file), name, &mut out)
+        .and_then(|()| out.sync_all().map_err(|e| e.to_string()));
     if result.is_err() {
         let _ = fs::remove_file(dest);
     }
@@ -166,9 +195,11 @@ fn stamp_path(app: &AppHandle) -> PathBuf {
 pub async fn check_and_update(app: &AppHandle, force: bool) -> Result<(), String> {
     use crate::download::tools::{self, Source, Tool};
     // the lookup starts `deno --version`: keep it off the async workers
-    let system = tauri::async_runtime::spawn_blocking(|| system_deno().map(|p| (p.to_path_buf(), system_version())))
-        .await
-        .map_err(|e| e.to_string())?;
+    let system = tauri::async_runtime::spawn_blocking(|| {
+        system_deno().map(|p| (p.to_path_buf(), system_version()))
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     if let Some((deno, version)) = system {
         tracing::info!(path = ?deno, "Using installed system deno");
         let own = get_path(app);
@@ -195,38 +226,68 @@ pub async fn check_and_update(app: &AppHandle, force: bool) -> Result<(), String
     let local_marker = fs::read_to_string(&version_file).unwrap_or_default();
     let files = [binary_path.clone()];
     if installed {
-        tools::found(app, Tool::Deno, tools::version_of_marker(&local_marker), Source::App, &files);
+        tools::found(
+            app,
+            Tool::Deno,
+            tools::version_of_marker(&local_marker),
+            Source::App,
+            &files,
+        );
         if !force && !tools::check_due(Tool::Deno, &stamp) {
-            tools::ready(app, Tool::Deno, tools::version_of_marker(&local_marker), Source::App, &files);
+            tools::ready(
+                app,
+                Tool::Deno,
+                tools::version_of_marker(&local_marker),
+                Source::App,
+                &files,
+            );
             return Ok(());
         }
     }
 
     let client = tools::http_client()?;
-    let release: GithubRelease =
-        tools::get_json(&client, "https://api.github.com/repos/denoland/deno/releases/latest").await?;
+    let release: GithubRelease = tools::get_json(
+        &client,
+        "https://api.github.com/repos/denoland/deno/releases/latest",
+    )
+    .await?;
     let tag = release.tag_name.trim();
     let marker = format!("{tag} {asset}");
     if !installed || local_marker.trim() != marker {
         tracing::info!(tag = %tag, "Installing deno");
         // the tag goes into a url path: only a plain version ("v2.9.8") is accepted
-        if !tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-') {
+        if !tag
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+        {
             return Err(format!("unexpected deno release tag {tag:?}"));
         }
         let url = format!("{DOWNLOAD_PREFIX}{tag}/{asset}");
         let sums = tools::get_text(&client, &format!("{url}.sha256sum")).await?;
-        let expected = sha256_in(&sums).ok_or_else(|| format!("no checksum in {asset}.sha256sum"))?;
+        let expected =
+            sha256_in(&sums).ok_or_else(|| format!("no checksum in {asset}.sha256sum"))?;
         let zip_path = binary_path.with_extension("zip.download");
-        tools::download(app, Tool::Deno, &client, &url, DOWNLOAD_PREFIX, &expected, &zip_path).await?;
+        tools::download(
+            app,
+            Tool::Deno,
+            &client,
+            &url,
+            DOWNLOAD_PREFIX,
+            &expected,
+            &zip_path,
+        )
+        .await?;
 
         // unpacked beside the binary and swapped in whole, so a failed install never leaves half a deno
         let partial = binary_path.with_extension("download");
         let name = binary_name(os);
         let (zip_for_unpack, partial_for_unpack) = (zip_path.clone(), partial.clone());
-        let unpacked = tauri::async_runtime::spawn_blocking(move || unpack(&zip_for_unpack, name, &partial_for_unpack))
-            .await
-            .map_err(|e| e.to_string())
-            .and_then(|r| r);
+        let unpacked = tauri::async_runtime::spawn_blocking(move || {
+            unpack(&zip_for_unpack, name, &partial_for_unpack)
+        })
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|r| r);
         let _ = fs::remove_file(&zip_path);
         unpacked?;
         tools::swap_in(&partial, &binary_path)?;
@@ -236,7 +297,13 @@ pub async fn check_and_update(app: &AppHandle, force: bool) -> Result<(), String
         tracing::info!("Deno install complete");
     }
     tools::mark_checked(&stamp);
-    tools::ready(app, Tool::Deno, tools::version_of_marker(&marker), Source::App, &files);
+    tools::ready(
+        app,
+        Tool::Deno,
+        tools::version_of_marker(&marker),
+        Source::App,
+        &files,
+    );
     Ok(())
 }
 
@@ -249,10 +316,22 @@ mod tests {
 
     #[test]
     fn every_desktop_platform_has_a_release_asset() {
-        assert_eq!(release_asset("linux", "x86_64"), Some("deno-x86_64-unknown-linux-gnu.zip"));
-        assert_eq!(release_asset("linux", "aarch64"), Some("deno-aarch64-unknown-linux-gnu.zip"));
-        assert_eq!(release_asset("windows", "x86_64"), Some("deno-x86_64-pc-windows-msvc.zip"));
-        assert_eq!(release_asset("macos", "aarch64"), Some("deno-aarch64-apple-darwin.zip"));
+        assert_eq!(
+            release_asset("linux", "x86_64"),
+            Some("deno-x86_64-unknown-linux-gnu.zip")
+        );
+        assert_eq!(
+            release_asset("linux", "aarch64"),
+            Some("deno-aarch64-unknown-linux-gnu.zip")
+        );
+        assert_eq!(
+            release_asset("windows", "x86_64"),
+            Some("deno-x86_64-pc-windows-msvc.zip")
+        );
+        assert_eq!(
+            release_asset("macos", "aarch64"),
+            Some("deno-aarch64-apple-darwin.zip")
+        );
         assert_eq!(release_asset("linux", "arm"), None);
     }
 
@@ -260,7 +339,10 @@ mod tests {
     fn version_is_read_from_deno_version_output() {
         let out = "deno 2.7.7 (stable, release, x86_64-pc-windows-msvc)\nv8 14.6.202.9-rusty\ntypescript 5.9.2\n";
         assert_eq!(parse_version(out), Some((2, 7, 7)));
-        assert_eq!(parse_version("deno 1.46.3 (release, x86_64-unknown-linux-gnu)"), Some((1, 46, 3)));
+        assert_eq!(
+            parse_version("deno 1.46.3 (release, x86_64-unknown-linux-gnu)"),
+            Some((1, 46, 3))
+        );
     }
 
     #[test]
@@ -280,7 +362,10 @@ mod tests {
             Some("/c/deno") => Some((2, 0, 0)),
             _ => Some((2, 9, 8)),
         };
-        assert_eq!(first_usable(candidates, exists, version), Some(PathBuf::from("/c/deno")));
+        assert_eq!(
+            first_usable(candidates, exists, version),
+            Some(PathBuf::from("/c/deno"))
+        );
     }
 
     #[test]
@@ -295,7 +380,9 @@ mod tests {
         let os = std::env::consts::OS;
         let candidates = system_candidates(os);
         assert!(candidates.iter().all(|p| p.is_absolute()), "{candidates:?}");
-        assert!(candidates.iter().all(|p| p.file_name() == Some(binary_name(os).as_ref())));
+        assert!(candidates
+            .iter()
+            .all(|p| p.file_name() == Some(binary_name(os).as_ref())));
         #[cfg(unix)]
         assert!(candidates.contains(&PathBuf::from("/usr/bin/deno")));
     }
@@ -328,13 +415,21 @@ mod tests {
         let deno = dir.path().join("deno");
         assert!(runtime_args_for(&deno).is_empty());
         fs::write(&deno, b"").unwrap();
-        assert_eq!(runtime_args_for(&deno), ["--js-runtimes".to_string(), format!("deno:{}", deno.display())]);
+        assert_eq!(
+            runtime_args_for(&deno),
+            [
+                "--js-runtimes".to_string(),
+                format!("deno:{}", deno.display())
+            ]
+        );
     }
 
     fn zip_with(entries: &[(&str, &[u8])]) -> Vec<u8> {
         let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         for (name, data) in entries {
-            writer.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            writer
+                .start_file(*name, zip::write::SimpleFileOptions::default())
+                .unwrap();
             writer.write_all(data).unwrap();
         }
         writer.finish().unwrap().into_inner()

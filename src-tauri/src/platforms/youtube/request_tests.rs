@@ -35,7 +35,10 @@ async fn response_server(responses: Vec<&'static [u8]>) -> (String, JoinHandle<(
 }
 
 fn loopback_client() -> reqwest::Client {
-    reqwest::Client::builder().no_proxy().build().expect("client should build")
+    reqwest::Client::builder()
+        .no_proxy()
+        .build()
+        .expect("client should build")
 }
 
 #[tokio::test]

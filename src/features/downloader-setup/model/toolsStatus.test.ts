@@ -65,7 +65,9 @@ describe("isSettingUp", () => {
   });
 
   it("is false for an unsupported tool", () => {
-    expect(isSettingUp(tool({ phase: "unsupported", usable: false }))).toBe(false);
+    expect(isSettingUp(tool({ phase: "unsupported", usable: false }))).toBe(
+      false,
+    );
   });
 
   it("is true while checking a tool that is not usable yet", () => {
@@ -73,11 +75,15 @@ describe("isSettingUp", () => {
   });
 
   it("is true while downloading a tool that is not usable yet", () => {
-    expect(isSettingUp(tool({ phase: "downloading", usable: false }))).toBe(true);
+    expect(isSettingUp(tool({ phase: "downloading", usable: false }))).toBe(
+      true,
+    );
   });
 
   it("is false while downloading an update to a tool that is already usable", () => {
-    expect(isSettingUp(tool({ phase: "downloading", usable: true }))).toBe(false);
+    expect(isSettingUp(tool({ phase: "downloading", usable: true }))).toBe(
+      false,
+    );
   });
 });
 
@@ -100,8 +106,18 @@ describe("bannerState", () => {
 
   it("sums the downloaded bytes and totals of tools being set up", () => {
     const status = all({
-      ytDlp: tool({ phase: "downloading", usable: false, downloaded: 2 * MB, total: 3 * MB }),
-      deno: tool({ phase: "downloading", usable: false, downloaded: 1 * MB, total: 5 * MB }),
+      ytDlp: tool({
+        phase: "downloading",
+        usable: false,
+        downloaded: 2 * MB,
+        total: 3 * MB,
+      }),
+      deno: tool({
+        phase: "downloading",
+        usable: false,
+        downloaded: 1 * MB,
+        total: 5 * MB,
+      }),
     });
     expect(bannerState(status)).toEqual({
       kind: "settingUp",
@@ -112,8 +128,18 @@ describe("bannerState", () => {
 
   it("has a null total when one tool being set up has no total", () => {
     const status = all({
-      ytDlp: tool({ phase: "downloading", usable: false, downloaded: 2 * MB, total: null }),
-      deno: tool({ phase: "downloading", usable: false, downloaded: 1 * MB, total: 5 * MB }),
+      ytDlp: tool({
+        phase: "downloading",
+        usable: false,
+        downloaded: 2 * MB,
+        total: null,
+      }),
+      deno: tool({
+        phase: "downloading",
+        usable: false,
+        downloaded: 1 * MB,
+        total: 5 * MB,
+      }),
     });
     expect(bannerState(status)).toEqual({
       kind: "settingUp",
@@ -124,7 +150,12 @@ describe("bannerState", () => {
 
   it("does not show the banner for an update to a usable tool", () => {
     const status = all({
-      ytDlp: tool({ phase: "downloading", usable: true, downloaded: 2 * MB, total: 3 * MB }),
+      ytDlp: tool({
+        phase: "downloading",
+        usable: true,
+        downloaded: 2 * MB,
+        total: 3 * MB,
+      }),
     });
     expect(bannerState(status)).toBeNull();
   });
@@ -133,7 +164,10 @@ describe("bannerState", () => {
     const status = all({
       ytDlp: tool({ phase: "failed", usable: false, error: "network down" }),
     });
-    expect(bannerState(status)).toEqual({ kind: "failed", error: "network down" });
+    expect(bannerState(status)).toEqual({
+      kind: "failed",
+      error: "network down",
+    });
   });
 
   it("shows no banner when only deno failed", () => {
@@ -152,19 +186,21 @@ describe("bannerText", () => {
   });
 
   it("shows the downloaded and total sizes joined by a slash", () => {
-    expect(bannerText({ kind: "settingUp", downloaded: 4.2 * MB, total: 38 * MB })).toBe(
-      "Setting up the downloader… 4.2 MB / 38 MB",
-    );
+    expect(
+      bannerText({ kind: "settingUp", downloaded: 4.2 * MB, total: 38 * MB }),
+    ).toBe("Setting up the downloader… 4.2 MB / 38 MB");
   });
 
   it("shows only the downloaded size when the total is unknown", () => {
-    expect(bannerText({ kind: "settingUp", downloaded: 4.2 * MB, total: null })).toBe(
-      "Setting up the downloader… 4.2 MB",
-    );
+    expect(
+      bannerText({ kind: "settingUp", downloaded: 4.2 * MB, total: null }),
+    ).toBe("Setting up the downloader… 4.2 MB");
   });
 
   it("includes the error when setup failed", () => {
-    expect(bannerText({ kind: "failed", error: "network down" })).toContain("network down");
+    expect(bannerText({ kind: "failed", error: "network down" })).toContain(
+      "network down",
+    );
   });
 });
 
@@ -176,18 +212,34 @@ describe("toolStatusText", () => {
   });
 
   it("says it is checking when the tool is not usable yet", () => {
-    expect(toolStatusText(tool({ phase: "checking", usable: false }))).toBe("Checking…");
+    expect(toolStatusText(tool({ phase: "checking", usable: false }))).toBe(
+      "Checking…",
+    );
   });
 
   it("shows progress with the total while downloading", () => {
     expect(
-      toolStatusText(tool({ phase: "downloading", usable: false, downloaded: 4.2 * MB, total: 38 * MB })),
+      toolStatusText(
+        tool({
+          phase: "downloading",
+          usable: false,
+          downloaded: 4.2 * MB,
+          total: 38 * MB,
+        }),
+      ),
     ).toBe("Downloading… 4.2 MB / 38 MB");
   });
 
   it("shows progress without a total when the total is unknown", () => {
     expect(
-      toolStatusText(tool({ phase: "downloading", usable: false, downloaded: 4.2 * MB, total: null })),
+      toolStatusText(
+        tool({
+          phase: "downloading",
+          usable: false,
+          downloaded: 4.2 * MB,
+          total: null,
+        }),
+      ),
     ).toBe("Downloading… 4.2 MB");
   });
 
@@ -198,25 +250,27 @@ describe("toolStatusText", () => {
   });
 
   it("says the downloaded copy is ready", () => {
-    expect(toolStatusText(tool({ phase: "ready", source: "app" }))).toBe("Ready");
+    expect(toolStatusText(tool({ phase: "ready", source: "app" }))).toBe(
+      "Ready",
+    );
   });
 
   it("says an update failed when a usable tool fails", () => {
-    expect(toolStatusText(tool({ phase: "failed", usable: true, error: "boom" }))).toBe(
-      "Update failed: boom",
-    );
+    expect(
+      toolStatusText(tool({ phase: "failed", usable: true, error: "boom" })),
+    ).toBe("Update failed: boom");
   });
 
   it("says setup failed when a tool that is not usable fails", () => {
-    expect(toolStatusText(tool({ phase: "failed", usable: false, error: "boom" }))).toBe(
-      "Setup failed: boom",
-    );
+    expect(
+      toolStatusText(tool({ phase: "failed", usable: false, error: "boom" })),
+    ).toBe("Setup failed: boom");
   });
 
   it("falls back to an unknown error when a failed tool has no error text", () => {
-    expect(toolStatusText(tool({ phase: "failed", usable: false, error: null }))).toBe(
-      "Setup failed: unknown error",
-    );
+    expect(
+      toolStatusText(tool({ phase: "failed", usable: false, error: null })),
+    ).toBe("Setup failed: unknown error");
   });
 
   it("says the tool is not available for this computer when unsupported", () => {
@@ -229,13 +283,17 @@ describe("toolStatusText", () => {
 describe("toolDetails", () => {
   it("joins version, who installed it and size", () => {
     expect(
-      toolDetails(tool({ version: "2026.10.26", source: "app", size: 22 * MB })),
+      toolDetails(
+        tool({ version: "2026.10.26", source: "app", size: 22 * MB }),
+      ),
     ).toBe("2026.10.26 · downloaded by Blacktape · 22 MB");
   });
 
   it("shows a system install without a size", () => {
     expect(
-      toolDetails(tool({ version: "2026.10.26", source: "system", size: 22 * MB })),
+      toolDetails(
+        tool({ version: "2026.10.26", source: "system", size: 22 * MB }),
+      ),
     ).toBe("2026.10.26 · installed on your system");
   });
 
@@ -254,7 +312,9 @@ describe("anyBusy", () => {
   });
 
   it("is true while a tool is checking", () => {
-    expect(anyBusy(all({ deno: tool({ phase: "checking", usable: true }) }))).toBe(true);
+    expect(
+      anyBusy(all({ deno: tool({ phase: "checking", usable: true }) })),
+    ).toBe(true);
   });
 
   it("is true while a tool is downloading", () => {
@@ -264,7 +324,9 @@ describe("anyBusy", () => {
   });
 
   it("is false when a tool has failed and nothing is in progress", () => {
-    expect(anyBusy(all({ ytDlp: tool({ phase: "failed", usable: false }) }))).toBe(false);
+    expect(
+      anyBusy(all({ ytDlp: tool({ phase: "failed", usable: false }) })),
+    ).toBe(false);
   });
 });
 
@@ -278,12 +340,16 @@ describe("anyFailed", () => {
   });
 
   it("is true when any tool has failed", () => {
-    expect(anyFailed(all({ deno: tool({ phase: "failed", usable: true, error: "x" }) }))).toBe(
-      true,
-    );
+    expect(
+      anyFailed(
+        all({ deno: tool({ phase: "failed", usable: true, error: "x" }) }),
+      ),
+    ).toBe(true);
   });
 
   it("is false for an unsupported tool", () => {
-    expect(anyFailed(all({ ffmpeg: tool({ phase: "unsupported", usable: false }) }))).toBe(false);
+    expect(
+      anyFailed(all({ ffmpeg: tool({ phase: "unsupported", usable: false }) })),
+    ).toBe(false);
   });
 });

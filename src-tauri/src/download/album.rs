@@ -1,12 +1,12 @@
 use super::source_selection::{candidate_improves_local, pick_candidate_entry_for_tier};
 use super::ytdlp;
-use crate::platforms::soundcloud::download as soundcloud;
 use crate::db::db::Database;
-use crate::platforms::soundcloud::download::SkippedTrack;
 use crate::download::types::{
     AlbumDownload, AlbumMetaEvent, DownloadResult, ProgressEvent, TrackDownload, TrackMetaItem,
 };
 use crate::library_index::sources::build_album_source;
+use crate::platforms::soundcloud::download as soundcloud;
+use crate::platforms::soundcloud::download::SkippedTrack;
 use crate::types::Platform;
 use crate::utils::{remove_empty_parents_up_to, sanitize_fs};
 use std::collections::HashMap;
@@ -18,16 +18,31 @@ use tauri::{AppHandle, Emitter, Manager};
 #[cfg(test)]
 fn select_tracks(tracks: Vec<TrackDownload>, selected: &[String]) -> Vec<TrackDownload> {
     let positions = selected_track_positions(&tracks, &[], selected);
-    tracks.into_iter().enumerate().filter_map(|(index, track)| positions.contains(&index).then_some(track)).collect()
+    tracks
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, track)| positions.contains(&index).then_some(track))
+        .collect()
 }
 
 fn selected_track_positions(
-    tracks: &[TrackDownload], canonical_urls: &[String], selected: &[String],
+    tracks: &[TrackDownload],
+    canonical_urls: &[String],
+    selected: &[String],
 ) -> std::collections::HashSet<usize> {
-    tracks.iter().enumerate().filter_map(|(index, track)| {
-        let original = canonical_urls.get(index).map_or(track.url.as_str(), String::as_str);
-        selected.iter().any(|url| !url.is_empty() && same_page(url, original)).then_some(index)
-    }).collect()
+    tracks
+        .iter()
+        .enumerate()
+        .filter_map(|(index, track)| {
+            let original = canonical_urls
+                .get(index)
+                .map_or(track.url.as_str(), String::as_str);
+            selected
+                .iter()
+                .any(|url| !url.is_empty() && same_page(url, original))
+                .then_some(index)
+        })
+        .collect()
 }
 
 fn same_page(a: &str, b: &str) -> bool {
@@ -36,25 +51,41 @@ fn same_page(a: &str, b: &str) -> bool {
 }
 
 fn selected_album_positions(
-    tracks: &[TrackDownload], canonical_urls: &[String], selected: Option<&[String]>,
-    source_url: &str, target: Option<&crate::download::types::LibraryAlbumTarget>,
+    tracks: &[TrackDownload],
+    canonical_urls: &[String],
+    selected: Option<&[String]>,
+    source_url: &str,
+    target: Option<&crate::download::types::LibraryAlbumTarget>,
 ) -> Result<Option<std::collections::HashSet<usize>>, String> {
     // Only concrete MusicBrainz editions have stable raw positions. Platform previews may
     // insert unavailable rows; synthetic canonical pages likewise retain URL-based selection.
     if let Some(target) = target {
-        if source_url.starts_with("canonical:rg:") || source_url.strip_prefix("canonical:")
-            .is_some_and(|id| uuid::Uuid::parse_str(id).is_ok()) {
-            return target.selected_positions(source_url, tracks.len()).map(Some);
+        if source_url.starts_with("canonical:rg:")
+            || source_url
+                .strip_prefix("canonical:")
+                .is_some_and(|id| uuid::Uuid::parse_str(id).is_ok())
+        {
+            return target
+                .selected_positions(source_url, tracks.len())
+                .map(Some);
         }
     }
     Ok(selected.map(|urls| selected_track_positions(tracks, canonical_urls, urls)))
 }
 
 fn linked_album_directory(root: &Path, files: &[&Path]) -> Result<Option<PathBuf>, String> {
-    let Some(parent) = files.first().and_then(|file| file.parent()) else { return Ok(None) };
-    let canonical_root = root.canonicalize().map_err(|e| format!("Invalid library folder: {e}"))?;
-    let canonical_parent = parent.canonicalize().map_err(|e| format!("Invalid album folder: {e}"))?;
-    let same_parent = files.iter().all(|file| file.parent().and_then(|p| p.canonicalize().ok()).as_ref() == Some(&canonical_parent));
+    let Some(parent) = files.first().and_then(|file| file.parent()) else {
+        return Ok(None);
+    };
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|e| format!("Invalid library folder: {e}"))?;
+    let canonical_parent = parent
+        .canonicalize()
+        .map_err(|e| format!("Invalid album folder: {e}"))?;
+    let same_parent = files.iter().all(|file| {
+        file.parent().and_then(|p| p.canonicalize().ok()).as_ref() == Some(&canonical_parent)
+    });
     // Validate canonical paths, but retain the library's path spelling. Windows canonicalization
     // adds a \\?\ prefix; persisting that would give a subsequent scan a different DB path key.
     Ok((canonical_parent.starts_with(canonical_root) && same_parent).then(|| parent.to_path_buf()))
@@ -86,11 +117,15 @@ pub fn without_owned(
             selected_candidate_idx: 0,
         })
         .collect();
-    let missing: Vec<String> = crate::library_index::sources::compute_missing(platform, album_artist, &infos, index)
+    let missing: Vec<String> =
+        crate::library_index::sources::compute_missing(platform, album_artist, &infos, index)
+            .into_iter()
+            .map(|t| t.url)
+            .collect();
+    tracks
         .into_iter()
-        .map(|t| t.url)
-        .collect();
-    tracks.into_iter().filter(|t| missing.contains(&t.url)).collect()
+        .filter(|t| missing.contains(&t.url))
+        .collect()
 }
 
 /// Builds the library index (songs of the library) from the database.
@@ -180,7 +215,8 @@ pub(crate) fn apply_candidate_to_track(
 ) -> Option<crate::metadata::types::AudioQualityTier> {
     use crate::metadata::types::AudioSource;
 
-    let (chosen_idx, _, _) = pick_candidate_entry_for_tier(candidates, preferred_format, selected_idx)?;
+    let (chosen_idx, _, _) =
+        pick_candidate_entry_for_tier(candidates, preferred_format, selected_idx)?;
     let chosen = &candidates[chosen_idx];
     let http_urls: Vec<String> = candidates
         .iter()
@@ -253,27 +289,43 @@ fn torrent_alternatives(
 ) -> Vec<crate::download::types::TorrentTarget> {
     use crate::metadata::types::AudioSource;
     let chosen = &candidates[chosen_idx];
-    let AudioSource::Torrent { info_hash: chosen_hash, .. } = &chosen.source else {
+    let AudioSource::Torrent {
+        info_hash: chosen_hash,
+        ..
+    } = &chosen.source
+    else {
         return Vec::new();
     };
     let mut seen = std::collections::HashSet::from([chosen_hash.as_str()]);
-    candidates.iter().filter_map(|candidate| {
-        let AudioSource::Torrent { info_hash, magnet_uri, file_index, file_path, file_size, .. } = &candidate.source else {
-            return None;
-        };
-        if candidate.quality_tier != chosen.quality_tier || !seen.insert(info_hash) {
-            return None;
-        }
-        Some(crate::download::types::TorrentTarget {
-            info_hash: info_hash.clone(),
-            magnet_uri: magnet_uri.clone(),
-            file_index: *file_index,
-            file_path: file_path.clone(),
-            file_size: *file_size,
-            quality_tier: candidate.quality_tier,
-            alternatives: Vec::new(),
+    candidates
+        .iter()
+        .filter_map(|candidate| {
+            let AudioSource::Torrent {
+                info_hash,
+                magnet_uri,
+                file_index,
+                file_path,
+                file_size,
+                ..
+            } = &candidate.source
+            else {
+                return None;
+            };
+            if candidate.quality_tier != chosen.quality_tier || !seen.insert(info_hash) {
+                return None;
+            }
+            Some(crate::download::types::TorrentTarget {
+                info_hash: info_hash.clone(),
+                magnet_uri: magnet_uri.clone(),
+                file_index: *file_index,
+                file_path: file_path.clone(),
+                file_size: *file_size,
+                quality_tier: candidate.quality_tier,
+                alternatives: Vec::new(),
+            })
         })
-    }).take(5).collect()
+        .take(5)
+        .collect()
 }
 
 pub fn apply_download_overrides(
@@ -322,9 +374,20 @@ pub fn apply_download_overrides_with_format(
     if let Some(ref track_overrides) = overrides.tracks {
         for ov in track_overrides {
             let index = match &ov.original_url {
-                Some(url) => ov.index
-                    .filter(|&index| album_info.tracks.get(index).is_some_and(|track| same_page(&track.url, url)))
-                    .or_else(|| album_info.tracks.iter().position(|track| same_page(&track.url, url))),
+                Some(url) => ov
+                    .index
+                    .filter(|&index| {
+                        album_info
+                            .tracks
+                            .get(index)
+                            .is_some_and(|track| same_page(&track.url, url))
+                    })
+                    .or_else(|| {
+                        album_info
+                            .tracks
+                            .iter()
+                            .position(|track| same_page(&track.url, url))
+                    }),
                 None => ov.index,
             };
             let Some(idx) = index else {
@@ -362,10 +425,17 @@ pub fn apply_download_overrides_with_format(
     }
 }
 
-type UpgradeCacheMap = std::collections::HashMap<Vec<i64>, (Vec<Vec<crate::metadata::types::AudioCandidate>>, std::time::Instant)>;
+type UpgradeCacheMap = std::collections::HashMap<
+    Vec<i64>,
+    (
+        Vec<Vec<crate::metadata::types::AudioCandidate>>,
+        std::time::Instant,
+    ),
+>;
 
 fn upgrade_candidate_cache() -> &'static std::sync::Mutex<UpgradeCacheMap> {
-    static CACHE: std::sync::OnceLock<std::sync::Mutex<UpgradeCacheMap>> = std::sync::OnceLock::new();
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<UpgradeCacheMap>> =
+        std::sync::OnceLock::new();
     CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
 }
 
@@ -411,9 +481,13 @@ async fn resolve_upgrade_candidates_cached(
 
     let cache_key: Vec<i64> = ordered_songs.iter().filter_map(|s| s.id).collect();
     if !cache_key.is_empty() {
-        let guard = upgrade_candidate_cache().lock().unwrap_or_else(|e| e.into_inner());
+        let guard = upgrade_candidate_cache()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some((cached, at)) = guard.get(&cache_key) {
-            if at.elapsed() < std::time::Duration::from_secs(300) && cached.len() == ordered_songs.len() {
+            if at.elapsed() < std::time::Duration::from_secs(300)
+                && cached.len() == ordered_songs.len()
+            {
                 return cached.clone();
             }
         }
@@ -442,7 +516,10 @@ async fn resolve_upgrade_candidates_cached(
     let mut unresolved_indices: Vec<usize> = Vec::new();
 
     for (idx, song) in ordered_songs.iter().enumerate() {
-        let track_num = song.track_number.map(|n| n.max(0) as u32).unwrap_or((idx + 1) as u32);
+        let track_num = song
+            .track_number
+            .map(|n| n.max(0) as u32)
+            .unwrap_or((idx + 1) as u32);
         let disc_num = song.disc_number.map(|n| n.max(1) as u32);
         let mut candidates = if let Some(ref at) = album_tracks {
             crate::resolver::match_album_platform_candidates(
@@ -495,11 +572,16 @@ async fn resolve_upgrade_candidates_cached(
     }
 
     if !cache_key.is_empty() {
-        let mut guard = upgrade_candidate_cache().lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = upgrade_candidate_cache()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         if guard.len() > 64 {
             guard.clear();
         }
-        guard.insert(cache_key, (per_song_candidates.clone(), std::time::Instant::now()));
+        guard.insert(
+            cache_key,
+            (per_song_candidates.clone(), std::time::Instant::now()),
+        );
     }
 
     per_song_candidates
@@ -524,7 +606,8 @@ pub async fn probe_upgrade_candidates(
                 .or(song.source_url.clone())
                 .unwrap_or_default();
             let file_exists = Path::new(&song.path).exists();
-            let note = file_exists.then(|| format!("local_tier:{}", quality_tier_slug(song.quality_tier)));
+            let note =
+                file_exists.then(|| format!("local_tier:{}", quality_tier_slug(song.quality_tier)));
             crate::download::album_preview::AlbumTrackInfo {
                 index: idx,
                 title: song.title,
@@ -600,7 +683,11 @@ async fn build_bulk_upgrade_album(
     let per_song_candidates = resolve_upgrade_candidates_cached(&ordered_songs).await;
     let override_by_idx: HashMap<usize, &crate::download::types::TrackOverride> = overrides
         .and_then(|o| o.tracks.as_ref())
-        .map(|list| list.iter().filter_map(|ov| ov.index.map(|i| (i, ov))).collect())
+        .map(|list| {
+            list.iter()
+                .filter_map(|ov| ov.index.map(|i| (i, ov)))
+                .collect()
+        })
         .unwrap_or_default();
 
     let mut tracks = Vec::with_capacity(ordered_songs.len());
@@ -611,7 +698,9 @@ async fn build_bulk_upgrade_album(
         if let Some(ov) = override_by_idx.get(&idx) {
             if let Some(ref ov_cands) = ov.candidates {
                 for cand in ov_cands {
-                    let already = candidates.iter().any(|existing| existing.source == cand.source);
+                    let already = candidates
+                        .iter()
+                        .any(|existing| existing.source == cand.source);
                     if !already {
                         candidates.push(cand.clone());
                     }
@@ -678,7 +767,10 @@ async fn build_bulk_upgrade_album(
     }
 
     if tracks.is_empty() && skipped_same_quality == 0 {
-        return Err("Could not find matching streams on YouTube, Bandcamp, or SoundCloud for upgrade.".to_string());
+        return Err(
+            "Could not find matching streams on YouTube, Bandcamp, or SoundCloud for upgrade."
+                .to_string(),
+        );
     }
 
     if let Some(registry) = app_handle.try_state::<crate::download::TaskRegistry>() {
@@ -781,7 +873,8 @@ pub async fn process_album_url(
             .iter()
             .any(|d| d.tracks.iter().any(|t| t.candidates.is_empty()));
         if needs_resolution {
-            let complete = crate::resolver::resolve_release_candidates(&mut canonical, None, url).await;
+            let complete =
+                crate::resolver::resolve_release_candidates(&mut canonical, None, url).await;
             crate::resolver::persist_complete_release(&client, &canonical, complete).await;
         }
 
@@ -804,10 +897,13 @@ pub async fn process_album_url(
                     fallback_urls: Vec::new(),
                     ..Default::default()
                 };
-                canonical_urls.push(t.candidates.get(t.selected_candidate_idx)
-                    .or_else(|| t.candidates.first())
-                    .map(|candidate| candidate.source.primary_url().to_string())
-                    .unwrap_or_default());
+                canonical_urls.push(
+                    t.candidates
+                        .get(t.selected_candidate_idx)
+                        .or_else(|| t.candidates.first())
+                        .map(|candidate| candidate.source.primary_url().to_string())
+                        .unwrap_or_default(),
+                );
                 let _ = apply_candidate_to_track(
                     &mut td,
                     &t.candidates,
@@ -836,9 +932,15 @@ pub async fn process_album_url(
         album
     };
 
-    let target = task_overrides.as_ref().and_then(|o| o.library_album.as_ref());
-    if is_upgrade && target.is_some() { return Err("A linked album target cannot be used for a song upgrade.".into()); }
-    let selected_positions = if is_upgrade { None } else {
+    let target = task_overrides
+        .as_ref()
+        .and_then(|o| o.library_album.as_ref());
+    if is_upgrade && target.is_some() {
+        return Err("A linked album target cannot be used for a song upgrade.".into());
+    }
+    let selected_positions = if is_upgrade {
+        None
+    } else {
         selected_album_positions(&album_info.tracks, &canonical_urls, selected, url, target)?
     };
     if !is_upgrade {
@@ -870,11 +972,20 @@ pub async fn process_album_url(
 
     // Resolve the destination from library data, never from a client-supplied filesystem path.
     let mut linked_target_dir = None;
-    if let Some(target) = task_overrides.as_ref().and_then(|o| o.library_album.as_ref()) {
+    if let Some(target) = task_overrides
+        .as_ref()
+        .and_then(|o| o.library_album.as_ref())
+    {
         let db = app_handle.state::<tokio::sync::Mutex<Database>>();
-        let albums = db.lock().await.get_artist_albums(&target.album_artist).await
+        let albums = db
+            .lock()
+            .await
+            .get_artist_albums(&target.album_artist)
+            .await
             .map_err(|e| format!("Could not read the destination album: {e}"))?;
-        let existing = albums.iter().find(|a| a.title == target.album)
+        let existing = albums
+            .iter()
+            .find(|a| a.title == target.album)
             .ok_or("The destination album no longer exists. Reopen the artist page.")?;
         let paths: Vec<&Path> = existing.songs.iter().map(|s| Path::new(&s.path)).collect();
         linked_target_dir = linked_album_directory(&root_library_dir, &paths)?;
@@ -895,13 +1006,17 @@ pub async fn process_album_url(
     }
     if !is_upgrade {
         if let Some(positions) = selected_positions {
-            tracks = tracks.into_iter().enumerate().filter_map(|(index, track)|
-                positions.contains(&index).then_some(track)
-            ).collect();
+            tracks = tracks
+                .into_iter()
+                .enumerate()
+                .filter_map(|(index, track)| positions.contains(&index).then_some(track))
+                .collect();
             if tracks.is_empty() {
                 return Err("None of the selected tracks was found in the album.".into());
             }
-        } else if let Some(index) = library_index(app_handle, &album_info.album_artist, &album_info.title).await {
+        } else if let Some(index) =
+            library_index(app_handle, &album_info.album_artist, &album_info.title).await
+        {
             // A whole-album download only fetches what the library does not have yet.
             tracks = without_owned(platform, &album_info.album_artist, tracks, &index);
             if tracks.is_empty() {
@@ -914,13 +1029,29 @@ pub async fn process_album_url(
         if let Some(registry) = &task_registry_opt {
             if registry.uses_automatic_quality(task_id).await {
                 super::discovery::discover_automatic_sources(
-                    app_handle, task_id, &album_info.album_artist, &album_info.title, &mut tracks,
-                    |_, track| track.torrent_target.is_some() || task_overrides.as_ref()
-                        .and_then(|overrides| overrides.tracks.as_ref())
-                        .is_some_and(|overrides| overrides.iter().any(|item| item.index == track.source_track_index &&
-                            item.candidates.as_ref().is_some_and(|candidates| !candidates.is_empty()))),
+                    app_handle,
+                    task_id,
+                    &album_info.album_artist,
+                    &album_info.title,
+                    &mut tracks,
+                    |_, track| {
+                        track.torrent_target.is_some()
+                            || task_overrides
+                                .as_ref()
+                                .and_then(|overrides| overrides.tracks.as_ref())
+                                .is_some_and(|overrides| {
+                                    overrides.iter().any(|item| {
+                                        item.index == track.source_track_index
+                                            && item
+                                                .candidates
+                                                .as_ref()
+                                                .is_some_and(|candidates| !candidates.is_empty())
+                                    })
+                                })
+                    },
                     effective_format.as_deref().unwrap_or("best"),
-                ).await;
+                )
+                .await;
             }
         }
     }
@@ -1120,7 +1251,8 @@ pub async fn process_album_url(
     let task_staging = crate::torrent::download::torrent_staging_dir(&torrent_staging, task_id);
     let _staging = crate::torrent::download::TorrentStagingCleanup(task_staging);
 
-    let from_torrent = super::youtube_sign_in::is_torrent_download(effective_format.as_deref(), &tracks);
+    let from_torrent =
+        super::youtube_sign_in::is_torrent_download(effective_format.as_deref(), &tracks);
 
     let producer = async {
         let mut transfer_err: Option<String> = None;
@@ -1159,21 +1291,17 @@ pub async fn process_album_url(
             let skipped = super::youtube_sign_in::leave_out_youtube_unless_signed_in(
                 &mut http_tracks,
                 super::youtube_sign_in::has_session(app_handle),
-            ).await;
+            )
+            .await;
             if skipped > 0 {
-                transfer_err.get_or_insert_with(|| super::youtube_sign_in::skipped_message(skipped));
+                transfer_err
+                    .get_or_insert_with(|| super::youtube_sign_in::skipped_message(skipped));
             }
         }
 
         let download_res = if !http_tracks.is_empty() {
-            ytdlp::download_batch_streaming(
-                app_handle,
-                &http_tracks,
-                output_dir,
-                task_id,
-                Some(tx),
-            )
-            .await
+            ytdlp::download_batch_streaming(app_handle, &http_tracks, output_dir, task_id, Some(tx))
+                .await
         } else {
             drop(tx);
             match transfer_err.as_ref() {
@@ -1220,13 +1348,20 @@ fn discard_album_folder(target_dir: &Path, root_dir: &Path) {
     }
 }
 
-fn torrent_transfer_error(result: &crate::torrent::download::TorrentTransferResult) -> Option<String> {
+fn torrent_transfer_error(
+    result: &crate::torrent::download::TorrentTransferResult,
+) -> Option<String> {
     let failed_count = result.failed_tracks.len();
     if failed_count == 0 {
         return None;
     }
-    let reason = result.failure.as_deref().unwrap_or("Some torrent files could not be downloaded.");
-    Some(format!("{reason} {failed_count} track(s) failed. Completed tracks were kept."))
+    let reason = result
+        .failure
+        .as_deref()
+        .unwrap_or("Some torrent files could not be downloaded.");
+    Some(format!(
+        "{reason} {failed_count} track(s) failed. Completed tracks were kept."
+    ))
 }
 
 pub async fn download_album_cover(url: &str, output_dir: &Path) -> Result<(), String> {
@@ -1259,7 +1394,11 @@ mod tests {
             title: "The Album".to_string(),
             artists: vec!["Artist".to_string()],
             album_artist: "Artist".to_string(),
-            tracks: urls.iter().enumerate().map(|(i, u)| track(u, i as i32 + 1)).collect(),
+            tracks: urls
+                .iter()
+                .enumerate()
+                .map(|(i, u)| track(u, i as i32 + 1))
+                .collect(),
             genres: None,
             release_year: Some(2020),
             external_cover_url: Some("https://img/c.jpg".to_string()),
@@ -1276,8 +1415,15 @@ mod tests {
     async fn write_album_source_stores_the_whole_album() {
         let db = db_with_schema().await;
         let url = "https://a.bandcamp.com/album/the-album";
-        let album = album_of(&["https://a.bandcamp.com/track/1", "https://a.bandcamp.com/track/2"]);
-        assert!(write_album_source(&db, Platform::Bandcamp, url, &album, &[], 42).await.unwrap());
+        let album = album_of(&[
+            "https://a.bandcamp.com/track/1",
+            "https://a.bandcamp.com/track/2",
+        ]);
+        assert!(
+            write_album_source(&db, Platform::Bandcamp, url, &album, &[], 42)
+                .await
+                .unwrap()
+        );
 
         let row = db
             .get_album_source_by_key(&normalize_url_key(url).unwrap())
@@ -1298,10 +1444,26 @@ mod tests {
     async fn write_album_source_updates_the_row_on_a_second_download() {
         let db = db_with_schema().await;
         let url = "https://a.bandcamp.com/album/the-album";
-        write_album_source(&db, Platform::Bandcamp, url, &album_of(&["https://u/1"]), &[], 1).await.unwrap();
-        write_album_source(&db, Platform::Bandcamp, url, &album_of(&["https://u/1", "https://u/2"]), &[], 2)
-            .await
-            .unwrap();
+        write_album_source(
+            &db,
+            Platform::Bandcamp,
+            url,
+            &album_of(&["https://u/1"]),
+            &[],
+            1,
+        )
+        .await
+        .unwrap();
+        write_album_source(
+            &db,
+            Platform::Bandcamp,
+            url,
+            &album_of(&["https://u/1", "https://u/2"]),
+            &[],
+            2,
+        )
+        .await
+        .unwrap();
         let rows = db.list_album_sources_for_artist("Artist").await.unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].fetched_at, 2);
@@ -1311,11 +1473,31 @@ mod tests {
     #[tokio::test]
     async fn write_album_source_skips_albums_without_a_usable_key_or_tracks() {
         let db = db_with_schema().await;
-        assert!(!write_album_source(&db, Platform::Bandcamp, "", &album_of(&["https://u/1"]), &[], 1).await.unwrap());
-        assert!(!write_album_source(&db, Platform::Bandcamp, "https://a.bandcamp.com/album/x", &album_of(&[]), &[], 1)
+        assert!(!write_album_source(
+            &db,
+            Platform::Bandcamp,
+            "",
+            &album_of(&["https://u/1"]),
+            &[],
+            1
+        )
+        .await
+        .unwrap());
+        assert!(!write_album_source(
+            &db,
+            Platform::Bandcamp,
+            "https://a.bandcamp.com/album/x",
+            &album_of(&[]),
+            &[],
+            1
+        )
+        .await
+        .unwrap());
+        assert!(db
+            .list_album_sources_for_artist("Artist")
             .await
-            .unwrap());
-        assert!(db.list_album_sources_for_artist("Artist").await.unwrap().is_empty());
+            .unwrap()
+            .is_empty());
     }
 
     #[tokio::test]
@@ -1337,10 +1519,26 @@ mod tests {
     async fn downloading_the_album_from_another_platform_replaces_the_old_link() {
         let db = db_with_schema().await;
         let soundcloud = "https://soundcloud.com/artist/sets/the-album";
-        write_album_source(&db, Platform::Bandcamp, "https://a.bandcamp.com/album/the-album", &album_of(&["https://a.bandcamp.com/track/1"]), &[], 1)
-            .await
-            .unwrap();
-        write_album_source(&db, Platform::Soundcloud, soundcloud, &album_of(&["https://sc/1"]), &[], 2).await.unwrap();
+        write_album_source(
+            &db,
+            Platform::Bandcamp,
+            "https://a.bandcamp.com/album/the-album",
+            &album_of(&["https://a.bandcamp.com/track/1"]),
+            &[],
+            1,
+        )
+        .await
+        .unwrap();
+        write_album_source(
+            &db,
+            Platform::Soundcloud,
+            soundcloud,
+            &album_of(&["https://sc/1"]),
+            &[],
+            2,
+        )
+        .await
+        .unwrap();
 
         let rows = db.list_album_sources_for_artist("Artist").await.unwrap();
         assert_eq!(rows.len(), 1, "the old platform link is replaced");
@@ -1353,27 +1551,63 @@ mod tests {
     #[tokio::test]
     async fn downloading_a_different_album_of_the_same_artist_keeps_the_first_row() {
         let db = db_with_schema().await;
-        write_album_source(&db, Platform::Bandcamp, "https://a.bandcamp.com/album/the-album", &album_of(&["https://u/1"]), &[], 1)
-            .await
-            .unwrap();
+        write_album_source(
+            &db,
+            Platform::Bandcamp,
+            "https://a.bandcamp.com/album/the-album",
+            &album_of(&["https://u/1"]),
+            &[],
+            1,
+        )
+        .await
+        .unwrap();
         let mut other = album_of(&["https://u/2"]);
         other.title = "Another Album".to_string();
-        write_album_source(&db, Platform::Soundcloud, "https://soundcloud.com/artist/sets/another", &other, &[], 2)
-            .await
-            .unwrap();
+        write_album_source(
+            &db,
+            Platform::Soundcloud,
+            "https://soundcloud.com/artist/sets/another",
+            &other,
+            &[],
+            2,
+        )
+        .await
+        .unwrap();
 
         let rows = db.list_album_sources_for_artist("Artist").await.unwrap();
         assert_eq!(rows.len(), 2);
-        assert!(rows.iter().any(|r| r.album == "The Album" && r.platform == "bandcamp"));
-        assert!(rows.iter().any(|r| r.album == "Another Album" && r.platform == "soundcloud"));
+        assert!(rows
+            .iter()
+            .any(|r| r.album == "The Album" && r.platform == "bandcamp"));
+        assert!(rows
+            .iter()
+            .any(|r| r.album == "Another Album" && r.platform == "soundcloud"));
     }
 
     #[tokio::test]
     async fn redownloading_the_same_url_leaves_one_row() {
         let db = db_with_schema().await;
         let url = "https://a.bandcamp.com/album/the-album";
-        write_album_source(&db, Platform::Bandcamp, url, &album_of(&["https://u/1"]), &[], 1).await.unwrap();
-        write_album_source(&db, Platform::Bandcamp, url, &album_of(&["https://u/1"]), &[], 2).await.unwrap();
+        write_album_source(
+            &db,
+            Platform::Bandcamp,
+            url,
+            &album_of(&["https://u/1"]),
+            &[],
+            1,
+        )
+        .await
+        .unwrap();
+        write_album_source(
+            &db,
+            Platform::Bandcamp,
+            url,
+            &album_of(&["https://u/1"]),
+            &[],
+            2,
+        )
+        .await
+        .unwrap();
 
         let rows = db.list_album_sources_for_artist("Artist").await.unwrap();
         assert_eq!(rows.len(), 1);
@@ -1395,7 +1629,11 @@ mod tests {
         let picked = select_tracks(tracks, &["c".to_string(), "a".to_string()]);
         let urls: Vec<&str> = picked.iter().map(|t| t.url.as_str()).collect();
         assert_eq!(urls, vec!["a", "c"], "album order, not selection order");
-        assert_eq!(picked[1].track_number, Some(3), "numbers of the whole album are kept");
+        assert_eq!(
+            picked[1].track_number,
+            Some(3),
+            "numbers of the whole album are kept"
+        );
     }
 
     #[test]
@@ -1410,8 +1648,14 @@ mod tests {
     #[test]
     fn without_owned_keeps_only_the_missing_tracks() {
         let tracks = vec![
-            TrackDownload { title: "One".into(), ..track("https://u/1", 1) },
-            TrackDownload { title: "Two".into(), ..track("https://u/2", 2) },
+            TrackDownload {
+                title: "One".into(),
+                ..track("https://u/1", 1)
+            },
+            TrackDownload {
+                title: "Two".into(),
+                ..track("https://u/2", 2)
+            },
         ];
         let index = crate::library_index::status::LibraryIndex::default()
             .with_titles([("Artist".to_string(), "One".to_string())]);
@@ -1451,37 +1695,86 @@ mod tests {
         assert_eq!(album.tracks[0].album, "Edited Album");
         assert_eq!(album.tracks[1].title, "Edited Track 2");
         assert_eq!(album.tracks[1].url, "https://picked/2");
-        assert_eq!(album.tracks[1].fallback_urls, vec!["https://fallback/2".to_string()]);
+        assert_eq!(
+            album.tracks[1].fallback_urls,
+            vec!["https://fallback/2".to_string()]
+        );
     }
 
     #[test]
     fn linked_edition_preserves_destination_and_selects_one_of_shared_torrent_urls() {
         use crate::download::types::{DownloadOverrides, LibraryAlbumTarget};
         let mut album = album_of(&["magnet:?xt=urn:btih:same", "magnet:?xt=urn:btih:same"]);
-        let target = LibraryAlbumTarget { album: "Dance For The Celestial Beings".into(),
-            album_artist: "Elysium".into(), track_indices: vec![1] };
-        assert!(target.selected_positions("canonical:rg:old-group", album.tracks.len()).unwrap_err().contains("specific edition"));
-        let selected = target.selected_positions("canonical:pinned-release", album.tracks.len()).unwrap();
+        let target = LibraryAlbumTarget {
+            album: "Dance For The Celestial Beings".into(),
+            album_artist: "Elysium".into(),
+            track_indices: vec![1],
+        };
+        assert!(target
+            .selected_positions("canonical:rg:old-group", album.tracks.len())
+            .unwrap_err()
+            .contains("specific edition"));
+        let selected = target
+            .selected_positions("canonical:pinned-release", album.tracks.len())
+            .unwrap();
         assert_eq!(selected, [1].into_iter().collect());
-        apply_download_overrides(&mut album, &DownloadOverrides { library_album: Some(target),
-            title: Some("Remote remastered title".into()), artist: Some("Wrong Artist".into()), ..Default::default() });
+        apply_download_overrides(
+            &mut album,
+            &DownloadOverrides {
+                library_album: Some(target),
+                title: Some("Remote remastered title".into()),
+                artist: Some("Wrong Artist".into()),
+                ..Default::default()
+            },
+        );
         assert_eq!(album.title, "Dance For The Celestial Beings");
         assert_eq!(album.album_artist, "Elysium");
-        assert!(album.tracks.iter().all(|t| t.album == album.title && t.album_artist == "Elysium"));
-        let invalid = LibraryAlbumTarget { album: album.title, album_artist: album.album_artist, track_indices: vec![2] };
-        assert!(invalid.selected_positions("canonical:pinned-release", 2).is_err());
+        assert!(album
+            .tracks
+            .iter()
+            .all(|t| t.album == album.title && t.album_artist == "Elysium"));
+        let invalid = LibraryAlbumTarget {
+            album: album.title,
+            album_artist: album.album_artist,
+            track_indices: vec![2],
+        };
+        assert!(invalid
+            .selected_positions("canonical:pinned-release", 2)
+            .is_err());
     }
 
     #[test]
     fn linked_platform_selection_maps_past_skipped_preview_rows() {
-        let album = album_of(&["https://soundcloud.com/artist/first", "https://soundcloud.com/artist/second"]);
-        let preview = crate::download::album_preview::build_preview(Platform::Soundcloud, "https://soundcloud.com/artist/sets/album",
-            album.clone(), &[SkippedTrack { position: 1, title: "Unavailable".into(), reason: "No stream".into() }]);
+        let album = album_of(&[
+            "https://soundcloud.com/artist/first",
+            "https://soundcloud.com/artist/second",
+        ]);
+        let preview = crate::download::album_preview::build_preview(
+            Platform::Soundcloud,
+            "https://soundcloud.com/artist/sets/album",
+            album.clone(),
+            &[SkippedTrack {
+                position: 1,
+                title: "Unavailable".into(),
+                reason: "No stream".into(),
+            }],
+        );
         let chosen = &preview.tracks[1];
         assert_eq!(chosen.index, 1);
-        let target = crate::download::types::LibraryAlbumTarget { album: "Local".into(), album_artist: "Artist".into(), track_indices: vec![chosen.index] };
-        let positions = selected_album_positions(&album.tracks, &[], Some(&[chosen.url.clone()]),
-            "https://soundcloud.com/artist/sets/album", Some(&target)).unwrap().unwrap();
+        let target = crate::download::types::LibraryAlbumTarget {
+            album: "Local".into(),
+            album_artist: "Artist".into(),
+            track_indices: vec![chosen.index],
+        };
+        let positions = selected_album_positions(
+            &album.tracks,
+            &[],
+            Some(&[chosen.url.clone()]),
+            "https://soundcloud.com/artist/sets/album",
+            Some(&target),
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(positions, [0].into_iter().collect());
     }
 
@@ -1492,11 +1785,18 @@ mod tests {
         fs::create_dir_all(&album).unwrap();
         let first = album.join("one.flac");
         let second = album.join("two.flac");
-        assert_eq!(linked_album_directory(root.path(), &[&first, &second]).unwrap(), Some(album));
+        assert_eq!(
+            linked_album_directory(root.path(), &[&first, &second]).unwrap(),
+            Some(album)
+        );
         let outside = tempfile::tempdir().unwrap();
         let foreign = outside.path().join("song.flac");
-        assert!(linked_album_directory(root.path(), &[&foreign]).unwrap().is_none());
-        assert!(linked_album_directory(root.path(), &[&first, &foreign]).unwrap().is_none());
+        assert!(linked_album_directory(root.path(), &[&foreign])
+            .unwrap()
+            .is_none());
+        assert!(linked_album_directory(root.path(), &[&first, &foreign])
+            .unwrap()
+            .is_none());
     }
 
     #[test]
@@ -1504,38 +1804,67 @@ mod tests {
         let mut album = album_of(&["https://orig/1", "https://orig/2"]);
         let urls = vec!["https://orig/2".to_string()];
         let positions = selected_track_positions(&album.tracks, &[], &urls);
-        apply_download_overrides(&mut album, &crate::download::types::DownloadOverrides {
-            tracks: Some(vec![crate::download::types::TrackOverride {
-                index: Some(1), url: Some("https://youtube.com/watch?v=chosen".into()), ..Default::default()
-            }]), ..Default::default()
-        });
-        let result: Vec<_> = album.tracks.iter().enumerate().filter_map(|(index, track)|
-            positions.contains(&index).then_some(track.url.as_str())).collect();
+        apply_download_overrides(
+            &mut album,
+            &crate::download::types::DownloadOverrides {
+                tracks: Some(vec![crate::download::types::TrackOverride {
+                    index: Some(1),
+                    url: Some("https://youtube.com/watch?v=chosen".into()),
+                    ..Default::default()
+                }]),
+                ..Default::default()
+            },
+        );
+        let result: Vec<_> = album
+            .tracks
+            .iter()
+            .enumerate()
+            .filter_map(|(index, track)| positions.contains(&index).then_some(track.url.as_str()))
+            .collect();
         assert_eq!(result, ["https://youtube.com/watch?v=chosen"]);
-        assert_eq!(selected_track_positions(&album.tracks, &["https://orig/1".into(), "https://orig/2".into()], &urls), positions);
+        assert_eq!(
+            selected_track_positions(
+                &album.tracks,
+                &["https://orig/1".into(), "https://orig/2".into()],
+                &urls
+            ),
+            positions
+        );
     }
 
     #[test]
     fn scoped_override_follows_its_url_past_unavailable_preview_rows() {
         let mut album = album_of(&["https://orig/1", "https://orig/2"]);
-        apply_download_overrides(&mut album, &crate::download::types::DownloadOverrides {
-            tracks: Some(vec![crate::download::types::TrackOverride {
-                index: Some(2),
-                original_url: Some("https://orig/2".into()),
-                url: Some("https://youtube.com/watch?v=chosen".into()),
+        apply_download_overrides(
+            &mut album,
+            &crate::download::types::DownloadOverrides {
+                tracks: Some(vec![crate::download::types::TrackOverride {
+                    index: Some(2),
+                    original_url: Some("https://orig/2".into()),
+                    url: Some("https://youtube.com/watch?v=chosen".into()),
+                    ..Default::default()
+                }]),
                 ..Default::default()
-            }]),
-            ..Default::default()
-        });
+            },
+        );
         assert_eq!(album.tracks[0].url, "https://orig/1");
         assert_eq!(album.tracks[1].url, "https://youtube.com/watch?v=chosen");
     }
 
     #[test]
     fn detect_platform_from_url_identifies_source_host() {
-        assert_eq!(detect_platform_from_url("https://artist.bandcamp.com/track/x", Platform::Youtube), Platform::Bandcamp);
-        assert_eq!(detect_platform_from_url("https://soundcloud.com/a/b", Platform::Youtube), Platform::Soundcloud);
-        assert_eq!(detect_platform_from_url("https://youtu.be/abc", Platform::Bandcamp), Platform::Youtube);
+        assert_eq!(
+            detect_platform_from_url("https://artist.bandcamp.com/track/x", Platform::Youtube),
+            Platform::Bandcamp
+        );
+        assert_eq!(
+            detect_platform_from_url("https://soundcloud.com/a/b", Platform::Youtube),
+            Platform::Soundcloud
+        );
+        assert_eq!(
+            detect_platform_from_url("https://youtu.be/abc", Platform::Bandcamp),
+            Platform::Youtube
+        );
     }
 
     #[test]
@@ -1587,7 +1916,10 @@ mod tests {
 
         apply_candidate_to_track(&mut td, &candidates, Some("source:torrent:lossless"), 0);
         assert_eq!(td.url, "https://youtube.com/watch?v=orig");
-        assert_eq!(td.fallback_urls, vec!["https://youtube.com/watch?v=orig".to_string()]);
+        assert_eq!(
+            td.fallback_urls,
+            vec!["https://youtube.com/watch?v=orig".to_string()]
+        );
         let tt = td.torrent_target.as_ref().expect("torrent target set");
         assert_eq!(tt.file_index, 3);
         assert_eq!(tt.info_hash, "aaaa1111");
@@ -1623,7 +1955,11 @@ mod torrent_failure_tests {
 
     #[test]
     fn completed_torrent_has_no_transfer_error() {
-        let result = TorrentTransferResult { completed: Vec::new(), failed_tracks: Vec::new(), failure: None };
+        let result = TorrentTransferResult {
+            completed: Vec::new(),
+            failed_tracks: Vec::new(),
+            failure: None,
+        };
         assert!(torrent_transfer_error(&result).is_none());
     }
 }

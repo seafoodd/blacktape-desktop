@@ -141,10 +141,7 @@ impl CoverFetcher {
 
     fn parse_imgbb_response(body: &str) -> Option<String> {
         let json: serde_json::Value = serde_json::from_str(body).ok()?;
-        json.get("data")?
-            .get("url")?
-            .as_str()
-            .map(str::to_string)
+        json.get("data")?.get("url")?.as_str().map(str::to_string)
     }
 
     fn upload_to_imgbb(&self, image_bytes: &[u8]) -> Option<String> {
@@ -456,6 +453,11 @@ mod tests {
         assert_eq!(CoverFetcher::parse_imgbb_response("{}"), None);
         assert_eq!(CoverFetcher::parse_imgbb_response(r#"{"data":{}}"#), None);
         assert_eq!(CoverFetcher::parse_imgbb_response("not json"), None);
-        assert_eq!(CoverFetcher::parse_imgbb_response(r#"{"status":400,"error":{"message":"Bad request"}}"#), None);
+        assert_eq!(
+            CoverFetcher::parse_imgbb_response(
+                r#"{"status":400,"error":{"message":"Bad request"}}"#
+            ),
+            None
+        );
     }
 }

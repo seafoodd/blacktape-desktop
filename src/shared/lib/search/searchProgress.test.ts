@@ -6,7 +6,9 @@ import {
   type SourceProgress,
 } from "@/shared/lib/search/searchProgress.ts";
 
-const entry = (over: Partial<SourceProgress> & Pick<SourceProgress, "source">): SourceProgress => ({
+const entry = (
+  over: Partial<SourceProgress> & Pick<SourceProgress, "source">,
+): SourceProgress => ({
   state: "waiting",
   elapsedMs: null,
   count: null,
@@ -35,7 +37,13 @@ describe("applyProgress", () => {
       900,
     );
     expect(next).toEqual([
-      { source: "youtube", state: "done", elapsedMs: 300, count: 4, startedAt: null },
+      {
+        source: "youtube",
+        state: "done",
+        elapsedMs: 300,
+        count: 4,
+        startedAt: null,
+      },
       entry({ source: "bandcamp", state: "waiting" }),
     ]);
   });
@@ -43,10 +51,30 @@ describe("applyProgress", () => {
   it("keeps youtube, bandcamp, soundcloud, musicbrainz order whatever order events come in", () => {
     let sources: SourceProgress[] = [];
     const events = [
-      { source: "musicbrainz" as const, state: "done" as const, elapsedMs: 1, count: 0 },
-      { source: "soundcloud" as const, state: "failed" as const, elapsedMs: 2, count: null },
-      { source: "youtube" as const, state: "running" as const, elapsedMs: null, count: null },
-      { source: "bandcamp" as const, state: "waiting" as const, elapsedMs: null, count: null },
+      {
+        source: "musicbrainz" as const,
+        state: "done" as const,
+        elapsedMs: 1,
+        count: 0,
+      },
+      {
+        source: "soundcloud" as const,
+        state: "failed" as const,
+        elapsedMs: 2,
+        count: null,
+      },
+      {
+        source: "youtube" as const,
+        state: "running" as const,
+        elapsedMs: null,
+        count: null,
+      },
+      {
+        source: "bandcamp" as const,
+        state: "waiting" as const,
+        elapsedMs: null,
+        count: null,
+      },
     ];
     for (const event of events) sources = applyProgress(sources, event, 0);
     expect(sources.map((s) => s.source)).toEqual([
@@ -94,7 +122,9 @@ describe("applyProgress", () => {
   });
 
   it("does not mutate its input", () => {
-    const start: SourceProgress[] = [entry({ source: "youtube", state: "waiting" })];
+    const start: SourceProgress[] = [
+      entry({ source: "youtube", state: "waiting" }),
+    ];
     const snapshot = structuredClone(start);
     const next = applyProgress(
       start,
@@ -114,21 +144,47 @@ describe("closeProgress", () => {
       entry({ source: "bandcamp", state: "waiting" }),
     ]);
     expect(closed).toEqual([
-      { source: "youtube", state: "unknown", elapsedMs: null, count: null, startedAt: null },
-      { source: "bandcamp", state: "unknown", elapsedMs: null, count: null, startedAt: null },
+      {
+        source: "youtube",
+        state: "unknown",
+        elapsedMs: null,
+        count: null,
+        startedAt: null,
+      },
+      {
+        source: "bandcamp",
+        state: "unknown",
+        elapsedMs: null,
+        count: null,
+        startedAt: null,
+      },
     ]);
   });
 
   it("leaves done and failed sources untouched", () => {
     const start: SourceProgress[] = [
-      { source: "youtube", state: "done", elapsedMs: 120, count: 7, startedAt: null },
-      { source: "soundcloud", state: "failed", elapsedMs: 80, count: null, startedAt: null },
+      {
+        source: "youtube",
+        state: "done",
+        elapsedMs: 120,
+        count: 7,
+        startedAt: null,
+      },
+      {
+        source: "soundcloud",
+        state: "failed",
+        elapsedMs: 80,
+        count: null,
+        startedAt: null,
+      },
     ];
     expect(closeProgress(start)).toEqual(start);
   });
 
   it("does not mutate its input", () => {
-    const start: SourceProgress[] = [entry({ source: "youtube", state: "running", startedAt: 1 })];
+    const start: SourceProgress[] = [
+      entry({ source: "youtube", state: "running", startedAt: 1 }),
+    ];
     const snapshot = structuredClone(start);
     closeProgress(start);
     expect(start).toEqual(snapshot);

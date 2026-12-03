@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SearchRun, SearchSource, SourceProgress } from "@/shared/lib/search/searchProgress.ts";
+import type {
+  SearchRun,
+  SearchSource,
+  SourceProgress,
+} from "@/shared/lib/search/searchProgress.ts";
 import { useLibraryStore } from "@/shared/store/libraryStore.ts";
 import { SearchBar } from "./SearchBar.tsx";
 
@@ -9,7 +13,8 @@ vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
   return {
     ...actual,
-    useState: (initial: unknown) => actual.useState(initial === "" ? "the predator" : initial),
+    useState: (initial: unknown) =>
+      actual.useState(initial === "" ? "the predator" : initial),
   };
 });
 
@@ -18,7 +23,8 @@ vi.mock("@/features/search/model/searchProgressStyle.ts", () => ({
 }));
 
 vi.mock("@/shared/store/libraryStore.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/shared/store/libraryStore.ts")>();
+  const actual =
+    await importOriginal<typeof import("@/shared/store/libraryStore.ts")>();
   const useLibraryStoreForRender = Object.assign(
     () => actual.useLibraryStore.getState(),
     actual.useLibraryStore,
@@ -26,9 +32,15 @@ vi.mock("@/shared/store/libraryStore.ts", async (importOriginal) => {
   return { ...actual, useLibraryStore: useLibraryStoreForRender };
 });
 
-const searchBarCss = readFileSync(new URL("./search-bar.module.css", import.meta.url), "utf8");
+const searchBarCss = readFileSync(
+  new URL("./search-bar.module.css", import.meta.url),
+  "utf8",
+);
 
-const source = (name: SearchSource, state: SourceProgress["state"]): SourceProgress => ({
+const source = (
+  name: SearchSource,
+  state: SourceProgress["state"],
+): SourceProgress => ({
   source: name,
   state,
   elapsedMs: null,
@@ -41,12 +53,19 @@ const run = (finishedAt: number | null): SearchRun => ({
   startedAt: 1_000,
   finishedAt,
   cached: false,
-  sources: [source("bandcamp", "done"), source("youtube", finishedAt === null ? "running" : "done")],
+  sources: [
+    source("bandcamp", "done"),
+    source("youtube", finishedAt === null ? "running" : "done"),
+  ],
 });
 
 describe("search field progress visibility", () => {
   beforeEach(() => {
-    useLibraryStore.setState({ searchResults: [], searchWarning: null, partialResultsFor: null });
+    useLibraryStore.setState({
+      searchResults: [],
+      searchWarning: null,
+      partialResultsFor: null,
+    });
   });
 
   it("keeps a finished run rendered while marking the indicators inactive", () => {
@@ -68,14 +87,24 @@ describe("search field progress visibility", () => {
   });
 
   it("hides the whole indicator outside focus and active searches without capturing pointer input", () => {
-    expect(searchBarCss).toMatch(/\.pulseIndicators\s*\{[^}]*pointer-events:\s*none;[^}]*opacity:\s*0;[^}]*visibility:\s*hidden;/s);
-    expect(searchBarCss).toMatch(/\.searchFieldWrapper:focus-within \.pulseIndicators,\s*\.pulseIndicators\[data-searching="true"\]\s*\{[^}]*opacity:\s*1;[^}]*visibility:\s*visible;/s);
+    expect(searchBarCss).toMatch(
+      /\.pulseIndicators\s*\{[^}]*pointer-events:\s*none;[^}]*opacity:\s*0;[^}]*visibility:\s*hidden;/s,
+    );
+    expect(searchBarCss).toMatch(
+      /\.searchFieldWrapper:focus-within \.pulseIndicators,\s*\.pulseIndicators\[data-searching="true"\]\s*\{[^}]*opacity:\s*1;[^}]*visibility:\s*visible;/s,
+    );
   });
 
   it("reserves the progress area and fades visibility without shifting the search field", () => {
-    expect(searchBarCss).toMatch(/\.inputWithPulse\s*\{[^}]*padding-right:\s*150px;/s);
-    expect(searchBarCss).toMatch(/\.pulseIndicators\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;[^}]*transition:\s*opacity 180ms ease, visibility 0s linear 180ms;/s);
+    expect(searchBarCss).toMatch(
+      /\.inputWithPulse\s*\{[^}]*padding-right:\s*150px;/s,
+    );
+    expect(searchBarCss).toMatch(
+      /\.pulseIndicators\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;[^}]*transition:\s*opacity 180ms ease, visibility 0s linear 180ms;/s,
+    );
     expect(searchBarCss).toContain("@media (prefers-reduced-motion: reduce)");
-    expect(searchBarCss).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.pulseIndicators\s*\{\s*transition:\s*none;/s);
+    expect(searchBarCss).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.pulseIndicators\s*\{\s*transition:\s*none;/s,
+    );
   });
 });

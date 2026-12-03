@@ -11,9 +11,12 @@ import {
 } from "./checkInterval";
 
 describe("parseCheckInterval", () => {
-  it.each([null, undefined, "", "  "])("falls back to the default for %j", (raw) => {
-    expect(parseCheckInterval(raw)).toBe(DEFAULT_CHECK_INTERVAL_HOURS);
-  });
+  it.each([null, undefined, "", "  "])(
+    "falls back to the default for %j",
+    (raw) => {
+      expect(parseCheckInterval(raw)).toBe(DEFAULT_CHECK_INTERVAL_HOURS);
+    },
+  );
 
   it.each([
     ["1", 1],
@@ -26,9 +29,12 @@ describe("parseCheckInterval", () => {
     expect(parseCheckInterval(raw)).toBe(expected);
   });
 
-  it.each(["5", "abc", "-1", "1.5"])("treats %j (not an option) as the default", (raw) => {
-    expect(parseCheckInterval(raw)).toBe(1);
-  });
+  it.each(["5", "abc", "-1", "1.5"])(
+    "treats %j (not an option) as the default",
+    (raw) => {
+      expect(parseCheckInterval(raw)).toBe(1);
+    },
+  );
 });
 
 describe("checkIntervalMs", () => {
@@ -58,7 +64,10 @@ describe("CHECK_INTERVAL_OPTIONS", () => {
 
 describe("readCheckInterval / writeCheckInterval", () => {
   let store: Map<string, string>;
-  let storage: { getItem: ReturnType<typeof vi.fn>; setItem: ReturnType<typeof vi.fn> };
+  let storage: {
+    getItem: ReturnType<typeof vi.fn>;
+    setItem: ReturnType<typeof vi.fn>;
+  };
   let posted: { name: string; message: unknown }[];
   let closeCount: number;
 
@@ -99,7 +108,10 @@ describe("readCheckInterval / writeCheckInterval", () => {
   it("posts a change message and closes the channel", () => {
     writeCheckInterval(6);
     expect(posted).toEqual([
-      { name: CHECK_INTERVAL_CHANNEL, message: { type: "CHECK_INTERVAL_CHANGED", hours: 6 } },
+      {
+        name: CHECK_INTERVAL_CHANNEL,
+        message: { type: "CHECK_INTERVAL_CHANGED", hours: 6 },
+      },
     ]);
     expect(closeCount).toBe(1);
   });
@@ -122,7 +134,10 @@ describe("readCheckInterval / writeCheckInterval", () => {
     });
     expect(() => writeCheckInterval(3)).not.toThrow();
     expect(posted).toEqual([
-      { name: CHECK_INTERVAL_CHANNEL, message: { type: "CHECK_INTERVAL_CHANGED", hours: 3 } },
+      {
+        name: CHECK_INTERVAL_CHANNEL,
+        message: { type: "CHECK_INTERVAL_CHANGED", hours: 3 },
+      },
     ]);
   });
 });

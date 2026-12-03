@@ -157,9 +157,7 @@ pub fn delete_song_files(songs: &[Song], delete_file: bool) -> DeleteOutcome {
             let path = Path::new(&song.path);
             if path.exists() {
                 if let Err(e) = std::fs::remove_file(path) {
-                    outcome
-                        .failures
-                        .push(format!("{}: {}", song.path, e));
+                    outcome.failures.push(format!("{}: {}", song.path, e));
                     continue;
                 }
             }
@@ -200,10 +198,12 @@ mod tests {
         assert_eq!(info.track_number, Some(4));
         assert_eq!(info.genre.as_deref(), Some("Rock"));
         assert_eq!(info.release_year, Some(1999));
-        assert!(SongInfo::from_input("T", "", "Al", "", None, None, Some(10000))
-            .unwrap()
-            .release_year
-            .is_none());
+        assert!(
+            SongInfo::from_input("T", "", "Al", "", None, None, Some(10000))
+                .unwrap()
+                .release_year
+                .is_none()
+        );
     }
 
     fn song(id: Option<i64>, path: &Path) -> Song {

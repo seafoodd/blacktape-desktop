@@ -22,11 +22,11 @@ describe("scanStore", () => {
 
   it("formats banner text appropriately", () => {
     expect(scanBannerText({ phase: "idle", scanned: 0, total: 0 })).toBeNull();
-    expect(
-      scanBannerText({ phase: "scanning", scanned: 45, total: 100 }),
-    ).toBe("Scanning library… 45 / 100 songs (45%)");
-    expect(
-      scanBannerText({ phase: "done", scanned: 100, total: 100 }),
-    ).toBe("Library scan complete (100 songs)");
+    expect(scanBannerText({ phase: "scanning", scanned: 45, total: 100 })).toBe(
+      "Scanning library… 45 / 100 songs (45%)",
+    );
+    expect(scanBannerText({ phase: "done", scanned: 100, total: 100 })).toBe(
+      "Library scan complete (100 songs)",
+    );
   });
 });

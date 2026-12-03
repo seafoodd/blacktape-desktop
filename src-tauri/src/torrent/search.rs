@@ -134,7 +134,14 @@ impl Query {
     }
 
     fn can_search_title_only(&self) -> bool {
-        self.verify_tracklist && self.title.chars().filter(|c| c.is_alphabetic()).take(3).count() == 3
+        self.verify_tracklist
+            && self
+                .title
+                .chars()
+                .filter(|c| c.is_alphabetic())
+                .take(3)
+                .count()
+                == 3
     }
 
     fn artist_prefix<'a>(&self, words: &'a [&str]) -> Option<&'a [&'a str]> {
@@ -155,29 +162,42 @@ impl Query {
     fn identity(&self, raw_title: &str, creators: &[&str]) -> Option<u8> {
         let normalized = normalize(raw_title);
         let words = normalized.split_whitespace().collect::<Vec<_>>();
-        let leading = words.iter().take_while(|word| is_format_word(word) || is_year(word)).count();
+        let leading = words
+            .iter()
+            .take_while(|word| is_format_word(word) || is_year(word))
+            .count();
         let creator_matches = creators.iter().any(|creator| self.matches_creator(creator));
         let title: Vec<_> = self.title_words.iter().map(String::as_str).collect();
         let artist: Vec<_> = self.artist_words.iter().map(String::as_str).collect();
-        [words.as_slice(), &words[leading..]].into_iter().filter_map(|words| {
-            // Some indexes place the artist after the title, including soundtrack and vinyl catalogues.
-            let reversed = words.strip_prefix(title.as_slice()).and_then(|tail| {
-                tail.windows(artist.len()).enumerate().filter(|(_, part)| *part == artist.as_slice())
-                    .find_map(|(start, _)| {
-                        let front = suffix_rank(&tail[..start])?;
-                        let back = suffix_rank(&tail[start + artist.len()..])?;
-                        Some(front.min(back))
+        [words.as_slice(), &words[leading..]]
+            .into_iter()
+            .filter_map(|words| {
+                // Some indexes place the artist after the title, including soundtrack and vinyl catalogues.
+                let reversed = words.strip_prefix(title.as_slice()).and_then(|tail| {
+                    tail.windows(artist.len())
+                        .enumerate()
+                        .filter(|(_, part)| *part == artist.as_slice())
+                        .find_map(|(start, _)| {
+                            let front = suffix_rank(&tail[..start])?;
+                            let back = suffix_rank(&tail[start + artist.len()..])?;
+                            Some(front.min(back))
+                        })
+                });
+                self.artist_prefix(words)
+                    .and_then(|tail| self.title_rank(tail, true))
+                    .or(reversed)
+                    .or_else(|| {
+                        creator_matches
+                            .then(|| self.title_rank(words, true))
+                            .flatten()
                     })
-            });
-            self.artist_prefix(words)
-                .and_then(|tail| self.title_rank(tail, true))
-                .or(reversed)
-                .or_else(|| creator_matches.then(|| self.title_rank(words, true)).flatten())
-                .or_else(|| {
-                    (creators.is_empty() && self.can_search_title_only())
-                        .then(|| self.title_rank(words, false).map(|_| 1)).flatten()
-                })
-        }).max()
+                    .or_else(|| {
+                        (creators.is_empty() && self.can_search_title_only())
+                            .then(|| self.title_rank(words, false).map(|_| 1))
+                            .flatten()
+                    })
+            })
+            .max()
     }
 
     fn title_rank(&self, words: &[&str], artist_verified: bool) -> Option<u8> {
@@ -192,15 +212,42 @@ impl Query {
         std::iter::once(words)
             .chain(after_year)
             .filter_map(|candidate| candidate.strip_prefix(title.as_slice()))
-            .find_map(|suffix| suffix_rank(suffix).or_else(|| {
-                (artist_verified && self.can_search_title_only() && suffix.len() <= 6
-                    && !suffix.iter().any(|word| matches!(*word,
-                        "live" | "remix" | "remixed" | "mix" | "mixes" | "demo" | "demos" | "stems"
-                        | "instrumental" | "instrumentals" | "karaoke" | "cover" | "covers" | "tribute"
-                        | "acoustic" | "rerecorded" | "version" | "versions" | "unplugged" | "bootleg"
-                        | "discography" | "collection" | "concert")))
+            .find_map(|suffix| {
+                suffix_rank(suffix).or_else(|| {
+                    (artist_verified
+                        && self.can_search_title_only()
+                        && suffix.len() <= 6
+                        && !suffix.iter().any(|word| {
+                            matches!(
+                                *word,
+                                "live"
+                                    | "remix"
+                                    | "remixed"
+                                    | "mix"
+                                    | "mixes"
+                                    | "demo"
+                                    | "demos"
+                                    | "stems"
+                                    | "instrumental"
+                                    | "instrumentals"
+                                    | "karaoke"
+                                    | "cover"
+                                    | "covers"
+                                    | "tribute"
+                                    | "acoustic"
+                                    | "rerecorded"
+                                    | "version"
+                                    | "versions"
+                                    | "unplugged"
+                                    | "bootleg"
+                                    | "discography"
+                                    | "collection"
+                                    | "concert"
+                            )
+                        }))
                     .then_some(1)
-            }))
+                })
+            })
     }
 }
 
@@ -279,17 +326,31 @@ fn suffix_rank(suffix: &[&str]) -> Option<u8> {
             | "cd3" => rank = 2,
             "ost" | "soundtrack" => rank = 2,
             "original" | "game" | "video" | "motion" | "picture"
-                if suffix.iter().any(|word| matches!(*word, "ost" | "soundtrack")) => rank = 2,
+                if suffix
+                    .iter()
+                    .any(|word| matches!(*word, "ost" | "soundtrack")) =>
+            {
+                rank = 2
+            }
             word if is_ordinal(word)
-                && suffix.get(index + 1).is_some_and(|next| matches!(*next, "anniversary" | "ann")) => rank = 2,
+                && suffix
+                    .get(index + 1)
+                    .is_some_and(|next| matches!(*next, "anniversary" | "ann")) =>
+            {
+                rank = 2
+            }
             "ann" if index > 0 && is_ordinal(suffix[index - 1]) => rank = 2,
             word if is_format_word(word) || is_year(word) => {}
             word if word.bytes().all(|byte| byte.is_ascii_digit())
-                && index > 0 && matches!(suffix[index - 1], "cd" | "disc" | "disk") => {}
-            "16" | "24" | "32" | "44" | "48" | "88" | "96" | "128" | "176" | "192" | "256" | "320" | "384"
+                && index > 0
+                && matches!(suffix[index - 1], "cd" | "disc" | "disk") => {}
+            "16" | "24" | "32" | "44" | "48" | "88" | "96" | "128" | "176" | "192" | "256"
+            | "320" | "384"
                 if suffix.iter().any(|word| is_format_word(word)) => {}
-            "1" | "2" | "4" if index > 0 && matches!(suffix[index - 1], "44" | "88" | "176")
-                && suffix.iter().any(|word| is_format_word(word)) => {}
+            "1" | "2" | "4"
+                if index > 0
+                    && matches!(suffix[index - 1], "44" | "88" | "176")
+                    && suffix.iter().any(|word| is_format_word(word)) => {}
             _ => return None,
         }
     }
@@ -381,7 +442,11 @@ fn search_client() -> Result<&'static Client, String> {
 
 #[cfg(test)]
 pub(super) async fn search_for_release(
-    artist: &str, title: &str, verify_tracklist: bool, enabled: &[Provider], progress: impl Fn(ProviderReport),
+    artist: &str,
+    title: &str,
+    verify_tracklist: bool,
+    enabled: &[Provider],
+    progress: impl Fn(ProviderReport),
 ) -> Result<SearchReport, String> {
     search_with_app(None, artist, title, verify_tracklist, enabled, progress).await
 }
@@ -413,7 +478,10 @@ pub(super) async fn search_with_app(
     Ok(collect(jobs, progress).await)
 }
 
-pub(super) async fn test_provider(provider: Provider, app: Option<&tauri::AppHandle>) -> Result<ProviderReport, String> {
+pub(super) async fn test_provider(
+    provider: Provider,
+    app: Option<&tauri::AppHandle>,
+) -> Result<ProviderReport, String> {
     let query = Query::new("The Beatles", "Abbey Road")?;
     if let (Provider::RuTracker, Some(app)) = (provider, app) {
         return Ok(search_rutracker(app, &query).await);
@@ -445,19 +513,30 @@ async fn search_rutracker(app: &tauri::AppHandle, query: &Query) -> ProviderRepo
 
 fn rutracker_hits(query: &Query, rows: Vec<super::rutracker::Row>) -> Vec<SearchHit> {
     let provider = Provider::RuTracker.name().to_owned();
-    let hits = rows.into_iter().take(100).filter_map(|row| {
-        let topic = super::rutracker::topic_from_link(&row.link)?;
-        let title = clean_field(&row.title, MAX_RESULT_TITLE_BYTES)?;
-        // RuTracker commonly prefixes titles with bracketed format and parenthesized genre tags.
-        let candidate = title.trim_start();
-        let candidate = trim_release_prefixes(candidate);
-        let rank = query.identity(candidate, &[])?;
-        Some(SearchHit {
-            id: format!("rutracker:{topic}"), title, input: format!("rutracker:{topic}"),
-            provider: provider.clone(), providers: vec![provider.clone()], info_hash: None,
-            seeders: row.seeders, size_bytes: None, popularity: None, rank,
+    let hits = rows
+        .into_iter()
+        .take(100)
+        .filter_map(|row| {
+            let topic = super::rutracker::topic_from_link(&row.link)?;
+            let title = clean_field(&row.title, MAX_RESULT_TITLE_BYTES)?;
+            // RuTracker commonly prefixes titles with bracketed format and parenthesized genre tags.
+            let candidate = title.trim_start();
+            let candidate = trim_release_prefixes(candidate);
+            let rank = query.identity(candidate, &[])?;
+            Some(SearchHit {
+                id: format!("rutracker:{topic}"),
+                title,
+                input: format!("rutracker:{topic}"),
+                provider: provider.clone(),
+                providers: vec![provider.clone()],
+                info_hash: None,
+                seeders: row.seeders,
+                size_bytes: None,
+                popularity: None,
+                rank,
+            })
         })
-    }).collect();
+        .collect();
     merge_hits(hits).into_iter().take(30).collect()
 }
 
@@ -468,7 +547,9 @@ fn trim_release_prefixes(mut title: &str) -> &str {
         _ => None,
     } {
         let rest = title[close + 1..].trim_start();
-        if rest.is_empty() { break; }
+        if rest.is_empty() {
+            break;
+        }
         title = rest;
     }
     title

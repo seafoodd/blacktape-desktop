@@ -1,16 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
 import type { RemoteRef } from "@/shared/lib/library/libraryIndex.ts";
-import { pickStatuses, readStatus, refsKey, remoteRefOf } from "./useDownloadStatus.ts";
+import {
+  pickStatuses,
+  readStatus,
+  refsKey,
+  remoteRefOf,
+} from "./useDownloadStatus.ts";
 
 // The hooks module imports the store, which reads the library store at load time; the pure helpers need neither.
-vi.mock("@/shared/store/libraryIndexStore.ts", () => ({ useLibraryIndexStore: () => undefined }));
+vi.mock("@/shared/store/libraryIndexStore.ts", () => ({
+  useLibraryIndexStore: () => undefined,
+}));
 
 const ref = (url: string): RemoteRef => ({ platform: "bandcamp", url });
 
 describe("remoteRefOf", () => {
   it("takes the platform and the page url of a search item", () => {
     expect(
-      remoteRefOf({ platform: "soundcloud", item_url_path: "https://soundcloud.com/a/b" }),
+      remoteRefOf({
+        platform: "soundcloud",
+        item_url_path: "https://soundcloud.com/a/b",
+      }),
     ).toEqual({ platform: "soundcloud", url: "https://soundcloud.com/a/b" });
   });
 
@@ -34,7 +44,11 @@ describe("remoteRefOf", () => {
 
   it("leaves the album undefined when the album name is null", () => {
     expect(
-      remoteRefOf({ platform: "bandcamp", item_url_path: "https://a.test/track/1", album_name: null }).album,
+      remoteRefOf({
+        platform: "bandcamp",
+        item_url_path: "https://a.test/track/1",
+        album_name: null,
+      }).album,
     ).toBeUndefined();
   });
 });
@@ -42,7 +56,9 @@ describe("remoteRefOf", () => {
 describe("refsKey", () => {
   it("is equal for the same urls in the same order and differs otherwise", () => {
     expect(refsKey([ref("a"), ref("b")])).toBe(refsKey([ref("a"), ref("b")]));
-    expect(refsKey([ref("a"), ref("b")])).not.toBe(refsKey([ref("b"), ref("a")]));
+    expect(refsKey([ref("a"), ref("b")])).not.toBe(
+      refsKey([ref("b"), ref("a")]),
+    );
     expect(refsKey([])).toBe("");
   });
 });

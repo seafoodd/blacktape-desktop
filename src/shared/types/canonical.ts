@@ -1,8 +1,5 @@
 export type AudioQualityTier =
-  | "low"
-  | "standard_lossy"
-  | "high_lossy"
-  | "lossless";
+  "low" | "standard_lossy" | "high_lossy" | "lossless";
 
 export type AudioSource =
   | {
@@ -104,12 +101,24 @@ export function getQualityTierBadge(tier: AudioQualityTier): {
 } {
   switch (tier) {
     case "lossless":
-      return { label: "FLAC · Lossless", colorClass: "text-emerald-400 border-emerald-500/40 bg-emerald-500/10" };
+      return {
+        label: "FLAC · Lossless",
+        colorClass: "text-emerald-400 border-emerald-500/40 bg-emerald-500/10",
+      };
     case "high_lossy":
-      return { label: "High (Opus/AAC)", colorClass: "text-cyan-400 border-cyan-500/40 bg-cyan-500/10" };
+      return {
+        label: "High (Opus/AAC)",
+        colorClass: "text-cyan-400 border-cyan-500/40 bg-cyan-500/10",
+      };
     case "standard_lossy":
-      return { label: "Standard (128k)", colorClass: "text-amber-400 border-amber-500/40 bg-amber-500/10" };
+      return {
+        label: "Standard (128k)",
+        colorClass: "text-amber-400 border-amber-500/40 bg-amber-500/10",
+      };
     case "low":
-      return { label: "Low (<128k)", colorClass: "text-rose-400 border-rose-500/40 bg-rose-500/10" };
+      return {
+        label: "Low (<128k)",
+        colorClass: "text-rose-400 border-rose-500/40 bg-rose-500/10",
+      };
   }
 }

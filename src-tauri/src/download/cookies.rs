@@ -49,11 +49,14 @@ const NETSCAPE_HEADER: &str = "# Netscape HTTP Cookie File\n";
 /// 8"), so without this it got no cookies at all. Pure.
 fn to_netscape(content: &str) -> String {
     let mut out = String::with_capacity(content.len() + NETSCAPE_HEADER.len());
-    if !content.starts_with("# Netscape HTTP Cookie File") && !content.starts_with("# HTTP Cookie File") {
+    if !content.starts_with("# Netscape HTTP Cookie File")
+        && !content.starts_with("# HTTP Cookie File")
+    {
         out.push_str(NETSCAPE_HEADER);
     }
     for line in content.lines() {
-        let is_cookie = !line.trim().is_empty() && (!line.starts_with('#') || line.starts_with("#HttpOnly_"));
+        let is_cookie =
+            !line.trim().is_empty() && (!line.starts_with('#') || line.starts_with("#HttpOnly_"));
         if is_cookie {
             let fields: Vec<&str> = line.split('\t').collect();
             out.push_str(&fields[..fields.len().min(7)].join("\t"));
@@ -71,7 +74,9 @@ impl CookieSource {
     pub fn args(&self, copy_path: &Path) -> std::io::Result<(Vec<String>, Option<CookieCopy>)> {
         match self {
             CookieSource::None => Ok((Vec::new(), None)),
-            CookieSource::Browser(spec) => Ok((vec!["--cookies-from-browser".into(), spec.clone()], None)),
+            CookieSource::Browser(spec) => {
+                Ok((vec!["--cookies-from-browser".into(), spec.clone()], None))
+            }
             CookieSource::File(file) => {
                 let content = std::fs::read_to_string(file)?;
                 if let Some(parent) = copy_path.parent() {
@@ -85,8 +90,13 @@ impl CookieSource {
                     options.mode(0o600);
                 }
                 let guard = CookieCopy(copy_path.to_path_buf());
-                options.open(copy_path)?.write_all(to_netscape(&content).as_bytes())?;
-                Ok((vec!["--cookies".into(), copy_path.to_string_lossy().into_owned()], Some(guard)))
+                options
+                    .open(copy_path)?
+                    .write_all(to_netscape(&content).as_bytes())?;
+                Ok((
+                    vec!["--cookies".into(), copy_path.to_string_lossy().into_owned()],
+                    Some(guard),
+                ))
             }
         }
     }
@@ -124,14 +134,20 @@ mod tests {
         std::fs::create_dir_all(&network).unwrap();
         std::fs::write(network.join("Cookies"), b"").unwrap();
         let profile = dir.path().join("EBWebView").join("Default");
-        assert_eq!(find(dir.path()), CookieSource::Browser(format!("edge:{}", profile.to_string_lossy())));
+        assert_eq!(
+            find(dir.path()),
+            CookieSource::Browser(format!("edge:{}", profile.to_string_lossy()))
+        );
     }
 
     #[test]
     fn webkitgtk_cookies_are_read_from_the_text_file() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("cookies"), LINE).unwrap();
-        assert_eq!(find(dir.path()), CookieSource::File(dir.path().join("cookies")));
+        assert_eq!(
+            find(dir.path()),
+            CookieSource::File(dir.path().join("cookies"))
+        );
     }
 
     #[test]
@@ -145,7 +161,9 @@ mod tests {
     #[test]
     fn browser_cookies_are_passed_as_a_browser_profile() {
         let dir = tempfile::tempdir().unwrap();
-        let (args, copy) = CookieSource::Browser("edge:C:/p".into()).args(&dir.path().join("c.txt")).unwrap();
+        let (args, copy) = CookieSource::Browser("edge:C:/p".into())
+            .args(&dir.path().join("c.txt"))
+            .unwrap();
         assert_eq!(args, ["--cookies-from-browser", "edge:C:/p"]);
         assert!(copy.is_none());
     }
@@ -158,9 +176,22 @@ mod tests {
         let copy_path = dir.path().join("copies").join("run.txt");
 
         let (args, copy) = CookieSource::File(source.clone()).args(&copy_path).unwrap();
-        assert_eq!(args, ["--cookies".to_string(), copy_path.to_string_lossy().into_owned()]);
-        assert_eq!(std::fs::read_to_string(&copy_path).unwrap(), format!("{NETSCAPE_HEADER}{LINE}"));
-        assert_eq!(std::fs::read_to_string(&source).unwrap(), LINE, "the login window's file is untouched");
+        assert_eq!(
+            args,
+            [
+                "--cookies".to_string(),
+                copy_path.to_string_lossy().into_owned()
+            ]
+        );
+        assert_eq!(
+            std::fs::read_to_string(&copy_path).unwrap(),
+            format!("{NETSCAPE_HEADER}{LINE}")
+        );
+        assert_eq!(
+            std::fs::read_to_string(&source).unwrap(),
+            LINE,
+            "the login window's file is untouched"
+        );
 
         drop(copy);
         assert!(!copy_path.exists());

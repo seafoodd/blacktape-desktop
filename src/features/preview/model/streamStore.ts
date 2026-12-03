@@ -25,14 +25,23 @@ export interface StreamStore {
    * Streams `item`: the queue becomes `item` followed by the items after it in `list` (the visible results).
    * Pressing the item that is already playing toggles pause.
    */
-  play: (item: SearchSuggestion, list?: readonly SearchSuggestion[]) => Promise<void>;
+  play: (
+    item: SearchSuggestion,
+    list?: readonly SearchSuggestion[],
+  ) => Promise<void>;
   /**
    * "Play album" / "Shuffle": replaces the queue with `items` (deduplicated by url). `shuffle` starts at a random
    * item with shuffle mode on. No-op for an empty list. Failures go to `fail` (keyed by the first url).
    */
-  playAll: (items: readonly SearchSuggestion[], options?: { shuffle?: boolean }) => Promise<void>;
+  playAll: (
+    items: readonly SearchSuggestion[],
+    options?: { shuffle?: boolean },
+  ) => Promise<void>;
   /** "Add to queue" / "Play next": adds `items` to the queue without replacing it. No-op for an empty list. */
-  enqueue: (items: readonly SearchSuggestion[], options?: { playNext?: boolean }) => Promise<void>;
+  enqueue: (
+    items: readonly SearchSuggestion[],
+    options?: { playNext?: boolean },
+  ) => Promise<void>;
   /** Warms the url cache of `item` (fire and forget). */
   prefetch: (item: SearchSuggestion) => void;
   /** Applies a `stream-error` event. */
@@ -57,7 +66,8 @@ export function toStreamRequest(item: SearchSuggestion): StreamRequest {
     album: item.album_name ?? undefined,
     album_url: item.album_url ?? undefined,
     cover: item.img || null,
-    duration_ms: typeof item.duration === "number" ? item.duration * 1000 : null,
+    duration_ms:
+      typeof item.duration === "number" ? item.duration * 1000 : null,
   };
 }
 
@@ -79,7 +89,9 @@ export function queueFrom(
 }
 
 /** `items` without repeated urls, order kept. */
-export function dedupeByUrl(items: readonly SearchSuggestion[]): SearchSuggestion[] {
+export function dedupeByUrl(
+  items: readonly SearchSuggestion[],
+): SearchSuggestion[] {
   const seen = new Set<string>();
   return items.filter((i) => {
     if (seen.has(i.item_url_path)) return false;
@@ -107,7 +119,10 @@ export const useStreamStore = create<StreamStore>((set, get) => ({
     try {
       await streamQueue(queueFrom(item, list).map(toStreamRequest), 0);
     } catch (error) {
-      get().fail({ url, message: typeof error === "string" ? error : String(error) });
+      get().fail({
+        url,
+        message: typeof error === "string" ? error : String(error),
+      });
     } finally {
       if (get().pendingUrl === url) set({ pendingUrl: null });
     }
@@ -120,9 +135,16 @@ export const useStreamStore = create<StreamStore>((set, get) => ({
     clearTimeout(errorTimer);
     set({ pendingUrl: url, error: null });
     try {
-      await streamQueue(list.map(toStreamRequest), 0, options?.shuffle === true);
+      await streamQueue(
+        list.map(toStreamRequest),
+        0,
+        options?.shuffle === true,
+      );
     } catch (error) {
-      get().fail({ url, message: typeof error === "string" ? error : String(error) });
+      get().fail({
+        url,
+        message: typeof error === "string" ? error : String(error),
+      });
     } finally {
       if (get().pendingUrl === url) set({ pendingUrl: null });
     }
@@ -132,7 +154,10 @@ export const useStreamStore = create<StreamStore>((set, get) => ({
     const list = dedupeByUrl(items);
     if (list.length === 0) return;
     try {
-      await streamAddToQueue(list.map(toStreamRequest), options?.playNext === true);
+      await streamAddToQueue(
+        list.map(toStreamRequest),
+        options?.playNext === true,
+      );
     } catch (error) {
       get().fail({
         url: list[0].item_url_path,
@@ -158,9 +183,9 @@ export const useStreamStore = create<StreamStore>((set, get) => ({
 }));
 
 if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-  listen<StreamError>("stream-error", (event) => useStreamStore.getState().fail(event.payload)).catch(
-    (e) => console.log(e),
-  );
+  listen<StreamError>("stream-error", (event) =>
+    useStreamStore.getState().fail(event.payload),
+  ).catch((e) => console.log(e));
 }
 
 import "./streamSwap.ts";

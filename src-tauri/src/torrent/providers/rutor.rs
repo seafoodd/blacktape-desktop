@@ -13,13 +13,19 @@ static DOWNLOAD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?i)\bhref\s*=\s*"(?:https:)?//d\.rutor\.info/download/([0-9]+)""#).unwrap()
 });
 static SEEDS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?is)<span\b[^>]*class="green"[^>]*>\s*(?:<img\b[^>]*>\s*)?(?:&nbsp;|\s)*([0-9]+)"#).unwrap()
+    Regex::new(
+        r#"(?is)<span\b[^>]*class="green"[^>]*>\s*(?:<img\b[^>]*>\s*)?(?:&nbsp;|\s)*([0-9]+)"#,
+    )
+    .unwrap()
 });
 static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[^>]*>").unwrap());
 
 pub(super) fn request(client: &Client, query: &Query, title_only: bool) -> RequestBuilder {
     let mut url = Url::parse("https://rutor.info/search/0/0/100/0").unwrap();
-    url.path_segments_mut().unwrap().push(&query.text(title_only)).push("");
+    url.path_segments_mut()
+        .unwrap()
+        .push(&query.text(title_only))
+        .push("");
     client.get(url)
 }
 
@@ -28,21 +34,36 @@ pub(super) fn parse(html: &str, query: &Query) -> Result<Vec<SearchHit>, Provide
         return Err(ProviderError::Malformed);
     }
     let mut hits = Vec::new();
-    for row in ROW.captures_iter(html).filter_map(|row| row.get(1)).map(|row| row.as_str())
-        .filter(|row| row.contains("magnet:?xt=")).take(MAX_ROWS)
+    for row in ROW
+        .captures_iter(html)
+        .filter_map(|row| row.get(1))
+        .map(|row| row.as_str())
+        .filter(|row| row.contains("magnet:?xt="))
+        .take(MAX_ROWS)
     {
         let (Some(hash), Some(title)) = (MAGNET.captures(row), RELEASE.captures(row)) else {
             continue;
         };
         let title = TAG.replace_all(&title[1], "");
         let title = html_escape::decode_html_entities(&title);
-        let Some(title) = clean_field(&title, MAX_RESULT_TITLE_BYTES) else { continue };
-        let Some(rank) = query.identity(&title, &[]) else { continue };
-        let exact_source = DOWNLOAD.captures(row)
-            .and_then(|parts| Url::parse(&format!("https://d.rutor.info/download/{}", &parts[1])).ok());
+        let Some(title) = clean_field(&title, MAX_RESULT_TITLE_BYTES) else {
+            continue;
+        };
+        let Some(rank) = query.identity(&title, &[]) else {
+            continue;
+        };
+        let exact_source = DOWNLOAD.captures(row).and_then(|parts| {
+            Url::parse(&format!("https://d.rutor.info/download/{}", &parts[1])).ok()
+        });
         let seeders = SEEDS.captures(row).and_then(|parts| parts[1].parse().ok());
         let mut hit = magnet_hit(
-            Provider::Rutor, title, hash[1].to_ascii_lowercase(), None, exact_source, seeders, None,
+            Provider::Rutor,
+            title,
+            hash[1].to_ascii_lowercase(),
+            None,
+            exact_source,
+            seeders,
+            None,
         );
         hit.rank = rank;
         hits.push(hit);
@@ -80,14 +101,23 @@ mod tests {
         let hit = hits.iter().find(|hit| hit.seeders == Some(3)).unwrap();
         assert_eq!(hit.provider, "RuTor");
         assert_eq!(hit.title, "Aphex Twin - Syro (2014) FLAC");
-        assert!(hit.input.contains("xs=https%3A%2F%2Fd.rutor.info%2Fdownload%2F378998"));
-        assert!(hits.iter().all(|hit| !hit.input.contains("evil.test") && !hit.input.contains("127.0.0.1")));
+        assert!(hit
+            .input
+            .contains("xs=https%3A%2F%2Fd.rutor.info%2Fdownload%2F378998"));
+        assert!(hits
+            .iter()
+            .all(|hit| !hit.input.contains("evil.test") && !hit.input.contains("127.0.0.1")));
     }
 
     #[test]
     fn distinguishes_empty_search_from_an_unexpected_page() {
         let query = Query::new("Aphex Twin", "Syro").unwrap();
-        assert!(parse("<title>rutor.info :: Поиск</title>", &query).unwrap().is_empty());
-        assert!(matches!(parse("<title>Just a moment...</title>", &query), Err(ProviderError::Malformed)));
+        assert!(parse("<title>rutor.info :: Поиск</title>", &query)
+            .unwrap()
+            .is_empty());
+        assert!(matches!(
+            parse("<title>Just a moment...</title>", &query),
+            Err(ProviderError::Malformed)
+        ));
     }
 }

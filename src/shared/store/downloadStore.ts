@@ -1,22 +1,27 @@
 import { create } from "zustand";
-import { reduceDownloadEvent, type DownloadEvent } from "@/shared/store/downloadEvents.ts";
+import {
+  reduceDownloadEvent,
+  type DownloadEvent,
+} from "@/shared/store/downloadEvents.ts";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
-import { cancelDownloadTrack, getArtistAlbums, type CancelTrackOutcome } from "@/shared/lib/audio.ts";
+import {
+  cancelDownloadTrack,
+  getArtistAlbums,
+  type CancelTrackOutcome,
+} from "@/shared/lib/audio.ts";
 import { type Platform, type Song } from "@/shared/types.ts";
 import type { AudioCandidate } from "@/shared/types/canonical.ts";
 import { ItemType, useLibraryStore } from "@/shared/store/libraryStore.ts";
 import { findDownload, isRunning } from "@/shared/lib/library/downloadMatch.ts";
 import { sameUrl } from "@/shared/lib/remote/urlKey.ts";
-import { captureFrontendError, isCancellationError } from "@/shared/lib/telemetry.ts";
+import {
+  captureFrontendError,
+  isCancellationError,
+} from "@/shared/lib/telemetry.ts";
 
 export type DownloadStatus =
-  | "idle"
-  | "downloading"
-  | "processing"
-  | "completed"
-  | "failed"
-  | "cancelled";
+  "idle" | "downloading" | "processing" | "completed" | "failed" | "cancelled";
 
 export interface TrackDownloadProgress {
   title: string;
@@ -76,7 +81,11 @@ interface TrackOverride {
 
 export interface DownloadOverrides {
   /** Existing library destination, independent of remote release metadata. */
-  library_album?: { album: string; album_artist: string; track_indices: number[] };
+  library_album?: {
+    album: string;
+    album_artist: string;
+    track_indices: number[];
+  };
   title?: string;
   artist?: string;
   year?: number | null;
@@ -122,14 +131,18 @@ interface DownloadState {
     url?: string,
   ) => Promise<void>;
   cancelDownload: (taskId: string) => Promise<void>;
-  cancelTrackDownload: (taskId: string, trackIndex: number) => Promise<CancelTrackOutcome | undefined>;
+  cancelTrackDownload: (
+    taskId: string,
+    trackIndex: number,
+  ) => Promise<CancelTrackOutcome | undefined>;
   dismissDownload: (taskId: string) => void;
 }
 
 export const useDownloadStore = create<DownloadState>((set, get) => {
-  const applyEvent = (event: DownloadEvent) => set((state) => ({
-    activeDownloads: reduceDownloadEvent(state.activeDownloads, event),
-  }));
+  const applyEvent = (event: DownloadEvent) =>
+    set((state) => ({
+      activeDownloads: reduceDownloadEvent(state.activeDownloads, event),
+    }));
 
   return {
     activeDownloads: {},
@@ -143,14 +156,21 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
       const pendingEvents: (() => void)[] = [];
       const unlisten: (() => void)[] = [];
       let recovering = true;
-      const subscribe = async <T>(name: string, handler: (event: { payload: T }) => void | Promise<void>) => {
-        unlisten.push(await listen<T>(name, (event) => {
-          if (recovering) {
-            pendingEvents.push(() => { void handler(event); });
-            return;
-          }
-          return handler(event);
-        }));
+      const subscribe = async <T>(
+        name: string,
+        handler: (event: { payload: T }) => void | Promise<void>,
+      ) => {
+        unlisten.push(
+          await listen<T>(name, (event) => {
+            if (recovering) {
+              pendingEvents.push(() => {
+                void handler(event);
+              });
+              return;
+            }
+            return handler(event);
+          }),
+        );
       };
 
       try {
@@ -167,7 +187,11 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
           artist: string;
           cover_url?: string;
           release_year?: number;
-          tracks: { title: string; track_number?: number; disc_number?: number }[];
+          tracks: {
+            title: string;
+            track_number?: number;
+            disc_number?: number;
+          }[];
         }>("download-album-meta", (event) => {
           applyEvent({ type: "metadata", ...event.payload });
         });
@@ -181,7 +205,8 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
           applyEvent({ type: "track-progress", ...event.payload });
         });
 
-        let trackSavedDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+        let trackSavedDebounceTimer: ReturnType<typeof setTimeout> | null =
+          null;
         await subscribe<{
           task_id: string;
           track_index: number;
@@ -202,8 +227,12 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
           }
           trackSavedDebounceTimer = setTimeout(async () => {
             trackSavedDebounceTimer = null;
-            useLibraryStore.getState().fetchTabs()
-              .catch((e) => console.error("Auto-fetch tabs on track saved failed", e));
+            useLibraryStore
+              .getState()
+              .fetchTabs()
+              .catch((e) =>
+                console.error("Auto-fetch tabs on track saved failed", e),
+              );
 
             const { selectedTab } = useLibraryStore.getState();
             if (selectedTab) {
@@ -232,7 +261,9 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
             const downloadedArtist = get().activeDownloads[taskId]?.artistName;
             applyEvent({ type: "completed", ...event.payload });
 
-            useLibraryStore.getState().fetchTabs()
+            useLibraryStore
+              .getState()
+              .fetchTabs()
               .catch((e) => console.error("Auto-fetch failed", taskId, e));
 
             const { selectedTab } = useLibraryStore.getState();
@@ -250,7 +281,8 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
                 const songs = (await getArtistAlbums(downloadedArtist))
                   .flatMap((album) => album.songs)
                   .filter((song) => !!song.source_url);
-                if (songs.length > 0) await invoke("swap_streams_for_downloads", { songs });
+                if (songs.length > 0)
+                  await invoke("swap_streams_for_downloads", { songs });
               } catch (e) {
                 console.error("swap_streams_for_downloads failed", taskId, e);
               }
@@ -276,9 +308,12 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
           },
         );
 
-        await subscribe<{ task_id: string }>("download-task-cancelled", (event) => {
-          applyEvent({ type: "cancelled", ...event.payload });
-        });
+        await subscribe<{ task_id: string }>(
+          "download-task-cancelled",
+          (event) => {
+            applyEvent({ type: "cancelled", ...event.payload });
+          },
+        );
 
         await subscribe<{ task_id: string; track_index: number }>(
           "download-track-cancelled",
@@ -357,7 +392,6 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
         set({ _listenersInitialized: false });
         throw error;
       }
-
     },
 
     startDownload: async (paramsOrPlatform, downloadTypeArg, urlArg) => {
@@ -376,7 +410,9 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
       const placement = isObject ? paramsOrPlatform.placement : undefined;
       const format = isObject ? paramsOrPlatform.format : undefined;
       const overrides = isObject ? paramsOrPlatform.overrides : undefined;
-      const replaceSongId = isObject ? paramsOrPlatform.replaceSongId : undefined;
+      const replaceSongId = isObject
+        ? paramsOrPlatform.replaceSongId
+        : undefined;
 
       const isSingleTrack =
         downloadType === ItemType.Track || downloadType === "Track";
@@ -392,11 +428,18 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
       const trackTitle =
         placement?.title ??
         matchedOverrideTrack?.title ??
-        (overrides?.tracks?.length === 1 ? overrides.tracks[0]?.title : undefined) ??
+        (overrides?.tracks?.length === 1
+          ? overrides.tracks[0]?.title
+          : undefined) ??
         (isSingleTrack ? title : undefined);
 
       // A second click while the same songs are still downloading would queue them again.
-      if (isRunning(findDownload(get().activeDownloads, { url, trackUrls, trackTitle }))) return;
+      if (
+        isRunning(
+          findDownload(get().activeDownloads, { url, trackUrls, trackTitle }),
+        )
+      )
+        return;
 
       const taskId = crypto.randomUUID();
 
@@ -412,7 +455,11 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
             message: "Starting download...",
             artistName,
             // A single track has no album title until its page was read (then "Singles" or its album).
-            albumTitle: placement ? placement.album : isSingleTrack ? "" : title || "Album",
+            albumTitle: placement
+              ? placement.album
+              : isSingleTrack
+                ? ""
+                : title || "Album",
             coverUrl,
             itemType: downloadType as ItemType,
             platform: platform as Platform,
@@ -456,7 +503,12 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
         }
         set((state) => {
           const existing = state.activeDownloads[taskId];
-          if (!existing || existing.status === "completed" || existing.status === "failed") return {};
+          if (
+            !existing ||
+            existing.status === "completed" ||
+            existing.status === "failed"
+          )
+            return {};
           return {
             activeDownloads: {
               ...state.activeDownloads,
@@ -474,10 +526,12 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
     cancelDownload: async (taskId: string) => {
       const task = get().activeDownloads[taskId];
       if (!task || task.cancelling) return;
-      set((state) => ({ activeDownloads: {
-        ...state.activeDownloads,
-        [taskId]: { ...task, cancelling: true, cancelError: undefined },
-      } }));
+      set((state) => ({
+        activeDownloads: {
+          ...state.activeDownloads,
+          [taskId]: { ...task, cancelling: true, cancelError: undefined },
+        },
+      }));
       try {
         await invoke("cancel_download", { taskId });
       } catch (e) {
@@ -486,10 +540,16 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
         set((state) => {
           const existing = state.activeDownloads[taskId];
           if (!existing) return {};
-          return { activeDownloads: {
-            ...state.activeDownloads,
-            [taskId]: { ...existing, cancelling: false, cancelError: String(e) },
-          } };
+          return {
+            activeDownloads: {
+              ...state.activeDownloads,
+              [taskId]: {
+                ...existing,
+                cancelling: false,
+                cancelError: String(e),
+              },
+            },
+          };
         });
         throw e;
       }
@@ -510,7 +570,11 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
       try {
         const outcome = await cancelDownloadTrack(taskId, trackIndex);
         if (outcome === "cancelled" || outcome === "already_cancelled") {
-          applyEvent({ type: "track-cancelled", task_id: taskId, track_index: trackIndex });
+          applyEvent({
+            type: "track-cancelled",
+            task_id: taskId,
+            track_index: trackIndex,
+          });
         }
         return outcome;
       } catch (e) {

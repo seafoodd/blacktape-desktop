@@ -65,7 +65,8 @@ impl Database {
         for suffix in ["", "-wal", "-shm"] {
             let src = std::path::PathBuf::from(format!("{}{}", db_path.display(), suffix));
             if src.exists() {
-                let dst = std::path::PathBuf::from(format!("{}{}.bak.{}", db_path.display(), suffix, ts));
+                let dst =
+                    std::path::PathBuf::from(format!("{}{}.bak.{}", db_path.display(), suffix, ts));
                 std::fs::rename(&src, &dst)
                     .map_err(|e| format!("Failed to back up {}: {e}", src.display()))?;
             }
@@ -1057,20 +1058,25 @@ impl Database {
 
     /// Creates the `album_sources` table if it is missing (migration 7 does the same). Safe to run repeatedly.
     pub async fn ensure_album_sources_schema(&self) -> Result<(), sqlx::Error> {
-        sqlx::query(ALBUM_SOURCES_SCHEMA_SQL).execute(&self.pool).await?;
+        sqlx::query(ALBUM_SOURCES_SCHEMA_SQL)
+            .execute(&self.pool)
+            .await?;
         Ok(())
     }
 
     /// Creates the `favorite_songs` table if it is missing (migration 8 does the same). Safe to run repeatedly.
     pub async fn ensure_favorites_schema(&self) -> Result<(), sqlx::Error> {
-        sqlx::query(FAVORITES_SCHEMA_SQL).execute(&self.pool).await?;
+        sqlx::query(FAVORITES_SCHEMA_SQL)
+            .execute(&self.pool)
+            .await?;
         Ok(())
     }
 
     pub async fn get_favorite_song_ids(&self) -> Result<Vec<i64>, sqlx::Error> {
-        let rows: Vec<(i64,)> = sqlx::query_as("SELECT song_id FROM favorite_songs ORDER BY date_added DESC")
-            .fetch_all(&self.pool)
-            .await?;
+        let rows: Vec<(i64,)> =
+            sqlx::query_as("SELECT song_id FROM favorite_songs ORDER BY date_added DESC")
+                .fetch_all(&self.pool)
+                .await?;
         Ok(rows.into_iter().map(|r| r.0).collect())
     }
 
@@ -1089,12 +1095,11 @@ impl Database {
     }
 
     pub async fn is_favorite(&self, song_id: i64) -> Result<bool, sqlx::Error> {
-        let (exists,): (bool,) = sqlx::query_as(
-            "SELECT EXISTS(SELECT 1 FROM favorite_songs WHERE song_id = ?)",
-        )
-        .bind(song_id)
-        .fetch_one(&self.pool)
-        .await?;
+        let (exists,): (bool,) =
+            sqlx::query_as("SELECT EXISTS(SELECT 1 FROM favorite_songs WHERE song_id = ?)")
+                .bind(song_id)
+                .fetch_one(&self.pool)
+                .await?;
         Ok(exists)
     }
 
@@ -1468,9 +1473,18 @@ pub(crate) mod tests {
         assert_eq!(song.canonical_album_slug, "a-new-album");
 
         // Clearing the track number stores NULL
-        db.update_song_info(1, "New Title", &["A".to_string()], "New Album", "A", None, None, None)
-            .await
-            .unwrap();
+        db.update_song_info(
+            1,
+            "New Title",
+            &["A".to_string()],
+            "New Album",
+            "A",
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
 
         let songs = db.get_songs_by_ids(&[1]).await.unwrap();
         assert_eq!(songs[0].track_number, None);
@@ -1533,7 +1547,9 @@ pub(crate) mod tests {
         let playlist_id = setup_move_playlist(&db, &[1, 2, 3, 4, 5]).await;
 
         // Move positions 2 and 4 (S2, S4) before position 1.
-        db.move_playlist_songs(playlist_id, &[2, 4], 1).await.unwrap();
+        db.move_playlist_songs(playlist_id, &[2, 4], 1)
+            .await
+            .unwrap();
 
         let rows = playlist_rows(&db, playlist_id).await;
         assert_eq!(song_ids(&rows), vec![2, 4, 1, 3, 5]);
@@ -1548,7 +1564,9 @@ pub(crate) mod tests {
         let playlist_id = setup_move_playlist(&db, &[1, 2, 3, 4, 5]).await;
 
         // Move positions 1 and 2 before position 6 (len + 1 = end).
-        db.move_playlist_songs(playlist_id, &[1, 2], 6).await.unwrap();
+        db.move_playlist_songs(playlist_id, &[1, 2], 6)
+            .await
+            .unwrap();
 
         let rows = playlist_rows(&db, playlist_id).await;
         assert_eq!(song_ids(&rows), vec![3, 4, 5, 1, 2]);
@@ -1570,7 +1588,9 @@ pub(crate) mod tests {
         assert_eq!(positions(&rows), vec![1, 2, 3, 4, 5]);
 
         // Current order: ids [3,1,2,4,5]. Move positions 1 and 3 (ids 3 and 2) to the end.
-        db.move_playlist_songs(playlist_id, &[1, 3], 6).await.unwrap();
+        db.move_playlist_songs(playlist_id, &[1, 3], 6)
+            .await
+            .unwrap();
 
         let rows = playlist_rows(&db, playlist_id).await;
         assert_eq!(row_ids(&rows), vec![1, 4, 5, 3, 2]);
@@ -1599,13 +1619,13 @@ pub(crate) mod tests {
 
         let empty: &[i64] = &[];
         let cases: Vec<(&[i64], i64)> = vec![
-            (&[0], 1),          // position 0
-            (&[6], 1),          // position > len
-            (&[-1], 1),         // negative position
-            (&[1, 6], 2),       // one bad position among good ones
-            (&[1], 0),          // insert_before 0
-            (&[1], 7),          // insert_before len + 2
-            (empty, 1),         // empty positions
+            (&[0], 1),    // position 0
+            (&[6], 1),    // position > len
+            (&[-1], 1),   // negative position
+            (&[1, 6], 2), // one bad position among good ones
+            (&[1], 0),    // insert_before 0
+            (&[1], 7),    // insert_before len + 2
+            (empty, 1),   // empty positions
         ];
 
         for (positions, insert_before) in cases {
@@ -1684,7 +1704,10 @@ pub(crate) mod tests {
 
         let song = only_song(&db).await;
         assert_eq!(song.source, Platform::Bandcamp);
-        assert_eq!(song.source_url.as_deref(), Some("https://x.bandcamp.com/track/a"));
+        assert_eq!(
+            song.source_url.as_deref(),
+            Some("https://x.bandcamp.com/track/a")
+        );
         assert_eq!(song.source_item_id.as_deref(), Some("a"));
     }
 
@@ -1703,7 +1726,10 @@ pub(crate) mod tests {
         db.insert_songs(vec![second]).await.unwrap();
 
         let song = only_song(&db).await;
-        assert_eq!(song.source_url.as_deref(), Some("https://x.bandcamp.com/track/a"));
+        assert_eq!(
+            song.source_url.as_deref(),
+            Some("https://x.bandcamp.com/track/a")
+        );
         assert_eq!(song.source_item_id.as_deref(), Some("a"));
     }
 
@@ -1727,7 +1753,10 @@ pub(crate) mod tests {
         db.insert_songs(vec![second]).await.unwrap();
 
         let song = only_song(&db).await;
-        assert_eq!(song.source_url.as_deref(), Some("https://x.bandcamp.com/track/b"));
+        assert_eq!(
+            song.source_url.as_deref(),
+            Some("https://x.bandcamp.com/track/b")
+        );
         assert_eq!(song.source_item_id.as_deref(), Some("b"));
     }
 
@@ -1766,7 +1795,10 @@ pub(crate) mod tests {
         db.insert_song(second).await.unwrap();
 
         let song = only_song(&db).await;
-        assert_eq!(song.source_url.as_deref(), Some("https://x.bandcamp.com/track/a"));
+        assert_eq!(
+            song.source_url.as_deref(),
+            Some("https://x.bandcamp.com/track/a")
+        );
         assert_eq!(song.source_item_id.as_deref(), Some("a"));
     }
 
@@ -1869,7 +1901,13 @@ pub(crate) mod tests {
         db.replace_song_file_and_record_trash(
             song_id,
             &upgraded,
-            Some((&song_json, "/m/old.mp3", "/m/.blacktape-trash/100_old.mp3", 4096, 100)),
+            Some((
+                &song_json,
+                "/m/old.mp3",
+                "/m/.blacktape-trash/100_old.mp3",
+                4096,
+                100,
+            )),
         )
         .await
         .unwrap();

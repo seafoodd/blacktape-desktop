@@ -104,10 +104,15 @@ pub(super) fn normalize_locator_for_download(input: &str) -> Result<(), String> 
     }
 }
 
-pub(super) async fn inspect_with_app(app: Option<&tauri::AppHandle>, input: &str) -> Result<InspectedRelease, String> {
+pub(super) async fn inspect_with_app(
+    app: Option<&tauri::AppHandle>,
+    input: &str,
+) -> Result<InspectedRelease, String> {
     if let Some(topic) = super::rutracker::topic(input) {
         let app = app.ok_or("RuTracker browser session is unavailable.")?;
-        return super::rutracker::torrent(app, topic, None).await.map(|(release, _)| release);
+        return super::rutracker::torrent(app, topic, None)
+            .await
+            .map(|(release, _)| release);
     }
     inspect(input).await
 }
@@ -481,7 +486,10 @@ async fn fetch_metadata(mut url: Url, is_cache: bool) -> Result<Vec<u8>, String>
     Err("Torrent URL redirected too many times.".into())
 }
 
-pub(super) fn parse_metainfo(bytes: &[u8], expected_hash: Option<&str>) -> Result<InspectedRelease, String> {
+pub(super) fn parse_metainfo(
+    bytes: &[u8],
+    expected_hash: Option<&str>,
+) -> Result<InspectedRelease, String> {
     if bytes.len() > MAX_METADATA_BYTES {
         return Err("Torrent metadata exceeds the size limit.".into());
     }

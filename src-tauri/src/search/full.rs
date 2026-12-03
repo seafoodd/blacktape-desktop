@@ -23,11 +23,11 @@
 
 #![allow(dead_code)]
 
-use crate::search::progress::{self, track, Report, Source};
-use crate::search::{ranking, SearchSuggestion};
-use crate::platforms::youtube::search_full as youtube_full;
 use crate::platforms::bandcamp::search_full as bandcamp_full;
 use crate::platforms::soundcloud::search as soundcloud;
+use crate::platforms::youtube::search_full as youtube_full;
+use crate::search::progress::{self, track, Report, Source};
+use crate::search::{ranking, SearchSuggestion};
 use crate::types::Platform;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
@@ -196,7 +196,10 @@ pub async fn search_full_with_partial(
     report: &Report,
     partial: &(dyn Fn(FullSearchPage) + Send + Sync),
 ) -> Result<FullSearchPage, String> {
-    search_full_scoped(query, kind, platforms, cursor, cache_dir, report, partial, None).await
+    search_full_scoped(
+        query, kind, platforms, cursor, cache_dir, report, partial, None,
+    )
+    .await
 }
 
 pub async fn search_full_scoped(
@@ -214,7 +217,9 @@ pub async fn search_full_scoped(
     let want_youtube = platforms.contains(&Platform::Youtube) && enabled(Source::Youtube);
     let want_bandcamp = platforms.contains(&Platform::Bandcamp) && enabled(Source::Bandcamp);
     let want_soundcloud = platforms.contains(&Platform::Soundcloud) && enabled(Source::Soundcloud);
-    let want_canonical = kind == SearchKind::Album && (platforms.contains(&Platform::Youtube) || platforms.len() > 1) && enabled(Source::Musicbrainz);
+    let want_canonical = kind == SearchKind::Album
+        && (platforms.contains(&Platform::Youtube) || platforms.len() > 1)
+        && enabled(Source::Musicbrainz);
     if query.is_empty() || !(want_youtube || want_bandcamp || want_soundcloud || want_canonical) {
         return Ok(FullSearchPage::default());
     }
@@ -232,8 +237,16 @@ pub async fn search_full_scoped(
         let youtube = async {
             match &token {
                 Some(token) => {
-                    let page_cursor = SearchCursor { youtube: Some(token.clone()), soundcloud: None };
-                    let request = crate::platforms::search_page(Platform::Youtube, query, kind, Some(&page_cursor));
+                    let page_cursor = SearchCursor {
+                        youtube: Some(token.clone()),
+                        soundcloud: None,
+                    };
+                    let request = crate::platforms::search_page(
+                        Platform::Youtube,
+                        query,
+                        kind,
+                        Some(&page_cursor),
+                    );
                     Some(track(report, Source::Youtube, request, Fetched::len).await)
                 }
                 None => None,
@@ -242,8 +255,16 @@ pub async fn search_full_scoped(
         let soundcloud = async {
             match offset {
                 Some(offset) => {
-                    let page_cursor = SearchCursor { youtube: None, soundcloud: Some(offset) };
-                    let request = crate::platforms::search_page(Platform::Soundcloud, query, kind, Some(&page_cursor));
+                    let page_cursor = SearchCursor {
+                        youtube: None,
+                        soundcloud: Some(offset),
+                    };
+                    let request = crate::platforms::search_page(
+                        Platform::Soundcloud,
+                        query,
+                        kind,
+                        Some(&page_cursor),
+                    );
                     Some(track(report, Source::Soundcloud, request, Fetched::len).await)
                 }
                 None => None,
@@ -272,8 +293,14 @@ pub async fn search_full_scoped(
     };
 
     let mut jobs = tokio::task::JoinSet::new();
-    for (source, wanted) in [(Source::Youtube, want_youtube), (Source::Bandcamp, want_bandcamp), (Source::Soundcloud, want_soundcloud)] {
-        if !wanted { continue; }
+    for (source, wanted) in [
+        (Source::Youtube, want_youtube),
+        (Source::Bandcamp, want_bandcamp),
+        (Source::Soundcloud, want_soundcloud),
+    ] {
+        if !wanted {
+            continue;
+        }
         let query = upstream_query.to_owned();
         let report = report.clone();
         jobs.spawn(async move {
@@ -282,11 +309,16 @@ pub async fn search_full_scoped(
                     Source::Youtube => Platform::Youtube,
                     Source::Bandcamp => Platform::Bandcamp,
                     Source::Soundcloud => Platform::Soundcloud,
-                    Source::Musicbrainz => return Err("MusicBrainz is not a streaming platform".into()),
+                    Source::Musicbrainz => {
+                        return Err("MusicBrainz is not a streaming platform".into())
+                    }
                 };
                 crate::platforms::search_page(platform, &query, kind, None).await
             };
-            let outcome = progress::track_checked(&report, source, request, Fetched::len, |page| page.warning.is_none()).await;
+            let outcome = progress::track_checked(&report, source, request, Fetched::len, |page| {
+                page.warning.is_none()
+            })
+            .await;
             (source, outcome)
         });
     }
@@ -302,9 +334,14 @@ pub async fn search_full_scoped(
                 8,
                 Duration::from_millis(6000),
             );
-            let request = progress::with_deadline(progress::page_deadline(Source::Musicbrainz), request);
-            let outcome = track(&report, Source::Musicbrainz, request, Vec::len).await
-                .map(|items| Fetched { items, ..Fetched::default() });
+            let request =
+                progress::with_deadline(progress::page_deadline(Source::Musicbrainz), request);
+            let outcome = track(&report, Source::Musicbrainz, request, Vec::len)
+                .await
+                .map(|items| Fetched {
+                    items,
+                    ..Fetched::default()
+                });
             (Source::Musicbrainz, outcome)
         });
     }
@@ -320,19 +357,43 @@ async fn collect_page_sources(
     while let Some(result) = jobs.join_next().await {
         outcomes.push(result.map_err(|_| "Search source task failed".to_string())?);
         if !jobs.is_empty() {
-            if let Ok(page) = assemble_sources(query, &outcomes) { partial(page); }
+            if let Ok(page) = assemble_sources(query, &outcomes) {
+                partial(page);
+            }
         }
     }
     assemble_sources(query, &outcomes)
 }
 
-fn assemble_sources(query: &str, outcomes: &[(Source, Result<Fetched, String>)]) -> Result<FullSearchPage, String> {
-    let outcome = |source| outcomes.iter().find(|(s, _)| *s == source).map(|(_, result)| result.clone());
+fn assemble_sources(
+    query: &str,
+    outcomes: &[(Source, Result<Fetched, String>)],
+) -> Result<FullSearchPage, String> {
+    let outcome = |source| {
+        outcomes
+            .iter()
+            .find(|(s, _)| *s == source)
+            .map(|(_, result)| result.clone())
+    };
     let canonical = outcome(Source::Musicbrainz);
-    let items = canonical.as_ref().and_then(|r| r.as_ref().ok()).map(|p| p.items.clone()).unwrap_or_default();
-    let mut page = assemble_with_canonical(query, outcome(Source::Youtube), outcome(Source::Bandcamp), outcome(Source::Soundcloud), items)?;
+    let items = canonical
+        .as_ref()
+        .and_then(|r| r.as_ref().ok())
+        .map(|p| p.items.clone())
+        .unwrap_or_default();
+    let mut page = assemble_with_canonical(
+        query,
+        outcome(Source::Youtube),
+        outcome(Source::Bandcamp),
+        outcome(Source::Soundcloud),
+        items,
+    )?;
     if let Some(Err(message)) = canonical {
-        page.warnings.push(PlatformWarning { platform: Platform::Youtube, source: Some(Source::Musicbrainz), message: format!("MusicBrainz: {message}") });
+        page.warnings.push(PlatformWarning {
+            platform: Platform::Youtube,
+            source: Some(Source::Musicbrainz),
+            message: format!("MusicBrainz: {message}"),
+        });
     }
     Ok(page)
 }
@@ -345,7 +406,9 @@ fn retain_failed_cursors(page: &mut FullSearchPage, previous: &SearchCursor) {
     let mut cursor = page.next_cursor.clone().unwrap_or_default();
     for warning in &page.warnings {
         match warning.platform {
-            Platform::Youtube if warning.source != Some(Source::Musicbrainz) => cursor.youtube = previous.youtube.clone(),
+            Platform::Youtube if warning.source != Some(Source::Musicbrainz) => {
+                cursor.youtube = previous.youtube.clone()
+            }
             Platform::Soundcloud => cursor.soundcloud = previous.soundcloud,
             _ => {}
         }
@@ -372,17 +435,23 @@ pub(crate) async fn youtube_first_page(query: &str, kind: SearchKind) -> Result<
 }
 
 /// One YouTube continuation page ("Show more"), 20 raw items.
-pub(crate) async fn youtube_more(query: &str, kind: SearchKind, token: &str) -> Result<Fetched, String> {
-    progress::with_deadline(progress::page_deadline(Source::Youtube),
-        youtube_full::fetch_page(query, kind, Some(token)))
-        .await
-        .map(|page| Fetched {
-            items: page.items,
-            next_token: page.next_token,
-            warning: None,
-            next_offset: None,
-        })
-        .map_err(|e| e.to_string())
+pub(crate) async fn youtube_more(
+    query: &str,
+    kind: SearchKind,
+    token: &str,
+) -> Result<Fetched, String> {
+    progress::with_deadline(
+        progress::page_deadline(Source::Youtube),
+        youtube_full::fetch_page(query, kind, Some(token)),
+    )
+    .await
+    .map(|page| Fetched {
+        items: page.items,
+        next_token: page.next_token,
+        warning: None,
+        next_offset: None,
+    })
+    .map_err(|e| e.to_string())
 }
 
 /// Bandcamp filtered search for `kind` (first page only, D9), bounded by `BANDCAMP_TIMEOUT`.
@@ -400,7 +469,11 @@ pub(crate) async fn bandcamp_page(query: &str, kind: SearchKind) -> Result<Fetch
 }
 
 /// One SoundCloud page of `kind` starting at `offset`, bounded by `SOUNDCLOUD_TIMEOUT`.
-pub(crate) async fn soundcloud_page(query: &str, kind: SearchKind, offset: u32) -> Result<Fetched, String> {
+pub(crate) async fn soundcloud_page(
+    query: &str,
+    kind: SearchKind,
+    offset: u32,
+) -> Result<Fetched, String> {
     let sc_kind = match kind {
         SearchKind::Track => soundcloud::SearchKind::Tracks,
         SearchKind::Album => soundcloud::SearchKind::Sets,
@@ -479,12 +552,20 @@ pub(crate) fn assemble_with_canonical(
                     _ => {}
                 }
                 if let Some(message) = fetched.warning {
-                    warnings.push(PlatformWarning { platform, source: None, message });
+                    warnings.push(PlatformWarning {
+                        platform,
+                        source: None,
+                        message,
+                    });
                 }
             }
             Err(message) => {
                 failures.push(format!("{}: {message}", platform_name(platform)));
-                warnings.push(PlatformWarning { platform, source: None, message });
+                warnings.push(PlatformWarning {
+                    platform,
+                    source: None,
+                    message,
+                });
             }
         }
     }
@@ -506,7 +587,10 @@ pub(crate) fn assemble_with_canonical(
     );
     Ok(FullSearchPage {
         items,
-        copies: copies.into_iter().map(|(of, item)| PlatformCopy { of, item }).collect(),
+        copies: copies
+            .into_iter()
+            .map(|(of, item)| PlatformCopy { of, item })
+            .collect(),
         next_cursor,
         has_more,
         warnings,
@@ -527,8 +611,11 @@ fn platform_name(platform: Platform) -> &'static str {
 /// (the frontend then simply shows no profile card). Bounded by a 6 s timeout.
 pub async fn artist_profile(platform: Platform, url: &str) -> Result<ArtistProfile, String> {
     let result = tokio::time::timeout(PROFILE_TIMEOUT, async {
-        crate::platforms::artist_profile(platform, url).await.map_err(Into::into)
-    }).await;
+        crate::platforms::artist_profile(platform, url)
+            .await
+            .map_err(Into::into)
+    })
+    .await;
     flatten_profile(result)
 }
 
@@ -557,7 +644,10 @@ mod tests {
 
     #[test]
     fn kind_serializes_like_item_type() {
-        assert_eq!(serde_json::to_string(&SearchKind::Track).unwrap(), "\"Track\"");
+        assert_eq!(
+            serde_json::to_string(&SearchKind::Track).unwrap(),
+            "\"Track\""
+        );
         let k: SearchKind = serde_json::from_str("\"Artist\"").unwrap();
         assert_eq!(k, SearchKind::Artist);
     }
@@ -650,7 +740,8 @@ mod tests {
     fn assemble_merges_and_ranks_both_platforms() {
         let yt = vec![yt_track("alpha"), yt_track("beta")];
         let bc = vec![bc_track("gamma")];
-        let expected = ranking::rank_flat(yt.iter().cloned().chain(bc.iter().cloned()).collect(), "q");
+        let expected =
+            ranking::rank_flat(yt.iter().cloned().chain(bc.iter().cloned()).collect(), "q");
         let page = assemble_page(
             "q",
             Some(Ok(fetched(yt, None, None))),
@@ -659,7 +750,11 @@ mod tests {
         .unwrap();
         assert_eq!(page.items.len(), 3);
         let expected_names: Vec<String> = expected.iter().map(|i| i.name.clone()).collect();
-        assert_eq!(names(&page), expected_names, "page order equals rank_flat order");
+        assert_eq!(
+            names(&page),
+            expected_names,
+            "page order equals rank_flat order"
+        );
         assert!(page.warnings.is_empty());
         assert!(!page.has_more);
         assert!(page.next_cursor.is_none());
@@ -699,7 +794,10 @@ mod tests {
         )
         .unwrap();
         let cursor = both.next_cursor.unwrap();
-        assert_eq!((cursor.youtube.as_deref(), cursor.soundcloud), (Some("t"), Some(50)));
+        assert_eq!(
+            (cursor.youtube.as_deref(), cursor.soundcloud),
+            (Some("t"), Some(50))
+        );
     }
 
     #[test]
@@ -719,8 +817,12 @@ mod tests {
 
     #[test]
     fn assemble_all_failed_including_soundcloud_is_error() {
-        let err = assemble_platforms("q", Some(Err("a".into())), None, Some(Err("b".into()))).unwrap_err();
-        assert!(err.contains("YouTube") && err.contains("SoundCloud"), "{err}");
+        let err = assemble_platforms("q", Some(Err("a".into())), None, Some(Err("b".into())))
+            .unwrap_err();
+        assert!(
+            err.contains("YouTube") && err.contains("SoundCloud"),
+            "{err}"
+        );
     }
 
     #[test]
@@ -732,11 +834,21 @@ mod tests {
 
     #[test]
     fn assemble_has_more_mirrors_cursor() {
-        let without = assemble_page("q", Some(Ok(fetched(vec![yt_track("a")], None, None))), None).unwrap();
+        let without = assemble_page(
+            "q",
+            Some(Ok(fetched(vec![yt_track("a")], None, None))),
+            None,
+        )
+        .unwrap();
         assert!(!without.has_more);
         assert!(without.next_cursor.is_none());
 
-        let with = assemble_page("q", Some(Ok(fetched(vec![yt_track("a")], Some("t"), None))), None).unwrap();
+        let with = assemble_page(
+            "q",
+            Some(Ok(fetched(vec![yt_track("a")], Some("t"), None))),
+            None,
+        )
+        .unwrap();
         assert!(with.has_more);
         assert_eq!(with.next_cursor.unwrap().youtube.as_deref(), Some("t"));
     }
@@ -798,7 +910,10 @@ mod tests {
         .unwrap();
         assert_eq!(page.items.len(), 2);
         assert!(page.has_more);
-        assert_eq!(page.next_cursor.unwrap().youtube.as_deref(), Some("failed-token"));
+        assert_eq!(
+            page.next_cursor.unwrap().youtube.as_deref(),
+            Some("failed-token")
+        );
         assert_eq!(page.warnings.len(), 1);
         assert_eq!(page.warnings[0].platform, Platform::Youtube);
         assert_eq!(page.warnings[0].message, "request failed: 500");
@@ -808,7 +923,11 @@ mod tests {
     fn assemble_identical_items_are_deduplicated() {
         let page = assemble_page(
             "q",
-            Some(Ok(fetched(vec![yt_track("same"), yt_track("same")], None, None))),
+            Some(Ok(fetched(
+                vec![yt_track("same"), yt_track("same")],
+                None,
+                None,
+            ))),
             None,
         )
         .unwrap();
@@ -819,18 +938,31 @@ mod tests {
     fn assemble_unicode_names_survive() {
         let page = assemble_page(
             "q",
-            Some(Ok(fetched(vec![yt_track("\u{65e5}\u{672c}\u{8a9e} \u{266a}")], None, None))),
+            Some(Ok(fetched(
+                vec![yt_track("\u{65e5}\u{672c}\u{8a9e} \u{266a}")],
+                None,
+                None,
+            ))),
             None,
         )
         .unwrap();
-        assert_eq!(names(&page), vec!["\u{65e5}\u{672c}\u{8a9e} \u{266a}".to_string()]);
+        assert_eq!(
+            names(&page),
+            vec!["\u{65e5}\u{672c}\u{8a9e} \u{266a}".to_string()]
+        );
     }
 
     // ----- search_full early returns (no network involved) -----
 
     #[test]
     fn search_full_empty_query_is_empty_page() {
-        let page = block_on(search_full("   ", SearchKind::Track, &[Platform::Youtube], None)).unwrap();
+        let page = block_on(search_full(
+            "   ",
+            SearchKind::Track,
+            &[Platform::Youtube],
+            None,
+        ))
+        .unwrap();
         assert!(page.items.is_empty());
         assert!(!page.has_more);
     }
@@ -839,7 +971,13 @@ mod tests {
     fn search_full_without_usable_platform_is_empty_page() {
         let none = block_on(search_full("daft punk", SearchKind::Album, &[], None)).unwrap();
         assert!(none.items.is_empty());
-        let local = block_on(search_full("daft punk", SearchKind::Album, &[Platform::Local], None)).unwrap();
+        let local = block_on(search_full(
+            "daft punk",
+            SearchKind::Album,
+            &[Platform::Local],
+            None,
+        ))
+        .unwrap();
         assert!(local.items.is_empty());
         assert!(local.warnings.is_empty());
     }
@@ -912,18 +1050,29 @@ mod tests {
         assert!(elapsed.is_err());
         let mapped: Result<Result<ArtistProfile, Box<dyn Error + Send + Sync>>, Elapsed> =
             elapsed.map(|()| Ok(ArtistProfile::default()));
-        assert_eq!(flatten_profile(mapped).unwrap_err(), "artist profile request timed out");
+        assert_eq!(
+            flatten_profile(mapped).unwrap_err(),
+            "artist profile request timed out"
+        );
     }
 
     #[test]
     fn artist_profile_local_platform_is_unsupported() {
-        let err = block_on(artist_profile(Platform::Local, "https://youtube.com/browse/UCabc")).unwrap_err();
+        let err = block_on(artist_profile(
+            Platform::Local,
+            "https://youtube.com/browse/UCabc",
+        ))
+        .unwrap_err();
         assert!(err.contains("not available"), "{err}");
     }
 
     #[test]
     fn artist_profile_bad_urls_fail_before_any_request() {
-        assert!(block_on(artist_profile(Platform::Youtube, "https://youtube.com/watch?v=x")).is_err());
+        assert!(block_on(artist_profile(
+            Platform::Youtube,
+            "https://youtube.com/watch?v=x"
+        ))
+        .is_err());
         assert!(block_on(artist_profile(Platform::Youtube, "")).is_err());
         assert!(block_on(artist_profile(Platform::Bandcamp, "ftp://x.bandcamp.com")).is_err());
         assert!(block_on(artist_profile(Platform::Bandcamp, "")).is_err());

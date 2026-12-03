@@ -39,7 +39,10 @@ pub fn normalize_url_key(url: &str) -> Option<String> {
     };
     let parsed = Url::parse(&with_scheme).ok()?;
     // Page urls carry no credentials; this also rejects "mailto:a@b.com", which parses as userinfo.
-    if !matches!(parsed.scheme(), "http" | "https") || !parsed.username().is_empty() || parsed.password().is_some() {
+    if !matches!(parsed.scheme(), "http" | "https")
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+    {
         return None;
     }
 
@@ -114,9 +117,7 @@ fn youtube_key(host: &str, url: &Url) -> Option<String> {
             Some("watch") => query_value(url, "v")
                 .map(|id| format!("yt:{id}"))
                 .or_else(|| query_value(url, "list").map(|list| format!("ytlist:{list}"))),
-            Some("shorts" | "embed" | "live" | "v") => {
-                segments.get(1).map(|id| format!("yt:{id}"))
-            }
+            Some("shorts" | "embed" | "live" | "v") => segments.get(1).map(|id| format!("yt:{id}")),
             Some("playlist") => query_value(url, "list").map(|list| format!("ytlist:{list}")),
             Some("browse") => segments.get(1).map(|id| format!("ytlist:{id}")),
             _ => None,
@@ -150,7 +151,10 @@ mod tests {
         let base = key("https://artist.bandcamp.com/track/x");
         assert_eq!(key("https://artist.bandcamp.com/track/x/"), base);
         assert_eq!(key("https://artist.bandcamp.com/track/x?from=embed"), base);
-        assert_eq!(key("https://artist.bandcamp.com/track/x/?from=embed#t=3"), base);
+        assert_eq!(
+            key("https://artist.bandcamp.com/track/x/?from=embed#t=3"),
+            base
+        );
         assert_eq!(key("https://artist.bandcamp.com/track/x///"), base);
     }
 
@@ -204,15 +208,25 @@ mod tests {
 
     #[test]
     fn youtube_watch_urls() {
-        assert_eq!(key("https://www.youtube.com/watch?v=dQw4w9WgXcQ").as_deref(), Some("yt:dQw4w9WgXcQ"));
-        assert_eq!(key("https://youtube.com/watch?v=dQw4w9WgXcQ").as_deref(), Some("yt:dQw4w9WgXcQ"));
-        assert_eq!(key("https://m.youtube.com/watch?v=dQw4w9WgXcQ").as_deref(), Some("yt:dQw4w9WgXcQ"));
+        assert_eq!(
+            key("https://www.youtube.com/watch?v=dQw4w9WgXcQ").as_deref(),
+            Some("yt:dQw4w9WgXcQ")
+        );
+        assert_eq!(
+            key("https://youtube.com/watch?v=dQw4w9WgXcQ").as_deref(),
+            Some("yt:dQw4w9WgXcQ")
+        );
+        assert_eq!(
+            key("https://m.youtube.com/watch?v=dQw4w9WgXcQ").as_deref(),
+            Some("yt:dQw4w9WgXcQ")
+        );
     }
 
     #[test]
     fn youtube_watch_with_extra_params() {
         assert_eq!(
-            key("https://www.youtube.com/watch?feature=share&v=dQw4w9WgXcQ&t=42s&list=PLabc").as_deref(),
+            key("https://www.youtube.com/watch?feature=share&v=dQw4w9WgXcQ&t=42s&list=PLabc")
+                .as_deref(),
             Some("yt:dQw4w9WgXcQ"),
             "the video wins over the list"
         );
@@ -224,8 +238,14 @@ mod tests {
 
     #[test]
     fn youtube_ids_keep_their_case() {
-        assert_ne!(key("https://youtu.be/AbCdEfGhIjK"), key("https://youtu.be/abcdefghijk"));
-        assert_eq!(key("https://youtu.be/AbCdEfGhIjK").as_deref(), Some("yt:AbCdEfGhIjK"));
+        assert_ne!(
+            key("https://youtu.be/AbCdEfGhIjK"),
+            key("https://youtu.be/abcdefghijk")
+        );
+        assert_eq!(
+            key("https://youtu.be/AbCdEfGhIjK").as_deref(),
+            Some("yt:AbCdEfGhIjK")
+        );
     }
 
     #[test]
@@ -242,16 +262,34 @@ mod tests {
 
     #[test]
     fn youtu_be_short_links() {
-        assert_eq!(key("https://youtu.be/dQw4w9WgXcQ").as_deref(), Some("yt:dQw4w9WgXcQ"));
-        assert_eq!(key("https://youtu.be/dQw4w9WgXcQ?t=10").as_deref(), Some("yt:dQw4w9WgXcQ"));
-        assert_eq!(key("youtu.be/dQw4w9WgXcQ/").as_deref(), Some("yt:dQw4w9WgXcQ"));
+        assert_eq!(
+            key("https://youtu.be/dQw4w9WgXcQ").as_deref(),
+            Some("yt:dQw4w9WgXcQ")
+        );
+        assert_eq!(
+            key("https://youtu.be/dQw4w9WgXcQ?t=10").as_deref(),
+            Some("yt:dQw4w9WgXcQ")
+        );
+        assert_eq!(
+            key("youtu.be/dQw4w9WgXcQ/").as_deref(),
+            Some("yt:dQw4w9WgXcQ")
+        );
     }
 
     #[test]
     fn youtube_shorts_embed_and_live() {
-        assert_eq!(key("https://www.youtube.com/shorts/abc123XYZ_-").as_deref(), Some("yt:abc123XYZ_-"));
-        assert_eq!(key("https://www.youtube.com/embed/abc123XYZ_-").as_deref(), Some("yt:abc123XYZ_-"));
-        assert_eq!(key("https://www.youtube.com/live/abc123XYZ_-?feature=share").as_deref(), Some("yt:abc123XYZ_-"));
+        assert_eq!(
+            key("https://www.youtube.com/shorts/abc123XYZ_-").as_deref(),
+            Some("yt:abc123XYZ_-")
+        );
+        assert_eq!(
+            key("https://www.youtube.com/embed/abc123XYZ_-").as_deref(),
+            Some("yt:abc123XYZ_-")
+        );
+        assert_eq!(
+            key("https://www.youtube.com/live/abc123XYZ_-?feature=share").as_deref(),
+            Some("yt:abc123XYZ_-")
+        );
     }
 
     #[test]
@@ -277,9 +315,18 @@ mod tests {
 
     #[test]
     fn youtube_urls_without_a_video_use_the_generic_key() {
-        assert_eq!(key("https://www.youtube.com/@Someone/").as_deref(), Some("youtube.com/@someone"));
-        assert_eq!(key("https://www.youtube.com/watch").as_deref(), Some("youtube.com/watch"));
-        assert_eq!(key("https://www.youtube.com/playlist").as_deref(), Some("youtube.com/playlist"));
+        assert_eq!(
+            key("https://www.youtube.com/@Someone/").as_deref(),
+            Some("youtube.com/@someone")
+        );
+        assert_eq!(
+            key("https://www.youtube.com/watch").as_deref(),
+            Some("youtube.com/watch")
+        );
+        assert_eq!(
+            key("https://www.youtube.com/playlist").as_deref(),
+            Some("youtube.com/playlist")
+        );
     }
 
     #[test]
@@ -288,8 +335,14 @@ mod tests {
             key("artist.bandcamp.com/track/x").as_deref(),
             Some("artist.bandcamp.com/track/x")
         );
-        assert_eq!(key("www.youtube.com/watch?v=abc").as_deref(), Some("yt:abc"));
-        assert_eq!(key("//soundcloud.com/a/b").as_deref(), Some("soundcloud.com/a/b"));
+        assert_eq!(
+            key("www.youtube.com/watch?v=abc").as_deref(),
+            Some("yt:abc")
+        );
+        assert_eq!(
+            key("//soundcloud.com/a/b").as_deref(),
+            Some("soundcloud.com/a/b")
+        );
     }
 
     #[test]
@@ -315,14 +368,26 @@ mod tests {
 
     #[test]
     fn host_only_urls_give_the_host() {
-        assert_eq!(key("https://bandcamp.com/").as_deref(), Some("bandcamp.com"));
-        assert_eq!(key("https://www.example.com").as_deref(), Some("example.com"));
+        assert_eq!(
+            key("https://bandcamp.com/").as_deref(),
+            Some("bandcamp.com")
+        );
+        assert_eq!(
+            key("https://www.example.com").as_deref(),
+            Some("example.com")
+        );
     }
 
     #[test]
     fn non_default_port_is_kept() {
-        assert_eq!(key("http://example.com:8080/a/").as_deref(), Some("example.com:8080/a"));
-        assert_eq!(key("https://example.com:443/a").as_deref(), Some("example.com/a"));
+        assert_eq!(
+            key("http://example.com:8080/a/").as_deref(),
+            Some("example.com:8080/a")
+        );
+        assert_eq!(
+            key("https://example.com:443/a").as_deref(),
+            Some("example.com/a")
+        );
     }
 
     #[test]
@@ -335,8 +400,14 @@ mod tests {
 
     #[test]
     fn item_id_key_is_youtube_only() {
-        assert_eq!(item_id_key(Platform::Youtube, "dQw4w9WgXcQ").as_deref(), Some("youtube:dQw4w9WgXcQ"));
-        assert_eq!(item_id_key(Platform::Youtube, "  abc  ").as_deref(), Some("youtube:abc"));
+        assert_eq!(
+            item_id_key(Platform::Youtube, "dQw4w9WgXcQ").as_deref(),
+            Some("youtube:dQw4w9WgXcQ")
+        );
+        assert_eq!(
+            item_id_key(Platform::Youtube, "  abc  ").as_deref(),
+            Some("youtube:abc")
+        );
         assert_eq!(item_id_key(Platform::Bandcamp, "12345"), None);
         assert_eq!(item_id_key(Platform::Soundcloud, "12345"), None);
         assert_eq!(item_id_key(Platform::Local, "12345"), None);

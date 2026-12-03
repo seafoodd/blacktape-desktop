@@ -12,12 +12,31 @@ async fn live_rutor_search_and_inspection() {
         ("The Doors", "The Soft Parade", 25),
         ("glass beach", "plastic death", 13),
     ] {
-        let report = search_for_release(artist, title, true, &[Provider::Rutor], |_| {}).await.unwrap();
-        assert!(report.providers[0].error.is_none(), "{title}: {:?}", report.providers[0].error);
-        let candidate = report.hits.iter().find(|hit| hit.title.to_ascii_lowercase().contains("flac"))
+        let report = search_for_release(artist, title, true, &[Provider::Rutor], |_| {})
+            .await
+            .unwrap();
+        assert!(
+            report.providers[0].error.is_none(),
+            "{title}: {:?}",
+            report.providers[0].error
+        );
+        let candidate = report
+            .hits
+            .iter()
+            .find(|hit| hit.title.to_ascii_lowercase().contains("flac"))
             .unwrap_or_else(|| panic!("{title}: no FLAC candidate"));
-        let release = crate::torrent::inspect::inspect(&candidate.input).await.unwrap();
-        assert_eq!(release.tracks.iter().filter(|track| track.codec == "FLAC" && !track.is_sample).count(), tracks, "{title}");
+        let release = crate::torrent::inspect::inspect(&candidate.input)
+            .await
+            .unwrap();
+        assert_eq!(
+            release
+                .tracks
+                .iter()
+                .filter(|track| track.codec == "FLAC" && !track.is_sample)
+                .count(),
+            tracks,
+            "{title}"
+        );
         println!("{title}: verified {tracks} FLAC tracks");
     }
 }
@@ -49,24 +68,74 @@ async fn live_solid_torrents_benchmark() {
             disable_upload: true,
             ..Default::default()
         },
-    ).await.unwrap();
+    )
+    .await
+    .unwrap();
     let mut jobs = JoinSet::new();
     for (artist, title, hash) in [
-        ("Chris Christodoulou", "DEADBOLT", "5EBF808DA59CFAF0DCFEF42558F47E6EB831BA33"),
-        ("glass beach", "plastic death", "A5D12F556A8BE0CDD0F7645D27E4ACF6EB8D20CC"),
-        ("glass beach", "the first glass beach album", "763A9989CF157EB2F2B91FA4BBBEB3878A91F346"),
-        ("Car Seat Headrest", "Making a Door Less Open", "BCB814A0DB7679961B864487E02DDD8BB4EE8765"),
-        ("Car Seat Headrest", "Teens of Denial", "33A692A223C084B317A461EE9D6FEE97E843C3D2"),
+        (
+            "Chris Christodoulou",
+            "DEADBOLT",
+            "5EBF808DA59CFAF0DCFEF42558F47E6EB831BA33",
+        ),
+        (
+            "glass beach",
+            "plastic death",
+            "A5D12F556A8BE0CDD0F7645D27E4ACF6EB8D20CC",
+        ),
+        (
+            "glass beach",
+            "the first glass beach album",
+            "763A9989CF157EB2F2B91FA4BBBEB3878A91F346",
+        ),
+        (
+            "Car Seat Headrest",
+            "Making a Door Less Open",
+            "BCB814A0DB7679961B864487E02DDD8BB4EE8765",
+        ),
+        (
+            "Car Seat Headrest",
+            "Teens of Denial",
+            "33A692A223C084B317A461EE9D6FEE97E843C3D2",
+        ),
     ] {
         let session = session.clone();
         jobs.spawn(async move {
-            let baseline = search_for_release(artist, title, true, &[Provider::Archive, Provider::Knaben, Provider::ApiBay], |_| {}).await.unwrap();
-            println!("{title}: baseline duplicate={}, baseline hits={}, errors={:?}",
-                baseline.hits.iter().any(|hit| hit.info_hash.as_ref().is_some_and(|id| id.eq_ignore_ascii_case(hash))),
-                baseline.hits.len(), baseline.providers.iter().filter_map(|p| p.error.as_ref()).collect::<Vec<_>>());
-            let solid = search_for_release(artist, title, true, &[Provider::SolidTorrents], |_| {}).await.unwrap();
-            assert!(solid.providers[0].error.is_none(), "{title}: {:?}", solid.providers[0].error);
-            let Some(hit) = solid.hits.iter().find(|hit| hit.info_hash.as_ref().is_some_and(|id| id.eq_ignore_ascii_case(hash))) else {
+            let baseline = search_for_release(
+                artist,
+                title,
+                true,
+                &[Provider::Archive, Provider::Knaben, Provider::ApiBay],
+                |_| {},
+            )
+            .await
+            .unwrap();
+            println!(
+                "{title}: baseline duplicate={}, baseline hits={}, errors={:?}",
+                baseline.hits.iter().any(|hit| hit
+                    .info_hash
+                    .as_ref()
+                    .is_some_and(|id| id.eq_ignore_ascii_case(hash))),
+                baseline.hits.len(),
+                baseline
+                    .providers
+                    .iter()
+                    .filter_map(|p| p.error.as_ref())
+                    .collect::<Vec<_>>()
+            );
+            let solid = search_for_release(artist, title, true, &[Provider::SolidTorrents], |_| {})
+                .await
+                .unwrap();
+            assert!(
+                solid.providers[0].error.is_none(),
+                "{title}: {:?}",
+                solid.providers[0].error
+            );
+            let Some(hit) = solid.hits.iter().find(|hit| {
+                hit.info_hash
+                    .as_ref()
+                    .is_some_and(|id| id.eq_ignore_ascii_case(hash))
+            }) else {
                 println!("{title}: previous candidate was absent from the live results");
                 return;
             };
@@ -78,17 +147,34 @@ async fn live_solid_torrents_benchmark() {
                     return;
                 }
             };
-            let flac = release.tracks.iter().filter(|track| track.codec == "FLAC" && !track.is_sample).collect::<Vec<_>>();
-            println!("{title}: Blacktape metadata confirms {} FLAC tracks", flac.len());
-            let Some(track) = flac.iter().min_by_key(|track| track.size_bytes) else { return; };
+            let flac = release
+                .tracks
+                .iter()
+                .filter(|track| track.codec == "FLAC" && !track.is_sample)
+                .collect::<Vec<_>>();
+            println!(
+                "{title}: Blacktape metadata confirms {} FLAC tracks",
+                flac.len()
+            );
+            let Some(track) = flac.iter().min_by_key(|track| track.size_bytes) else {
+                return;
+            };
             let source = crate::torrent::inspect::cached_torrent_bytes(uri)
                 .map(AddTorrent::from_bytes)
                 .unwrap_or_else(|| AddTorrent::from_url(uri.as_str()));
             let transfer = tokio::time::timeout(Duration::from_secs(30), async {
-                let handle = session.add_torrent(source, Some(AddTorrentOptions {
-                    only_files: Some(vec![track.file_index]),
-                    ..Default::default()
-                })).await.map_err(|error| error.to_string())?.into_handle().ok_or("Missing torrent handle".to_string())?;
+                let handle = session
+                    .add_torrent(
+                        source,
+                        Some(AddTorrentOptions {
+                            only_files: Some(vec![track.file_index]),
+                            ..Default::default()
+                        }),
+                    )
+                    .await
+                    .map_err(|error| error.to_string())?
+                    .into_handle()
+                    .ok_or("Missing torrent handle".to_string())?;
                 loop {
                     let stats = handle.stats();
                     if stats.progress_bytes > 0 {
@@ -96,7 +182,8 @@ async fn live_solid_torrents_benchmark() {
                     }
                     tokio::time::sleep(Duration::from_millis(250)).await;
                 }
-            }).await;
+            })
+            .await;
             println!("{title}: transfer={transfer:?}");
         });
     }
@@ -110,10 +197,15 @@ async fn live_solid_torrents_benchmark() {
 fn solid_torrents_search_keeps_misclassified_audio_but_rejects_video_and_bad_hashes() {
     let query = Query::new("A+B", "One & Two").unwrap();
     let client = Client::new();
-    let request = providers::solid_torrents::request(&client, &query, false).build().unwrap();
+    let request = providers::solid_torrents::request(&client, &query, false)
+        .build()
+        .unwrap();
     assert_eq!(request.url().host_str(), Some("solidtorrents.eu"));
     let parameters: BTreeMap<_, _> = request.url().query_pairs().into_owned().collect();
-    assert_eq!(parameters.get("q").map(String::as_str), Some("A+B One & Two"));
+    assert_eq!(
+        parameters.get("q").map(String::as_str),
+        Some("A+B One & Two")
+    );
     assert_eq!(parameters.get("limit").map(String::as_str), Some("30"));
     assert!(!parameters.contains_key("category"));
 
@@ -128,7 +220,10 @@ fn solid_torrents_search_keeps_misclassified_audio_but_rejects_video_and_bad_has
     ]});
     let hits = providers::solid_torrents::parse(&rows, &query).unwrap();
     assert_eq!(hits.len(), 2);
-    let flac = hits.iter().find(|hit| hit.info_hash.as_deref() == Some(HASH)).unwrap();
+    let flac = hits
+        .iter()
+        .find(|hit| hit.info_hash.as_deref() == Some(HASH))
+        .unwrap();
     assert_eq!(flac.provider, "SolidTorrents");
     assert_eq!(flac.seeders, Some(4));
     assert_eq!(flac.size_bytes, Some(123));
@@ -139,9 +234,18 @@ fn solid_torrents_search_keeps_misclassified_audio_but_rejects_video_and_bad_has
 fn solid_torrents_distinguishes_empty_queries_from_upstream_errors() {
     let query = Query::new("Artist", "Album").unwrap();
     let parse = |root| providers::solid_torrents::parse(&root, &query);
-    assert!(parse(json!({"success": true, "results": []})).unwrap().is_empty());
-    assert!(matches!(parse(json!({"success": false, "results": []})), Err(ProviderError::Unavailable)));
-    for root in [json!({"success": true}), json!({"success": true, "results": [{}]}), json!({"results": []})] {
+    assert!(parse(json!({"success": true, "results": []}))
+        .unwrap()
+        .is_empty());
+    assert!(matches!(
+        parse(json!({"success": false, "results": []})),
+        Err(ProviderError::Unavailable)
+    ));
+    for root in [
+        json!({"success": true}),
+        json!({"success": true, "results": [{}]}),
+        json!({"results": []}),
+    ] {
         assert!(matches!(parse(root), Err(ProviderError::Malformed)));
     }
 }
@@ -152,7 +256,12 @@ async fn live_indexer_settings_connection_checks() {
     for id in Provider::ALL {
         let result = test_provider(id, None).await.unwrap();
         assert_eq!(result.provider, id.name());
-        println!("{}: {} sample results, {:?}", result.provider, result.hits.len(), result.error);
+        println!(
+            "{}: {} sample results, {:?}",
+            result.provider,
+            result.hits.len(),
+            result.error
+        );
     }
 }
 
@@ -189,26 +298,73 @@ fn structured_identity_distinguishes_numeric_titles_artists_and_versions() {
 #[test]
 fn real_album_anniversary_titles_match_without_accepting_unrelated_versions() {
     let doors = Query::new("The Doors", "The Soft Parade").unwrap();
-    assert_eq!(doors.identity("The Doors - The Soft Parade [50th Anniversary Deluxe] (2019) [FLAC 24-192]", &[]), Some(2));
-    assert_eq!(doors.identity("The Doors - The Soft Parade (50th Ann Deluxe Edition) [2019]", &[]), Some(2));
-    assert_eq!(doors.identity("The Doors - The Soft Parade 50th live", &[]), None);
-    assert_eq!(doors.identity("The Doors - The Soft Parade anniversary concert", &[]), None);
+    assert_eq!(
+        doors.identity(
+            "The Doors - The Soft Parade [50th Anniversary Deluxe] (2019) [FLAC 24-192]",
+            &[]
+        ),
+        Some(2)
+    );
+    assert_eq!(
+        doors.identity(
+            "The Doors - The Soft Parade (50th Ann Deluxe Edition) [2019]",
+            &[]
+        ),
+        Some(2)
+    );
+    assert_eq!(
+        doors.identity("The Doors - The Soft Parade 50th live", &[]),
+        None
+    );
+    assert_eq!(
+        doors.identity("The Doors - The Soft Parade anniversary concert", &[]),
+        None
+    );
     let radiohead = Query::new("Radiohead", "OK Computer").unwrap();
-    assert_eq!(radiohead.identity("Radiohead - OK Computer (20th Anniversary Edition) [FLAC]", &[]), Some(2));
-    assert_eq!(radiohead.identity("Radiohead - OK Computer 2nd album live", &[]), None);
+    assert_eq!(
+        radiohead.identity(
+            "Radiohead - OK Computer (20th Anniversary Edition) [FLAC]",
+            &[]
+        ),
+        Some(2)
+    );
+    assert_eq!(
+        radiohead.identity("Radiohead - OK Computer 2nd album live", &[]),
+        None
+    );
 }
 
 #[test]
 fn recognizes_full_album_labels_and_the_reversed_ep_title() {
     let glass_beach = Query::new("glass beach", "the first glass beach album").unwrap();
-    assert_eq!(glass_beach.identity("glass beach - the first glass beach album (full album)", &[]), Some(3));
+    assert_eq!(
+        glass_beach.identity(
+            "glass beach - the first glass beach album (full album)",
+            &[]
+        ),
+        Some(3)
+    );
     for variant in ["demos", "stems", "full album instrumental"] {
-        assert_eq!(glass_beach.identity(&format!("glass beach - the first glass beach album ({variant})"), &[]), None);
+        assert_eq!(
+            glass_beach.identity(
+                &format!("glass beach - the first glass beach album ({variant})"),
+                &[]
+            ),
+            None
+        );
     }
     let ep = Query::new("Car Seat Headrest", "Living While Starving").unwrap();
     assert_eq!(ep.text(false), "Car Seat Headrest Starving While Living");
-    assert_eq!(ep.identity("Car Seat Headrest - Starving While Living [FLAC]", &[]), Some(3));
-    assert_eq!(Query::new("Another Artist", "Living While Starving").unwrap().title, "Living While Starving");
+    assert_eq!(
+        ep.identity("Car Seat Headrest - Starving While Living [FLAC]", &[]),
+        Some(3)
+    );
+    assert_eq!(
+        Query::new("Another Artist", "Living While Starving")
+            .unwrap()
+            .title,
+        "Living While Starving"
+    );
 }
 
 #[test]
@@ -224,7 +380,10 @@ fn distinguishes_soundtrack_labels_from_candidates_that_need_a_tracklist() {
     assert_eq!(query.identity("DEADBOLT OST", &[]), None);
     query.verify_tracklist = true;
     assert_eq!(query.identity("DEADBOLT OST", &[]), Some(1));
-    assert_eq!(query.identity("Chris Christodoulou - DEADBOLT [BSR press]", &[]), Some(1));
+    assert_eq!(
+        query.identity("Chris Christodoulou - DEADBOLT [BSR press]", &[]),
+        Some(1)
+    );
     for (name, creators) in [
         ("DEADBOLT OST", &["Deadbolt"][..]),
         ("DEADBOLT Discography", &[]),
@@ -251,10 +410,22 @@ async fn live_requested_albums_and_comparisons() {
         ("Nirvana", "Nevermind"),
     ] {
         let report = search(artist, title, |_| {}).await.unwrap();
-        let providers: Vec<_> = report.providers.iter().map(|p| (&p.provider, p.hits.len(), &p.error)).collect();
-        let hits: Vec<_> = report.hits.iter().take(5).map(|h| (&h.title, &h.provider, h.seeders)).collect();
+        let providers: Vec<_> = report
+            .providers
+            .iter()
+            .map(|p| (&p.provider, p.hits.len(), &p.error))
+            .collect();
+        let hits: Vec<_> = report
+            .hits
+            .iter()
+            .take(5)
+            .map(|h| (&h.title, &h.provider, h.seeders))
+            .collect();
         println!("{artist} / {title}: providers={providers:?}, hits={hits:?}");
-        assert!(!report.hits.is_empty(), "no verified provider results for {artist} / {title}");
+        assert!(
+            !report.hits.is_empty(),
+            "no verified provider results for {artist} / {title}"
+        );
     }
 }
 
@@ -269,18 +440,36 @@ async fn live_search_inspection_and_cached_metadata() {
     ] {
         let report = search(artist, title, |_| {}).await.unwrap();
         let mut found = false;
-        for hit in report.hits.iter().filter(|h| h.seeders.is_some_and(|n| n > 0)).take(3) {
+        for hit in report
+            .hits
+            .iter()
+            .filter(|h| h.seeders.is_some_and(|n| n > 0))
+            .take(3)
+        {
             match crate::torrent::inspect::inspect(&hit.input).await {
                 Ok(release) => {
-                    let matches = release.tracks.iter().any(|file| normalize(&file.title).contains(track));
-                    let cached = crate::torrent::inspect::cached_torrent_bytes(&hit.input).is_some();
-                    println!("{artist} / {title}: {} peers={:?} track={matches} cached={cached}", hit.provider, hit.seeders);
-                    if matches && cached { found = true; break; }
+                    let matches = release
+                        .tracks
+                        .iter()
+                        .any(|file| normalize(&file.title).contains(track));
+                    let cached =
+                        crate::torrent::inspect::cached_torrent_bytes(&hit.input).is_some();
+                    println!(
+                        "{artist} / {title}: {} peers={:?} track={matches} cached={cached}",
+                        hit.provider, hit.seeders
+                    );
+                    if matches && cached {
+                        found = true;
+                        break;
+                    }
                 }
                 Err(error) => println!("{artist} / {title}: inspection failed: {error}"),
             }
         }
-        assert!(found, "no inspected seeded result with {track} for {artist} / {title}");
+        assert!(
+            found,
+            "no inspected seeded result with {track} for {artist} / {title}"
+        );
     }
 }
 
@@ -299,7 +488,9 @@ fn archive_search_escapes_lucene_and_http_parameters_once() {
     assert!(parameters
         .iter()
         .any(|(key, value)| key == "fl[]" && value == "identifier"));
-    let fallback = providers::archive::search_request(&client, &query, true).build().unwrap();
+    let fallback = providers::archive::search_request(&client, &query, true)
+        .build()
+        .unwrap();
     assert!(fallback.url().query_pairs().any(|(key, value)| {
         key == "q" && value == r#"mediatype:audio AND title:"One \(Live\) & Two""#
     }));
@@ -309,18 +500,102 @@ fn archive_search_escapes_lucene_and_http_parameters_once() {
 #[ignore = "live catalog and metadata coverage depend on public providers"]
 async fn live_requested_artist_catalog_coverage() {
     let catalog: &[(&str, &[&str], &[&str])] = &[
-        ("Aphex Twin", &["Selected Ambient Works 85-92", "Selected Ambient Works Volume II", "I Care Because You Do", "Richard D. James Album", "drukqs", "Syro", "Classics"], &["Xtal", "4", "Vordhosbn", "Avril 14th"]),
-        ("The Doors", &["The Doors", "Strange Days", "Waiting for the Sun", "The Soft Parade", "Morrison Hotel", "L.A. Woman", "Other Voices", "Full Circle", "An American Prayer"], &["Light My Fire", "Touch Me", "The End"]),
-        ("The Beatles", &["Please Please Me", "With the Beatles", "A Hard Day’s Night", "Beatles for Sale", "Help!", "Rubber Soul", "Revolver", "Sgt. Pepper’s Lonely Hearts Club Band", "Magical Mystery Tour", "The Beatles", "Yellow Submarine", "Abbey Road", "Let It Be", "Past Masters", "1"], &["Yesterday", "Hey Jude", "The End"]),
-        ("glass beach", &["the first glass beach album", "plastic death"], &["classic j dies and goes to hell part 1", "bedroom community"]),
-        ("Car Seat Headrest", &["Twin Fantasy", "Teens of Style", "Teens of Denial", "Monomania", "Nervous Young Man", "How to Leave Town", "Making a Door Less Open"], &["Beach Life-in-Death", "Bodys", "Drunk Drivers/Killer Whales"]),
-        ("Sewerslvt", &["Drowning In The Sewer", "Draining Love Story", "The World Is Fvcked", "Skitzofrenia Simulation", "we had good times together, don't forget that"], &["Mr. Kill Myself", "MAKE-ME-SAD", "I Really Like You pt2"]),
+        (
+            "Aphex Twin",
+            &[
+                "Selected Ambient Works 85-92",
+                "Selected Ambient Works Volume II",
+                "I Care Because You Do",
+                "Richard D. James Album",
+                "drukqs",
+                "Syro",
+                "Classics",
+            ],
+            &["Xtal", "4", "Vordhosbn", "Avril 14th"],
+        ),
+        (
+            "The Doors",
+            &[
+                "The Doors",
+                "Strange Days",
+                "Waiting for the Sun",
+                "The Soft Parade",
+                "Morrison Hotel",
+                "L.A. Woman",
+                "Other Voices",
+                "Full Circle",
+                "An American Prayer",
+            ],
+            &["Light My Fire", "Touch Me", "The End"],
+        ),
+        (
+            "The Beatles",
+            &[
+                "Please Please Me",
+                "With the Beatles",
+                "A Hard Day’s Night",
+                "Beatles for Sale",
+                "Help!",
+                "Rubber Soul",
+                "Revolver",
+                "Sgt. Pepper’s Lonely Hearts Club Band",
+                "Magical Mystery Tour",
+                "The Beatles",
+                "Yellow Submarine",
+                "Abbey Road",
+                "Let It Be",
+                "Past Masters",
+                "1",
+            ],
+            &["Yesterday", "Hey Jude", "The End"],
+        ),
+        (
+            "glass beach",
+            &["the first glass beach album", "plastic death"],
+            &[
+                "classic j dies and goes to hell part 1",
+                "bedroom community",
+            ],
+        ),
+        (
+            "Car Seat Headrest",
+            &[
+                "Twin Fantasy",
+                "Teens of Style",
+                "Teens of Denial",
+                "Monomania",
+                "Nervous Young Man",
+                "How to Leave Town",
+                "Making a Door Less Open",
+            ],
+            &[
+                "Beach Life-in-Death",
+                "Bodys",
+                "Drunk Drivers/Killer Whales",
+            ],
+        ),
+        (
+            "Sewerslvt",
+            &[
+                "Drowning In The Sewer",
+                "Draining Love Story",
+                "The World Is Fvcked",
+                "Skitzofrenia Simulation",
+                "we had good times together, don't forget that",
+            ],
+            &["Mr. Kill Myself", "MAKE-ME-SAD", "I Really Like You pt2"],
+        ),
     ];
     let mut summary = [0; 4];
-    let cases = catalog.iter().flat_map(|&(artist, albums, songs)| {
-        albums.iter().map(move |&title| (artist, title, true))
-            .chain(songs.iter().map(move |&title| (artist, title, false)))
-    }).collect::<Vec<_>>();
+    let cases = catalog
+        .iter()
+        .flat_map(|&(artist, albums, songs)| {
+            albums
+                .iter()
+                .map(move |&title| (artist, title, true))
+                .chain(songs.iter().map(move |&title| (artist, title, false)))
+        })
+        .collect::<Vec<_>>();
     for batch in cases.chunks(4) {
         let mut jobs = JoinSet::new();
         for &(artist, title, is_album) in batch {
@@ -354,7 +629,10 @@ async fn live_requested_artist_catalog_coverage() {
         }
     }
     println!("CATALOG: {} cases, {} with reported seeders, {} with lossless file metadata, {} with both on the same release", summary[0], summary[1], summary[2], summary[3]);
-    assert!(summary[2] > 0, "live catalog returned no inspectable lossless files");
+    assert!(
+        summary[2] > 0,
+        "live catalog returned no inspectable lossless files"
+    );
 }
 
 #[test]
@@ -391,7 +669,9 @@ fn archive_verifies_the_exact_torrent_and_keeps_popularity_separate() {
 #[tokio::test]
 #[ignore = "live index and torrent metadata diagnostic"]
 async fn live_release_label_and_tracklist_coverage() {
-    use crate::torrent::matcher::{resolve_album_torrents, ExpectedTrackInput, TorrentResolveEvent};
+    use crate::torrent::matcher::{
+        resolve_album_torrents, ExpectedTrackInput, TorrentResolveEvent,
+    };
     for (artist, title, tracks) in [
         ("Chris Christodoulou", "DEADBOLT", "Now I Am Become Death|Blood on the Dancefloor|This Parrot Is No More|Undead Man Walkin’|Heynong Man|The Great Beyond|The Proverbial Dust Biters|The Way of the Dodo|Reaper (and) Blues|Hemolysis|Werner und Klaus|The Banality of Eternity|Defunktorum™|Break of Dawn|Reaped by Death|Limbo|Dies Irae|Ashes to Ashes, to Ashes (to Ashes)|The Choir Invisible|Lux Perpetua"),
         ("Chris Christodoulou", "Risk of Rain", "Risk of Rain|Dew Point|Tropic of Capricorn|Monsoon|Cyclogenesis|25.3°N 91.7°E|Hailstorm|Moisture Deficit|Intermission|Tropic of Cancer|Aurora Borealis|Surface Tension|Arctic Oscillation|Precipitation|Double Fucking Rainbow|Coalescence|Chanson d'Automne.."),

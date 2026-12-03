@@ -130,7 +130,9 @@ export const PlayerControls = () => {
   const handlePointerDown = (e: React.PointerEvent<HTMLInputElement>) => {
     isDraggingRef.current = true;
     setIsDragging(true);
-    const initialProgress = sliderValueToProgress(Number(e.currentTarget.value));
+    const initialProgress = sliderValueToProgress(
+      Number(e.currentTarget.value),
+    );
     dragProgressRef.current = initialProgress;
     setDragProgress(initialProgress);
   };
@@ -148,7 +150,8 @@ export const PlayerControls = () => {
   const handlePointerUp = (e: React.PointerEvent<HTMLInputElement>) => {
     if (!isDraggingRef.current) return;
     const value =
-      dragProgressRef.current ?? sliderValueToProgress(Number(e.currentTarget.value));
+      dragProgressRef.current ??
+      sliderValueToProgress(Number(e.currentTarget.value));
     void commitSeek(value);
   };
 
@@ -201,7 +204,9 @@ export const PlayerControls = () => {
         (d.trackUrls?.some((u) => sameUrl(u, streamTrack.url)) ?? false);
       if (!urlMatches) return false;
       if (!normTitle) return true;
-      const track = d.tracks?.find((t) => t.title.trim().toLowerCase() === normTitle);
+      const track = d.tracks?.find(
+        (t) => t.title.trim().toLowerCase() === normTitle,
+      );
       return track?.status !== "cancelled";
     });
     return matched.find(isRunning) ?? matched[0];
@@ -237,7 +242,9 @@ export const PlayerControls = () => {
   };
 
   const displayProgress = calculateDisplayProgress(progress, dragProgress);
-  const currentTime = currentSong ? currentSong.duration_ms * displayProgress : 0;
+  const currentTime = currentSong
+    ? currentSong.duration_ms * displayProgress
+    : 0;
 
   return (
     <div
@@ -431,14 +438,19 @@ export const PlayerControls = () => {
                 </button>
                 {streamTrack &&
                   (downloading && download ? (
-                    <PlayerDownloadControl taskId={download.id} percent={download.overallPercent} />
+                    <PlayerDownloadControl
+                      taskId={download.id}
+                      percent={download.overallPercent}
+                    />
                   ) : downloaded || !downloadParams ? (
                     <button
                       type="button"
                       className={styles.songAction}
                       disabled
                       title={
-                        downloaded ? "Already in your library" : "Download unavailable"
+                        downloaded
+                          ? "Already in your library"
+                          : "Download unavailable"
                       }
                     >
                       <MdCheck />

@@ -47,9 +47,15 @@ pub fn build_url(base: &str, params: &[(&str, &str)]) -> String {
             if i > 0 {
                 url.push('&');
             }
-            url.push_str(&percent_encoding::utf8_percent_encode(k, percent_encoding::NON_ALPHANUMERIC).to_string());
+            url.push_str(
+                &percent_encoding::utf8_percent_encode(k, percent_encoding::NON_ALPHANUMERIC)
+                    .to_string(),
+            );
             url.push('=');
-            url.push_str(&percent_encoding::utf8_percent_encode(v, percent_encoding::NON_ALPHANUMERIC).to_string());
+            url.push_str(
+                &percent_encoding::utf8_percent_encode(v, percent_encoding::NON_ALPHANUMERIC)
+                    .to_string(),
+            );
         }
     }
     url
@@ -168,7 +174,11 @@ pub fn artist_matches(wanted: &str, found: &str) -> bool {
     if w == f {
         return true;
     }
-    let (short, long) = if w.len() <= f.len() { (&w, &f) } else { (&f, &w) };
+    let (short, long) = if w.len() <= f.len() {
+        (&w, &f)
+    } else {
+        (&f, &w)
+    };
     if short.chars().count() >= 3 && long.contains(short.as_str()) {
         return true;
     }
@@ -269,8 +279,14 @@ mod tests {
 
     #[test]
     fn trusted_url_accepts_host_and_subdomain() {
-        assert!(is_trusted_https_url("https://genius.com/x-lyrics", &["genius.com"]));
-        assert!(is_trusted_https_url("https://www.genius.com/a", &["genius.com"]));
+        assert!(is_trusted_https_url(
+            "https://genius.com/x-lyrics",
+            &["genius.com"]
+        ));
+        assert!(is_trusted_https_url(
+            "https://www.genius.com/a",
+            &["genius.com"]
+        ));
     }
 
     #[test]
@@ -278,25 +294,34 @@ mod tests {
         let allowed = &["genius.com"];
         assert!(!is_trusted_https_url("http://genius.com/x", allowed));
         assert!(!is_trusted_https_url("https://evilgenius.com/x", allowed));
-        assert!(!is_trusted_https_url("https://genius.com.evil.io/x", allowed));
-        assert!(!is_trusted_https_url("https://user:pw@genius.com/x", allowed));
+        assert!(!is_trusted_https_url(
+            "https://genius.com.evil.io/x",
+            allowed
+        ));
+        assert!(!is_trusted_https_url(
+            "https://user:pw@genius.com/x",
+            allowed
+        ));
         assert!(!is_trusted_https_url("https://genius.com:8443/x", allowed));
         assert!(!is_trusted_https_url("not a url", allowed));
-        assert!(!is_trusted_https_url("https://evil.com/?u=genius.com", allowed));
+        assert!(!is_trusted_https_url(
+            "https://evil.com/?u=genius.com",
+            allowed
+        ));
     }
 
     #[test]
     fn build_url_encodes_values_and_joins_params() {
-        let url = build_url(
-            "https://example.com/api",
-            &[("q", "a b"), ("t", "a&b")],
-        );
+        let url = build_url("https://example.com/api", &[("q", "a b"), ("t", "a&b")]);
         assert_eq!(url, "https://example.com/api?q=a%20b&t=a%26b");
     }
 
     #[test]
     fn build_url_without_params_has_no_query() {
-        assert_eq!(build_url("https://example.com/api", &[]), "https://example.com/api");
+        assert_eq!(
+            build_url("https://example.com/api", &[]),
+            "https://example.com/api"
+        );
     }
 }
 
@@ -315,7 +340,12 @@ mod match_tests {
             "Larkin Poe",
             "Widow's Walk"
         ));
-        assert!(track_matches("Christopher Larkin", "Widow", "Christopher Larkin", "Widow"));
+        assert!(track_matches(
+            "Christopher Larkin",
+            "Widow",
+            "Christopher Larkin",
+            "Widow"
+        ));
     }
 
     #[test]
@@ -328,7 +358,10 @@ mod match_tests {
 
     #[test]
     fn artist_matching_tolerates_collaborations_and_accents_but_not_unrelated() {
-        assert!(artist_matches("Daft Punk", "Daft Punk feat. Pharrell Williams"));
+        assert!(artist_matches(
+            "Daft Punk",
+            "Daft Punk feat. Pharrell Williams"
+        ));
         assert!(artist_matches("Beyonce", "Beyoncé"));
         assert!(artist_matches("", "Anyone"));
         assert!(!artist_matches("AC/DC", "Abba"));

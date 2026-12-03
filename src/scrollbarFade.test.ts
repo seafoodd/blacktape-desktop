@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { createFader, SCROLLBAR_FADE_MS, type FadeClock } from "@/scrollbarFade.ts";
+import {
+  createFader,
+  SCROLLBAR_FADE_MS,
+  type FadeClock,
+} from "@/scrollbarFade.ts";
 
 const D = SCROLLBAR_FADE_MS;
 const last = (levels: number[]) => levels[levels.length - 1];
@@ -14,7 +18,10 @@ function setup() {
     },
   };
   const log: Array<[string, number]> = [];
-  const fader = createFader<string>((target, level) => log.push([target, level]), clock);
+  const fader = createFader<string>(
+    (target, level) => log.push([target, level]),
+    clock,
+  );
 
   /** Runs the requested frame as if it happened at `at`. */
   const runFrame = (at: number) => {
@@ -27,8 +34,17 @@ function setup() {
     state.time = at;
     fader.show(wanted);
   };
-  const levelsOf = (target: string) => log.filter(([t]) => t === target).map(([, level]) => level);
-  return { fader, state, runFrame, show, log, levelsOf, pendingFrames: () => state.frames.length };
+  const levelsOf = (target: string) =>
+    log.filter(([t]) => t === target).map(([, level]) => level);
+  return {
+    fader,
+    state,
+    runFrame,
+    show,
+    log,
+    levelsOf,
+    pendingFrames: () => state.frames.length,
+  };
 }
 
 describe("SCROLLBAR_FADE_MS", () => {

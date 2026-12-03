@@ -37,7 +37,10 @@ vi.mock("@/shared/lib/audio.ts", () => ({
 }));
 vi.mock("@/shared/lib/search/search.ts", () => ({ searchPlatforms: vi.fn() }));
 
-const track = (index: number, over: Partial<AlbumTrackInfo> = {}): AlbumTrackInfo => ({
+const track = (
+  index: number,
+  over: Partial<AlbumTrackInfo> = {},
+): AlbumTrackInfo => ({
   index,
   title: `Track ${index + 1}`,
   artists: [],
@@ -48,7 +51,10 @@ const track = (index: number, over: Partial<AlbumTrackInfo> = {}): AlbumTrackInf
   ...over,
 });
 
-const preview = (tracks: AlbumTrackInfo[], over: Partial<AlbumPreview> = {}): AlbumPreview => ({
+const preview = (
+  tracks: AlbumTrackInfo[],
+  over: Partial<AlbumPreview> = {},
+): AlbumPreview => ({
   platform: "bandcamp",
   url: "https://example.test/album",
   title: "Album Title",
@@ -76,7 +82,9 @@ describe("getAlbumPreview", () => {
     const result = preview([track(0)]);
     vi.mocked(invoke).mockResolvedValueOnce(result);
 
-    await expect(getAlbumPreview("bandcamp", "https://example.test/album")).resolves.toEqual(result);
+    await expect(
+      getAlbumPreview("bandcamp", "https://example.test/album"),
+    ).resolves.toEqual(result);
     expect(invoke).toHaveBeenCalledWith("get_album_preview", {
       platform: "bandcamp",
       url: "https://example.test/album",
@@ -97,15 +105,24 @@ describe("selectableIndexes", () => {
   });
 
   it("returns an empty list when nothing can be downloaded", () => {
-    expect(selectableIndexes(preview([track(0, { available: false })]))).toEqual([]);
+    expect(
+      selectableIndexes(preview([track(0, { available: false })])),
+    ).toEqual([]);
     expect(selectableIndexes(preview([]))).toEqual([]);
   });
 });
 
 describe("selectableTracks", () => {
   it("returns the same tracks as selectableIndexes, in album order", () => {
-    const p = preview([track(0), track(1, { available: false, url: "" }), track(2), track(3, { url: "" })]);
-    expect(selectableTracks(p).map((t) => t.index)).toEqual(selectableIndexes(p));
+    const p = preview([
+      track(0),
+      track(1, { available: false, url: "" }),
+      track(2),
+      track(3, { url: "" }),
+    ]);
+    expect(selectableTracks(p).map((t) => t.index)).toEqual(
+      selectableIndexes(p),
+    );
     expect(selectableTracks(p).map((t) => t.index)).toEqual([0, 2]);
   });
 });
@@ -166,7 +183,9 @@ describe("trackCountLabel", () => {
   });
 
   it("appends the number of unavailable tracks", () => {
-    expect(trackCountLabel(preview(tenTracks([3, 7])))).toBe("10 tracks · 2 unavailable");
+    expect(trackCountLabel(preview(tenTracks([3, 7])))).toBe(
+      "10 tracks · 2 unavailable",
+    );
   });
 });
 
@@ -182,7 +201,9 @@ describe("albumInfoLine", () => {
   });
 
   it("shows only the genres when there is no year", () => {
-    expect(albumInfoLine({ year: null, genres: ["Ambient", "Drone"] })).toBe("Ambient, Drone");
+    expect(albumInfoLine({ year: null, genres: ["Ambient", "Drone"] })).toBe(
+      "Ambient, Drone",
+    );
   });
 
   it("is empty when there is neither a year nor genres", () => {
@@ -191,17 +212,27 @@ describe("albumInfoLine", () => {
 
   it("appends the total length after the year and genres", () => {
     expect(
-      albumInfoLine({ year: 2020, genres: ["Ambient"], total_duration_ms: 3_900_000 }),
+      albumInfoLine({
+        year: 2020,
+        genres: ["Ambient"],
+        total_duration_ms: 3_900_000,
+      }),
     ).toBe("2020 · Ambient · 1 hr 5 min");
   });
 
   it("shows only the total length when year and genres are missing", () => {
-    expect(albumInfoLine({ year: null, genres: [], total_duration_ms: 1_800_000 })).toBe("30 min");
+    expect(
+      albumInfoLine({ year: null, genres: [], total_duration_ms: 1_800_000 }),
+    ).toBe("30 min");
   });
 
   it("ignores a null or missing total length", () => {
-    expect(albumInfoLine({ year: 2020, genres: [], total_duration_ms: null })).toBe("2020");
-    expect(albumInfoLine({ year: 2020, genres: [], total_duration_ms: undefined })).toBe("2020");
+    expect(
+      albumInfoLine({ year: 2020, genres: [], total_duration_ms: null }),
+    ).toBe("2020");
+    expect(
+      albumInfoLine({ year: 2020, genres: [], total_duration_ms: undefined }),
+    ).toBe("2020");
   });
 });
 
@@ -214,7 +245,10 @@ describe("trackAsStreamItem", () => {
   };
 
   it("maps the track to a track search item", () => {
-    const t = track(0, { title: "Song", artists: ["Featured Artist", "Other"] });
+    const t = track(0, {
+      title: "Song",
+      artists: ["Featured Artist", "Other"],
+    });
     expect(trackAsStreamItem(base, t)).toEqual({
       item_type: ItemType.Track,
       name: "Song",
@@ -227,23 +261,33 @@ describe("trackAsStreamItem", () => {
   });
 
   it("falls back to the album artist when the track has no artists", () => {
-    expect(trackAsStreamItem(base, track(0, { artists: [] })).band_name).toBe("Album Artist");
+    expect(trackAsStreamItem(base, track(0, { artists: [] })).band_name).toBe(
+      "Album Artist",
+    );
   });
 
   it("uses an empty image when the album has no cover", () => {
-    expect(trackAsStreamItem({ ...base, cover_url: null }, track(0)).img).toBe("");
+    expect(trackAsStreamItem({ ...base, cover_url: null }, track(0)).img).toBe(
+      "",
+    );
   });
 
   it("carries the track duration in whole seconds", () => {
-    expect(trackAsStreamItem(base, track(0, { duration_ms: 185_400 })).duration).toBe(185);
+    expect(
+      trackAsStreamItem(base, track(0, { duration_ms: 185_400 })).duration,
+    ).toBe(185);
   });
 
   it("leaves the duration out when the track has none", () => {
-    expect(trackAsStreamItem(base, track(0, { duration_ms: null })).duration).toBeUndefined();
+    expect(
+      trackAsStreamItem(base, track(0, { duration_ms: null })).duration,
+    ).toBeUndefined();
   });
 
   it("uses the track URL platform instead of preview.platform when playing Bandcamp or SoundCloud inside MusicBrainz albums", () => {
-    const bcTrack = track(0, { url: "https://heavenpierceher.bandcamp.com/track/the-fall" });
+    const bcTrack = track(0, {
+      url: "https://heavenpierceher.bandcamp.com/track/the-fall",
+    });
     expect(trackAsStreamItem(base, bcTrack).platform).toBe("bandcamp");
 
     const scTrack = track(1, { url: "https://soundcloud.com/artist/track" });
@@ -271,8 +315,14 @@ describe("trackRefs", () => {
   });
 
   it("gives each ref the album title of the preview as its album", () => {
-    const p = preview([track(0), track(1, { url: "https://example.test/track/1" })], { title: "Deep Black" });
-    expect(trackRefs(p).map((r) => r.album)).toEqual(["Deep Black", "Deep Black"]);
+    const p = preview(
+      [track(0), track(1, { url: "https://example.test/track/1" })],
+      { title: "Deep Black" },
+    );
+    expect(trackRefs(p).map((r) => r.album)).toEqual([
+      "Deep Black",
+      "Deep Black",
+    ]);
   });
 });
 
@@ -280,9 +330,18 @@ describe("albumLibraryState", () => {
   const url = (i: number) => `https://example.test/track/${i}`;
 
   it("is downloaded when every selectable track is in the library", () => {
-    const p = preview([track(0), track(1), track(2, { available: false, url: "" }), track(3)]);
+    const p = preview([
+      track(0),
+      track(1),
+      track(2, { available: false, url: "" }),
+      track(3),
+    ]);
     expect(
-      albumLibraryState(p, { [url(0)]: "downloaded", [url(1)]: "downloaded", [url(3)]: "downloaded" }),
+      albumLibraryState(p, {
+        [url(0)]: "downloaded",
+        [url(1)]: "downloaded",
+        [url(3)]: "downloaded",
+      }),
     ).toBe("downloaded");
   });
 
@@ -294,16 +353,22 @@ describe("albumLibraryState", () => {
   it("is none when no selectable track is in the library or the states are unknown", () => {
     const p = preview([track(0), track(1)]);
     expect(albumLibraryState(p, {})).toBe("none");
-    expect(albumLibraryState(p, { [url(0)]: "none", [url(1)]: "none" })).toBe("none");
+    expect(albumLibraryState(p, { [url(0)]: "none", [url(1)]: "none" })).toBe(
+      "none",
+    );
   });
 
   it("ignores unavailable tracks, even when their url has a state", () => {
     const p = preview([track(0), track(1, { available: false, url: url(1) })]);
-    expect(albumLibraryState(p, { [url(0)]: "downloaded", [url(1)]: "none" })).toBe("downloaded");
+    expect(
+      albumLibraryState(p, { [url(0)]: "downloaded", [url(1)]: "none" }),
+    ).toBe("downloaded");
   });
 
   it("is none for an album without selectable tracks", () => {
-    expect(albumLibraryState(preview([track(0, { available: false })]), {})).toBe("none");
+    expect(
+      albumLibraryState(preview([track(0, { available: false })]), {}),
+    ).toBe("none");
   });
 });
 
@@ -317,8 +382,18 @@ describe("trackTaskStates", () => {
         { "task-1": { status: "downloading", overallPercent: 40 } },
       ),
     ).toEqual({
-      [u(0)]: { phase: "running", taskId: "task-1", trackIndex: 0, percent: 40 },
-      [u(1)]: { phase: "running", taskId: "task-1", trackIndex: 1, percent: 40 },
+      [u(0)]: {
+        phase: "running",
+        taskId: "task-1",
+        trackIndex: 0,
+        percent: 40,
+      },
+      [u(1)]: {
+        phase: "running",
+        taskId: "task-1",
+        trackIndex: 1,
+        percent: 40,
+      },
     });
   });
 
@@ -327,7 +402,10 @@ describe("trackTaskStates", () => {
     ["processing", 90],
   ])("treats status %s as running", (status, percent) => {
     expect(
-      trackTaskStates({ t: [u(0)] }, { t: { status, overallPercent: percent } })[u(0)],
+      trackTaskStates(
+        { t: [u(0)] },
+        { t: { status, overallPercent: percent } },
+      )[u(0)],
     ).toEqual({ phase: "running", taskId: "t", trackIndex: 0, percent });
   });
 
@@ -338,20 +416,39 @@ describe("trackTaskStates", () => {
     [33.6, 34],
   ])("clamps the percent %s to %s", (raw, expected) => {
     expect(
-      trackTaskStates({ t: [u(0)] }, { t: { status: "downloading", overallPercent: raw } })[u(0)],
-    ).toEqual({ phase: "running", taskId: "t", trackIndex: 0, percent: expected });
+      trackTaskStates(
+        { t: [u(0)] },
+        { t: { status: "downloading", overallPercent: raw } },
+      )[u(0)],
+    ).toEqual({
+      phase: "running",
+      taskId: "t",
+      trackIndex: 0,
+      percent: expected,
+    });
   });
 
   it("reports a completed task as done", () => {
     expect(
-      trackTaskStates({ t: [u(0)] }, { t: { status: "completed", overallPercent: 100 } })[u(0)],
+      trackTaskStates(
+        { t: [u(0)] },
+        { t: { status: "completed", overallPercent: 100 } },
+      )[u(0)],
     ).toEqual({ phase: "done" });
   });
 
   it("omits failed and cancelled tasks, so the row shows its button again", () => {
-    expect(trackTaskStates({ t: [u(0)] }, { t: { status: "failed", overallPercent: 10 } })).toEqual({});
     expect(
-      trackTaskStates({ t: [u(0)] }, { t: { status: "cancelled", overallPercent: 10 } }),
+      trackTaskStates(
+        { t: [u(0)] },
+        { t: { status: "failed", overallPercent: 10 } },
+      ),
+    ).toEqual({});
+    expect(
+      trackTaskStates(
+        { t: [u(0)] },
+        { t: { status: "cancelled", overallPercent: 10 } },
+      ),
     ).toEqual({});
   });
 
@@ -369,8 +466,18 @@ describe("trackTaskStates", () => {
       status: "downloading",
       overallPercent: 50,
       tracks: [
-        { title: "Track One", percent: 100, status: "completed", trackNumber: 1 },
-        { title: "Track Two", percent: 45, status: "downloading", trackNumber: 2 },
+        {
+          title: "Track One",
+          percent: 100,
+          status: "completed",
+          trackNumber: 1,
+        },
+        {
+          title: "Track Two",
+          percent: 45,
+          status: "downloading",
+          trackNumber: 2,
+        },
         { title: "Track Three", percent: 0, status: "pending", trackNumber: 3 },
       ],
     };
@@ -381,8 +488,18 @@ describe("trackTaskStates", () => {
         previewTracks,
       ),
     ).toEqual({
-      [u(0)]: { phase: "running", taskId: "task-1", trackIndex: 0, percent: 100 },
-      [u(1)]: { phase: "running", taskId: "task-1", trackIndex: 1, percent: 45 },
+      [u(0)]: {
+        phase: "running",
+        taskId: "task-1",
+        trackIndex: 0,
+        percent: 100,
+      },
+      [u(1)]: {
+        phase: "running",
+        taskId: "task-1",
+        trackIndex: 1,
+        percent: 45,
+      },
       [u(2)]: { phase: "running", taskId: "task-1", trackIndex: 2, percent: 0 },
     });
   });
@@ -396,7 +513,12 @@ describe("trackTaskStates", () => {
       status: "downloading",
       overallPercent: 25,
       tracks: [
-        { title: "Track One", percent: 50, status: "downloading", trackNumber: 1 },
+        {
+          title: "Track One",
+          percent: 50,
+          status: "downloading",
+          trackNumber: 1,
+        },
         { title: "Track Two", percent: 0, status: "cancelled", trackNumber: 2 },
       ],
     };
@@ -407,7 +529,12 @@ describe("trackTaskStates", () => {
         previewTracks,
       ),
     ).toEqual({
-      [u(0)]: { phase: "running", taskId: "task-1", trackIndex: 0, percent: 50 },
+      [u(0)]: {
+        phase: "running",
+        taskId: "task-1",
+        trackIndex: 0,
+        percent: 50,
+      },
     });
   });
 
@@ -429,8 +556,18 @@ describe("trackTaskStates", () => {
     expect(
       trackTaskStates({}, { "task-1": task }, previewTracks, albumUrl),
     ).toEqual({
-      [u(0)]: { phase: "running", taskId: "task-1", trackIndex: 0, percent: 100 },
-      [u(1)]: { phase: "running", taskId: "task-1", trackIndex: 1, percent: 15 },
+      [u(0)]: {
+        phase: "running",
+        taskId: "task-1",
+        trackIndex: 0,
+        percent: 100,
+      },
+      [u(1)]: {
+        phase: "running",
+        taskId: "task-1",
+        trackIndex: 1,
+        percent: 15,
+      },
     });
   });
 });
@@ -440,28 +577,45 @@ describe("trackRowStatus", () => {
   const running = { phase: "running" as const, percent: 25 };
 
   it("is unavailable for an unavailable track or one without a url, whatever the state", () => {
-    expect(trackRowStatus({ available: false, url: available.url }, "downloaded", undefined)).toEqual({
+    expect(
+      trackRowStatus(
+        { available: false, url: available.url },
+        "downloaded",
+        undefined,
+      ),
+    ).toEqual({
       kind: "unavailable",
     });
-    expect(trackRowStatus({ available: true, url: "" }, undefined, undefined)).toEqual({
+    expect(
+      trackRowStatus({ available: true, url: "" }, undefined, undefined),
+    ).toEqual({
       kind: "unavailable",
     });
   });
 
   it("shows the badge when the library has the track", () => {
-    expect(trackRowStatus(available, "downloaded", undefined)).toEqual({ kind: "downloaded" });
+    expect(trackRowStatus(available, "downloaded", undefined)).toEqual({
+      kind: "downloaded",
+    });
   });
 
   it("shows the badge when its task just completed", () => {
-    expect(trackRowStatus(available, "none", { phase: "done" })).toEqual({ kind: "downloaded" });
+    expect(trackRowStatus(available, "none", { phase: "done" })).toEqual({
+      kind: "downloaded",
+    });
   });
 
   it("shows the progress of a running task", () => {
-    expect(trackRowStatus(available, "none", running)).toEqual({ kind: "running", percent: 25 });
+    expect(trackRowStatus(available, "none", running)).toEqual({
+      kind: "running",
+      percent: 25,
+    });
   });
 
   it("prefers the library state over a running task", () => {
-    expect(trackRowStatus(available, "downloaded", running)).toEqual({ kind: "downloaded" });
+    expect(trackRowStatus(available, "downloaded", running)).toEqual({
+      kind: "downloaded",
+    });
   });
 
   it.each([
@@ -469,14 +623,19 @@ describe("trackRowStatus", () => {
     ["none", "none" as const],
     ["partial", "partial" as const],
   ])("offers the download button for %s", (_label, state) => {
-    expect(trackRowStatus(available, state, undefined)).toEqual({ kind: "download" });
+    expect(trackRowStatus(available, state, undefined)).toEqual({
+      kind: "download",
+    });
   });
 });
 
 describe("albumAction", () => {
   const url = (i: number) => `https://example.test/track/${i}`;
   const all = Array.from({ length: 10 }, (_, i) => i);
-  const stateOf = (state: DownloadState, indexes: number[]): Record<string, DownloadState> =>
+  const stateOf = (
+    state: DownloadState,
+    indexes: number[],
+  ): Record<string, DownloadState> =>
     Object.fromEntries(indexes.map((i) => [url(i), state]));
 
   it("downloads the whole album when nothing is in the library", () => {
@@ -501,7 +660,11 @@ describe("albumAction", () => {
   });
 
   it("goes to the album when every selectable track is downloaded", () => {
-    const result = albumAction(preview(tenTracks()), stateOf("downloaded", all), 0);
+    const result = albumAction(
+      preview(tenTracks()),
+      stateOf("downloaded", all),
+      0,
+    );
     expect(result).toEqual({ kind: "go-to-album", label: "Go to album" });
     expect(result.urls).toBeUndefined();
   });
@@ -516,7 +679,9 @@ describe("albumAction", () => {
 
   it("ignores an unavailable track whose url has a none state", () => {
     const p = preview([track(0), track(1, { available: false })]);
-    expect(albumAction(p, { [url(0)]: "downloaded", [url(1)]: "none" }, 0)).toEqual({
+    expect(
+      albumAction(p, { [url(0)]: "downloaded", [url(1)]: "none" }, 0),
+    ).toEqual({
       kind: "go-to-album",
       label: "Go to album",
     });
@@ -531,7 +696,11 @@ describe("albumAction", () => {
   });
 
   it("downloads only the missing tracks when some are downloaded", () => {
-    const result = albumAction(preview(tenTracks()), stateOf("downloaded", [0, 1, 2, 3, 4]), 0);
+    const result = albumAction(
+      preview(tenTracks()),
+      stateOf("downloaded", [0, 1, 2, 3, 4]),
+      0,
+    );
     expect(result).toEqual({
       kind: "download-missing",
       label: "Download missing tracks",
@@ -540,7 +709,11 @@ describe("albumAction", () => {
   });
 
   it("lists the missing urls in album order, whatever the order of the states", () => {
-    const result = albumAction(preview(tenTracks()), stateOf("downloaded", [7, 2, 5]), 0);
+    const result = albumAction(
+      preview(tenTracks()),
+      stateOf("downloaded", [7, 2, 5]),
+      0,
+    );
     expect(result).toMatchObject({
       kind: "download-missing",
       urls: [url(0), url(1), url(3), url(4), url(6), url(8), url(9)],
@@ -556,12 +729,28 @@ describe("albumAction", () => {
     expect(result).toEqual({
       kind: "download-missing",
       label: "Download missing tracks",
-      urls: [url(1), url(2), url(3), url(4), url(5), url(6), url(7), url(8), url(9)],
+      urls: [
+        url(1),
+        url(2),
+        url(3),
+        url(4),
+        url(5),
+        url(6),
+        url(7),
+        url(8),
+        url(9),
+      ],
     });
   });
 
   it("uses the singular label when exactly one track is missing", () => {
-    expect(albumAction(preview(tenTracks()), stateOf("downloaded", [0, 1, 2, 3, 4, 5, 6, 7, 8]), 0)).toEqual({
+    expect(
+      albumAction(
+        preview(tenTracks()),
+        stateOf("downloaded", [0, 1, 2, 3, 4, 5, 6, 7, 8]),
+        0,
+      ),
+    ).toEqual({
       kind: "download-missing",
       label: "Download missing track",
       urls: [url(9)],
@@ -581,15 +770,29 @@ describe("albumAction", () => {
     [1, "Download 1 track"],
     [3, "Download 3 of 10 tracks"],
     [10, "Download album"],
-  ])("with a selection of %i downloads it even when everything is downloaded", (selectedCount, label) => {
-    const result = albumAction(preview(tenTracks()), stateOf("downloaded", all), selectedCount);
-    expect(result).toEqual({ kind: "download", label });
-    expect(result.urls).toBeUndefined();
-  });
+  ])(
+    "with a selection of %i downloads it even when everything is downloaded",
+    (selectedCount, label) => {
+      const result = albumAction(
+        preview(tenTracks()),
+        stateOf("downloaded", all),
+        selectedCount,
+      );
+      expect(result).toEqual({ kind: "download", label });
+      expect(result.urls).toBeUndefined();
+    },
+  );
 
   it("downloads the selection, not the missing tracks, when some are downloaded", () => {
-    const result = albumAction(preview(tenTracks()), stateOf("downloaded", [0, 1]), 2);
-    expect(result).toEqual({ kind: "download", label: "Download 2 of 10 tracks" });
+    const result = albumAction(
+      preview(tenTracks()),
+      stateOf("downloaded", [0, 1]),
+      2,
+    );
+    expect(result).toEqual({
+      kind: "download",
+      label: "Download 2 of 10 tracks",
+    });
   });
 
   it("labels a selection in a single-track album as the track", () => {
@@ -600,12 +803,17 @@ describe("albumAction", () => {
   });
 
   it("gives a download action for an album without selectable tracks", () => {
-    const onlyUnavailable = preview([track(0, { available: false, url: "", note: "Gone" })]);
+    const onlyUnavailable = preview([
+      track(0, { available: false, url: "", note: "Gone" }),
+    ]);
     expect(albumAction(onlyUnavailable, {}, 0)).toEqual({
       kind: "download",
       label: "Download album",
     });
-    expect(albumAction(preview([]), {}, 0)).toEqual({ kind: "download", label: "Download album" });
+    expect(albumAction(preview([]), {}, 0)).toEqual({
+      kind: "download",
+      label: "Download album",
+    });
   });
 });
 
@@ -613,24 +821,36 @@ describe("albumMetaLine", () => {
   it("joins the info line and the track count with a middle dot", () => {
     expect(
       albumMetaLine(
-        preview(tenTracks(), { year: 2020, genres: ["Ambient"], total_duration_ms: 3_900_000 }),
+        preview(tenTracks(), {
+          year: 2020,
+          genres: ["Ambient"],
+          total_duration_ms: 3_900_000,
+        }),
       ),
     ).toBe("2020 · Ambient · 1 hr 5 min · 10 tracks");
   });
 
   it("shows only the track count when there is no year, genre or duration", () => {
-    expect(albumMetaLine(preview([track(0), track(1), track(2)], { year: null, genres: [] }))).toBe(
-      "3 tracks",
-    );
+    expect(
+      albumMetaLine(
+        preview([track(0), track(1), track(2)], { year: null, genres: [] }),
+      ),
+    ).toBe("3 tracks");
   });
 
   it("uses the singular for a single track", () => {
-    expect(albumMetaLine(preview([track(0)], { year: null, genres: [] }))).toBe("1 track");
+    expect(albumMetaLine(preview([track(0)], { year: null, genres: [] }))).toBe(
+      "1 track",
+    );
   });
 
   it("appends the unavailable count at the end", () => {
     const p = preview(
-      [track(0), track(1, { available: false, url: "", note: "Gone" }), track(2)],
+      [
+        track(0),
+        track(1, { available: false, url: "", note: "Gone" }),
+        track(2),
+      ],
       { year: null, genres: [] },
     );
     expect(albumMetaLine(p)).toBe("3 tracks · 1 unavailable");
@@ -638,7 +858,11 @@ describe("albumMetaLine", () => {
 
   it("puts the unavailable count after the info line", () => {
     const p = preview(
-      [track(0), track(1, { available: false, url: "", note: "Gone" }), track(2)],
+      [
+        track(0),
+        track(1, { available: false, url: "", note: "Gone" }),
+        track(2),
+      ],
       { year: 2020, genres: [], total_duration_ms: null },
     );
     expect(albumMetaLine(p)).toBe("2020 · 3 tracks · 1 unavailable");
@@ -647,28 +871,59 @@ describe("albumMetaLine", () => {
 
 describe("albumMetadataSourceBadge and estimatedPlatformQuality", () => {
   it("maps MusicBrainz and platform metadata sources", () => {
-    expect(albumMetadataSourceBadge({ platform: "youtube", metadata_source: "musicbrainz", url: "canonical:rg:1" }))
-      .toEqual({ label: "MusicBrainz", kind: "musicbrainz" });
-    expect(albumMetadataSourceBadge({ platform: "bandcamp", metadata_source: "bandcamp", url: "https://a.bandcamp.com/album/x" }))
-      .toEqual({ label: "Bandcamp", kind: "bandcamp" });
-    expect(albumMetadataSourceBadge({ platform: "soundcloud", metadata_source: "soundcloud", url: "https://soundcloud.com/a/sets/b" }))
-      .toEqual({ label: "SoundCloud", kind: "soundcloud" });
+    expect(
+      albumMetadataSourceBadge({
+        platform: "youtube",
+        metadata_source: "musicbrainz",
+        url: "canonical:rg:1",
+      }),
+    ).toEqual({ label: "MusicBrainz", kind: "musicbrainz" });
+    expect(
+      albumMetadataSourceBadge({
+        platform: "bandcamp",
+        metadata_source: "bandcamp",
+        url: "https://a.bandcamp.com/album/x",
+      }),
+    ).toEqual({ label: "Bandcamp", kind: "bandcamp" });
+    expect(
+      albumMetadataSourceBadge({
+        platform: "soundcloud",
+        metadata_source: "soundcloud",
+        url: "https://soundcloud.com/a/sets/b",
+      }),
+    ).toEqual({ label: "SoundCloud", kind: "soundcloud" });
   });
 
   it("estimates lossless only for free Bandcamp albums and Opus High for YouTube", () => {
-    expect(estimatedPlatformQuality({ platform: "youtube" }, "https://youtube.com/watch?v=1"))
-      .toEqual({ label: "~ YT · OPUS (High)", tier: "high" });
-    expect(estimatedPlatformQuality({ platform: "bandcamp", is_free_download: true }, "https://a.bandcamp.com/track/1"))
-      .toEqual({ label: "~ BC · Lossless", tier: "lossless" });
-    expect(estimatedPlatformQuality({ platform: "bandcamp", is_free_download: false }, "https://a.bandcamp.com/track/1"))
-      .toEqual({ label: "~ BC · MP3 128k", tier: "standard" });
+    expect(
+      estimatedPlatformQuality(
+        { platform: "youtube" },
+        "https://youtube.com/watch?v=1",
+      ),
+    ).toEqual({ label: "~ YT · OPUS (High)", tier: "high" });
+    expect(
+      estimatedPlatformQuality(
+        { platform: "bandcamp", is_free_download: true },
+        "https://a.bandcamp.com/track/1",
+      ),
+    ).toEqual({ label: "~ BC · Lossless", tier: "lossless" });
+    expect(
+      estimatedPlatformQuality(
+        { platform: "bandcamp", is_free_download: false },
+        "https://a.bandcamp.com/track/1",
+      ),
+    ).toEqual({ label: "~ BC · MP3 128k", tier: "standard" });
   });
 });
 
 describe("formatEditionSubtext and isTrackRowActive", () => {
   it("formats edition year, track count, and media format cleanly", () => {
     expect(
-      formatEditionSubtext({ year: 2001, track_count: 30, format: "Digital Media" }),
+      formatEditionSubtext({
+        year: 2001,
+        track_count: 30,
+        format: "Digital Media",
+      }),
     ).toBe("2001 · 30 tracks · Digital Media");
     expect(
       formatEditionSubtext({ year: null, track_count: 1, format: null }),
@@ -683,14 +938,27 @@ describe("formatEditionSubtext and isTrackRowActive", () => {
     };
     // Playing Track 1 (Coelacanth) must NOT highlight Track 6 even if Coelacanth appeared as an unselected candidate elsewhere.
     expect(
-      isTrackRowActive(culDeSac, undefined, { id: -1, title: "Coelacanth", album: "Plastic Death", source_url: "https://youtube.com/watch?v=coelacanth" }, "Plastic Death"),
+      isTrackRowActive(
+        culDeSac,
+        undefined,
+        {
+          id: -1,
+          title: "Coelacanth",
+          album: "Plastic Death",
+          source_url: "https://youtube.com/watch?v=coelacanth",
+        },
+        "Plastic Death",
+      ),
     ).toBe(false);
     expect(
-      isTrackRowActive(culDeSac, undefined, { id: -1, source_url: "https://youtube.com/watch?v=culdesac" }),
+      isTrackRowActive(culDeSac, undefined, {
+        id: -1,
+        source_url: "https://youtube.com/watch?v=culdesac",
+      }),
     ).toBe(true);
-    expect(
-      isTrackRowActive(culDeSac, 42, { id: 42, source_url: null }),
-    ).toBe(true);
+    expect(isTrackRowActive(culDeSac, 42, { id: 42, source_url: null })).toBe(
+      true,
+    );
   });
 
   it("preserves highlight across release switches via album+track title when candidate matches or URL is still resolving", () => {
@@ -704,7 +972,12 @@ describe("formatEditionSubtext and isTrackRowActive", () => {
       isTrackRowActive(
         resolvingTrack,
         undefined,
-        { id: -1, title: "Jynweythek", album: "Drukqs", source_url: "https://youtube.com/watch?v=old-release" },
+        {
+          id: -1,
+          title: "Jynweythek",
+          album: "Drukqs",
+          source_url: "https://youtube.com/watch?v=old-release",
+        },
         "Drukqs",
       ),
     ).toBe(true);
@@ -714,15 +987,26 @@ describe("formatEditionSubtext and isTrackRowActive", () => {
       title: "Jynweythek",
       url: "https://bandcamp.com/track/jynweythek",
       candidates: [
-        { source: { kind: "http_stream" }, url: "https://bandcamp.com/track/jynweythek" },
-        { source: { kind: "http_stream" }, url: "https://youtube.com/watch?v=old-release" },
+        {
+          source: { kind: "http_stream" },
+          url: "https://bandcamp.com/track/jynweythek",
+        },
+        {
+          source: { kind: "http_stream" },
+          url: "https://youtube.com/watch?v=old-release",
+        },
       ] as any,
     };
     expect(
       isTrackRowActive(
         switchedTrackWithCandidate,
         undefined,
-        { id: -1, title: "Jynweythek", album: "Drukqs", source_url: "https://youtube.com/watch?v=old-release" },
+        {
+          id: -1,
+          title: "Jynweythek",
+          album: "Drukqs",
+          source_url: "https://youtube.com/watch?v=old-release",
+        },
         "Drukqs",
       ),
     ).toBe(true);
@@ -732,7 +1016,12 @@ describe("formatEditionSubtext and isTrackRowActive", () => {
       isTrackRowActive(
         resolvingTrack,
         undefined,
-        { id: -1, title: "Jynweythek", album: "Other Album", source_url: "https://youtube.com/watch?v=other" },
+        {
+          id: -1,
+          title: "Jynweythek",
+          album: "Other Album",
+          source_url: "https://youtube.com/watch?v=other",
+        },
         "Drukqs",
       ),
     ).toBe(false);
@@ -740,10 +1029,54 @@ describe("formatEditionSubtext and isTrackRowActive", () => {
 
   it("partitions MusicBrainz alternate editions and reveals all when expanded or selected", () => {
     const editions = [
-      { id: "orig", title: "The Doors", edition_label: "Original edition", year: 1967, track_count: 11, disc_count: 1, format: "CD", is_default: true, is_alternate: false, source_kind: "musicbrainz" },
-      { id: "mono", title: "The Doors", edition_label: "Mono", year: 1967, track_count: 11, disc_count: 1, format: '12" Vinyl', is_default: false, is_alternate: true, source_kind: "musicbrainz" },
-      { id: "4cd", title: "The Doors", edition_label: "50th Anniversary", year: 2017, track_count: 41, disc_count: 4, format: "4×CD", is_default: false, is_alternate: false, source_kind: "musicbrainz" },
-      { id: "yt", title: "The Doors", edition_label: "YouTube Music", year: 1967, track_count: 0, disc_count: 1, format: "Opus High", is_default: false, is_alternate: false, source_kind: "youtube" },
+      {
+        id: "orig",
+        title: "The Doors",
+        edition_label: "Original edition",
+        year: 1967,
+        track_count: 11,
+        disc_count: 1,
+        format: "CD",
+        is_default: true,
+        is_alternate: false,
+        source_kind: "musicbrainz",
+      },
+      {
+        id: "mono",
+        title: "The Doors",
+        edition_label: "Mono",
+        year: 1967,
+        track_count: 11,
+        disc_count: 1,
+        format: '12" Vinyl',
+        is_default: false,
+        is_alternate: true,
+        source_kind: "musicbrainz",
+      },
+      {
+        id: "4cd",
+        title: "The Doors",
+        edition_label: "50th Anniversary",
+        year: 2017,
+        track_count: 41,
+        disc_count: 4,
+        format: "4×CD",
+        is_default: false,
+        is_alternate: false,
+        source_kind: "musicbrainz",
+      },
+      {
+        id: "yt",
+        title: "The Doors",
+        edition_label: "YouTube Music",
+        year: 1967,
+        track_count: 0,
+        disc_count: 1,
+        format: "Opus High",
+        is_default: false,
+        is_alternate: false,
+        source_kind: "youtube",
+      },
     ];
 
     const collapsed = partitionEditions(editions, "orig", false);
@@ -752,17 +1085,29 @@ describe("formatEditionSubtext and isTrackRowActive", () => {
     expect(collapsed.platformEditions.map((e) => e.id)).toEqual(["yt"]);
 
     const selectedAlt = partitionEditions(editions, "mono", false);
-    expect(selectedAlt.visibleMb.map((e) => e.id)).toEqual(["orig", "mono", "4cd"]);
+    expect(selectedAlt.visibleMb.map((e) => e.id)).toEqual([
+      "orig",
+      "mono",
+      "4cd",
+    ]);
     expect(selectedAlt.hiddenMbCount).toBe(0);
 
     const expanded = partitionEditions(editions, "orig", true);
-    expect(expanded.visibleMb.map((e) => e.id)).toEqual(["orig", "mono", "4cd"]);
+    expect(expanded.visibleMb.map((e) => e.id)).toEqual([
+      "orig",
+      "mono",
+      "4cd",
+    ]);
     expect(expanded.hiddenMbCount).toBe(1);
   });
 
   it("summarizes mismatch warnings only for non-strict candidates and flags unverified tracks for download", () => {
     const strictCand = {
-      source: { kind: "http_stream" as const, platform: "youtube", url: "https://yt/exact" },
+      source: {
+        kind: "http_stream" as const,
+        platform: "youtube",
+        url: "https://yt/exact",
+      },
       quality_tier: "high_lossy" as const,
       codec: "Opus",
       duration_ms: 156_000,
@@ -773,7 +1118,11 @@ describe("formatEditionSubtext and isTrackRowActive", () => {
       matched_artist: "The Doors",
     };
     const fuzzyCand = {
-      source: { kind: "http_stream" as const, platform: "youtube", url: "https://yt/edit" },
+      source: {
+        kind: "http_stream" as const,
+        platform: "youtube",
+        url: "https://yt/edit",
+      },
       quality_tier: "high_lossy" as const,
       codec: "Opus",
       duration_ms: 170_000,
@@ -784,11 +1133,23 @@ describe("formatEditionSubtext and isTrackRowActive", () => {
       matched_artist: "The Doors",
     };
 
-    const t0 = track(0, { title: "Wild Child", duration_ms: 156_000, candidates: [strictCand], selected_candidate_idx: 0 });
-    const t1 = track(1, { title: "Touch Me", duration_ms: 192_000, candidates: [fuzzyCand], selected_candidate_idx: 0 });
+    const t0 = track(0, {
+      title: "Wild Child",
+      duration_ms: 156_000,
+      candidates: [strictCand],
+      selected_candidate_idx: 0,
+    });
+    const t1 = track(1, {
+      title: "Touch Me",
+      duration_ms: 192_000,
+      candidates: [fuzzyCand],
+      selected_candidate_idx: 0,
+    });
 
     expect(candidateMatchWarning(t0, strictCand)).toBeNull();
-    expect(candidateMatchWarning(t1, fuzzyCand)).toContain("Wild Child (Single Edit)");
+    expect(candidateMatchWarning(t1, fuzzyCand)).toContain(
+      "Wild Child (Single Edit)",
+    );
     expect(candidateMatchWarning(t1, fuzzyCand)).toContain("2:50 vs 3:12");
 
     const p = preview([t0, t1]);
@@ -800,7 +1161,11 @@ describe("formatEditionSubtext and isTrackRowActive", () => {
 
   it("finds only downloaded tracks whose resolved candidate strictly improves local quality", () => {
     const losslessCand = {
-      source: { kind: "http_stream" as const, platform: "bandcamp", url: "https://bc.bandcamp.com/track/1" },
+      source: {
+        kind: "http_stream" as const,
+        platform: "bandcamp",
+        url: "https://bc.bandcamp.com/track/1",
+      },
       quality_tier: "lossless" as const,
       codec: "FLAC",
       duration_ms: 156_000,
@@ -809,7 +1174,11 @@ describe("formatEditionSubtext and isTrackRowActive", () => {
       display_label: "Bandcamp · FLAC",
     };
     const highCand = {
-      source: { kind: "http_stream" as const, platform: "youtube", url: "https://yt/exact" },
+      source: {
+        kind: "http_stream" as const,
+        platform: "youtube",
+        url: "https://yt/exact",
+      },
       quality_tier: "high_lossy" as const,
       codec: "Opus",
       duration_ms: 156_000,
@@ -818,9 +1187,21 @@ describe("formatEditionSubtext and isTrackRowActive", () => {
       display_label: "YouTube · Opus 160k",
     };
 
-    const t0 = track(0, { title: "Track 1", candidates: [losslessCand], selected_candidate_idx: 0 });
-    const t1 = track(1, { title: "Track 2", candidates: [highCand], selected_candidate_idx: 0 });
-    const t2 = track(2, { title: "Track 3", candidates: [losslessCand], selected_candidate_idx: 0 });
+    const t0 = track(0, {
+      title: "Track 1",
+      candidates: [losslessCand],
+      selected_candidate_idx: 0,
+    });
+    const t1 = track(1, {
+      title: "Track 2",
+      candidates: [highCand],
+      selected_candidate_idx: 0,
+    });
+    const t2 = track(2, {
+      title: "Track 3",
+      candidates: [losslessCand],
+      selected_candidate_idx: 0,
+    });
 
     const localTracks = {
       [t0.url]: { id: 101, quality_tier: "High" as const, path: "/m/1.opus" },
@@ -828,7 +1209,10 @@ describe("formatEditionSubtext and isTrackRowActive", () => {
       // t2 is not downloaded locally at all -> excluded from upgradableAlbumTracks
     };
 
-    const upgradable = upgradableAlbumTracks(preview([t0, t1, t2]), localTracks);
+    const upgradable = upgradableAlbumTracks(
+      preview([t0, t1, t2]),
+      localTracks,
+    );
     expect(upgradable.map((x) => x.local.id)).toEqual([101]);
     expect(upgradable[0].candidate.quality_tier).toBe("lossless");
   });

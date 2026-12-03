@@ -1,7 +1,9 @@
 import { Song } from "@/shared/types.ts";
 
 /** Release year of an album: "2014", or "2012–2014" when its tracks differ. */
-export function albumYearLabel(songs: Pick<Song, "release_year">[]): string | null {
+export function albumYearLabel(
+  songs: Pick<Song, "release_year">[],
+): string | null {
   const years = songs
     .map((s) => s.release_year)
     .filter((y): y is number => typeof y === "number" && y > 0);

@@ -28,8 +28,7 @@ interface DownloadingArtistGroup {
 
 export const Library = ({ className }: LibraryProps) => {
   const { activeDownloads, cancelDownload } = useDownloadStore();
-  const { tabs, selectedTab, setSelectedTab } =
-    useLibraryStore();
+  const { tabs, selectedTab, setSelectedTab } = useLibraryStore();
   const { unselectPlaylist } = usePlaylistStore();
   const { openModal } = useModalStore();
   const [query, setQuery] = useState("");
@@ -121,7 +120,11 @@ export const Library = ({ className }: LibraryProps) => {
         artist={artistGroup.artistName}
         taskCount={artistGroup.downloads.length}
         onConfirm={async () => {
-          await Promise.all(artistGroup.downloads.map((download) => cancelDownload(download.id)));
+          await Promise.all(
+            artistGroup.downloads.map((download) =>
+              cancelDownload(download.id),
+            ),
+          );
         }}
       />,
     );
@@ -177,7 +180,9 @@ export const Library = ({ className }: LibraryProps) => {
             onClick={() => handleSelectTab(artist.artistName)}
           >
             <div className={styles.coverWrapper}>
-              <img loading="lazy" decoding="async"
+              <img
+                loading="lazy"
+                decoding="async"
                 src={
                   artist.coverUrl
                     ? coverSrc(artist.coverUrl, 200)
@@ -247,7 +252,9 @@ export const Library = ({ className }: LibraryProps) => {
             })}
             onClick={() => handleSelectTab(artist.name)}
           >
-            <img loading="lazy" decoding="async"
+            <img
+              loading="lazy"
+              decoding="async"
               src={
                 artist.cover_url
                   ? coverSrc(artist.cover_url, 64)
@@ -278,11 +285,13 @@ export const Library = ({ className }: LibraryProps) => {
             <span>No artists in library</span>
           </div>
         )}
-        {tabs.length > 0 && filteredTabs.length === 0 && downloadingArtists.length === 0 && (
-          <div className={styles.emptyNotice}>
-            <span>No matching artists</span>
-          </div>
-        )}
+        {tabs.length > 0 &&
+          filteredTabs.length === 0 &&
+          downloadingArtists.length === 0 && (
+            <div className={styles.emptyNotice}>
+              <span>No matching artists</span>
+            </div>
+          )}
       </ul>
     </div>
   );

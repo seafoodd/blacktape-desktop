@@ -2,11 +2,19 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const leftCss = readFileSync(fileURLToPath(new URL("./left-sidebar.module.css", import.meta.url)), "utf8");
-const rightCss = readFileSync(fileURLToPath(new URL("./right-sidebar.module.css", import.meta.url)), "utf8");
+const leftCss = readFileSync(
+  fileURLToPath(new URL("./left-sidebar.module.css", import.meta.url)),
+  "utf8",
+);
+const rightCss = readFileSync(
+  fileURLToPath(new URL("./right-sidebar.module.css", import.meta.url)),
+  "utf8",
+);
 
 function readRule(css: string, className: string): string {
-  const match = new RegExp(`(?:^|[\\s,}])\\.${className}\\s*\\{([^}]*)\\}`).exec(css);
+  const match = new RegExp(
+    `(?:^|[\\s,}])\\.${className}\\s*\\{([^}]*)\\}`,
+  ).exec(css);
   if (!match) {
     throw new Error(`CSS rule ".${className}" not found`);
   }
@@ -14,7 +22,9 @@ function readRule(css: string, className: string): string {
 }
 
 function readPx(rule: string, className: string, property: string): number {
-  const match = new RegExp(`(?:^|[\\s;{])${property}\\s*:\\s*(-?\\d+(?:\\.\\d+)?)px`).exec(rule);
+  const match = new RegExp(
+    `(?:^|[\\s;{])${property}\\s*:\\s*(-?\\d+(?:\\.\\d+)?)px`,
+  ).exec(rule);
   if (!match) {
     throw new Error(`".${className}" has no ${property} in px`);
   }

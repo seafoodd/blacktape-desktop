@@ -29,12 +29,8 @@ export const Playlists = ({ className }: PlaylistsProps) => {
     activePlaylistId,
   } = usePlaylistStore();
   const { activeView, setActiveView, setSelectedTab } = useLibraryStore();
-  const {
-    favoriteIds,
-    fetchFavoriteIds,
-    fetchFavoriteSongs,
-    addFavorites,
-  } = useFavoritesStore();
+  const { favoriteIds, fetchFavoriteIds, fetchFavoriteSongs, addFavorites } =
+    useFavoritesStore();
   const [dragOverPlaylistId, setDragOverPlaylistId] = useState<number | null>(
     null,
   );
@@ -242,4 +238,3 @@ export const Playlists = ({ className }: PlaylistsProps) => {
     </div>
   );
 };
-

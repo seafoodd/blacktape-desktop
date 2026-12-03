@@ -3,7 +3,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { ItemType, useLibraryStore } from "@/shared/store/libraryStore.ts";
 import { useDownloadStore } from "@/shared/store/downloadStore.ts";
 
-const registeredListeners: Record<string, (event: any) => Promise<void> | void> = {};
+const registeredListeners: Record<
+  string,
+  (event: any) => Promise<void> | void
+> = {};
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(async (cmd: string) => {
@@ -16,10 +19,12 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn(async (event: string, handler: (e: any) => Promise<void> | void) => {
-    registeredListeners[event] = handler;
-    return () => {};
-  }),
+  listen: vi.fn(
+    async (event: string, handler: (e: any) => Promise<void> | void) => {
+      registeredListeners[event] = handler;
+      return () => {};
+    },
+  ),
 }));
 
 describe("downloadStore download-track-saved listener", () => {
@@ -41,7 +46,12 @@ describe("downloadStore download-track-saved listener", () => {
           itemType: ItemType.Album,
           platform: "youtube" as any,
           tracks: [
-            { title: "Track 1", trackNumber: 1, percent: 50, status: "downloading" },
+            {
+              title: "Track 1",
+              trackNumber: 1,
+              percent: 50,
+              status: "downloading",
+            },
             { title: "Track 2", trackNumber: 2, percent: 0, status: "pending" },
           ],
         },

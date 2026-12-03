@@ -11,7 +11,10 @@ import type { Platform } from "@/shared/types.ts";
 import type { SearchPageFilters } from "@/features/search/model/searchPageFilters.ts";
 import { formatCompactNumber } from "@/shared/lib/search/number.ts";
 import { isRunning } from "@/shared/lib/library/downloadMatch.ts";
-import { SOURCE_NAMES, type SearchSource } from "@/shared/lib/search/searchProgress.ts";
+import {
+  SOURCE_NAMES,
+  type SearchSource,
+} from "@/shared/lib/search/searchProgress.ts";
 
 /** Download progress keyed by the item url (`item_url_path`), first/active download wins. */
 export type DownloadMap = ReadonlyMap<string, DownloadProgress>;
@@ -133,7 +136,11 @@ export function buildDownloadMap(
   const map = new Map<string, DownloadProgress>();
   for (const download of list) {
     const existing = map.get(download.url);
-    if (!existing || (!isRunning(existing) && isRunning(download)) || (!isDownloadBusy(existing) && isDownloadBusy(download))) {
+    if (
+      !existing ||
+      (!isRunning(existing) && isRunning(download)) ||
+      (!isDownloadBusy(existing) && isDownloadBusy(download))
+    ) {
       map.set(download.url, download);
     }
   }
@@ -145,7 +152,10 @@ const hasRange = (range: { min?: number; max?: number }): boolean =>
 
 /** True when any filter (not the tab, not the sort) narrows the results. */
 export function hasActiveFilters(
-  filters: Pick<SearchPageFilters, "platform" | "year" | "durationSecs" | "text">,
+  filters: Pick<
+    SearchPageFilters,
+    "platform" | "year" | "durationSecs" | "text"
+  >,
 ): boolean {
   return (
     filters.platform !== "All" ||
@@ -186,23 +196,33 @@ export function uniqueWarnings(list: readonly string[]): string[] {
 
 export function warningSource(message: string): SearchSource | null {
   const lower = message.toLowerCase();
-  return (Object.keys(SOURCE_NAMES) as SearchSource[]).find(source => lower.includes(SOURCE_NAMES[source].toLowerCase())) ?? null;
+  return (
+    (Object.keys(SOURCE_NAMES) as SearchSource[]).find((source) =>
+      lower.includes(SOURCE_NAMES[source].toLowerCase()),
+    ) ?? null
+  );
 }
 
 /** Joins the present parts with a middle dot. */
 export function joinMeta(
   parts: ReadonlyArray<string | null | undefined | false>,
 ): string {
-  return parts.filter((p): p is string => typeof p === "string" && p !== "").join(" · ");
+  return parts
+    .filter((p): p is string => typeof p === "string" && p !== "")
+    .join(" · ");
 }
 
 /** "1.2B plays", or null when the play count is unknown. */
 export function formatPlays(count: number | undefined | null): string | null {
-  return typeof count === "number" ? `${formatCompactNumber(count)} plays` : null;
+  return typeof count === "number"
+    ? `${formatCompactNumber(count)} plays`
+    : null;
 }
 
 /** "7.2M subscribers", or null when unknown or zero. */
-export function formatSubscribers(count: number | undefined | null): string | null {
+export function formatSubscribers(
+  count: number | undefined | null,
+): string | null {
   return typeof count === "number" && count > 0
     ? `${formatCompactNumber(count)} subscribers`
     : null;
@@ -214,8 +234,10 @@ export function formatAudience(
   kind: "subscribers" | "monthly_audience" | "followers" | null | undefined,
 ): string | null {
   if (typeof count !== "number" || count <= 0) return null;
-  if (kind === "subscribers") return `${formatCompactNumber(count)} subscribers`;
-  if (kind === "monthly_audience") return `${formatCompactNumber(count)} monthly audience`;
+  if (kind === "subscribers")
+    return `${formatCompactNumber(count)} subscribers`;
+  if (kind === "monthly_audience")
+    return `${formatCompactNumber(count)} monthly audience`;
   if (kind === "followers") return `${formatCompactNumber(count)} followers`;
   return null;
 }
@@ -279,7 +301,9 @@ export function searchItemDownloadParams(item: SearchSuggestion): {
     platform: item.platform,
     downloadType: item.item_type,
     url: item.item_url_path,
-    artistName: item.band_name || (item.item_type === ItemType.Album ? item.name : "Unknown Artist"),
+    artistName:
+      item.band_name ||
+      (item.item_type === ItemType.Album ? item.name : "Unknown Artist"),
     title: item.name,
     coverUrl: item.img,
   };

@@ -20,9 +20,7 @@ pub fn collect_audio_paths(dir: &str) -> Vec<PathBuf> {
         .process_read_dir(|_depth, _path, _state, children| {
             // Pruned before descending, so trashed files are never even opened.
             children.retain(|entry| match entry {
-                Ok(e) => {
-                    !(e.file_type().is_dir() && e.file_name() == OsStr::new(TRASH_DIR_NAME))
-                }
+                Ok(e) => !(e.file_type().is_dir() && e.file_name() == OsStr::new(TRASH_DIR_NAME)),
                 Err(_) => true,
             });
         })
@@ -56,7 +54,8 @@ where
         let _ = fs::create_dir_all(covers_dir);
     }
 
-    let dir_covers: Arc<Mutex<HashMap<PathBuf, Option<String>>>> = Arc::new(Mutex::new(HashMap::new()));
+    let dir_covers: Arc<Mutex<HashMap<PathBuf, Option<String>>>> =
+        Arc::new(Mutex::new(HashMap::new()));
     let written_hashes: Arc<Mutex<HashSet<String>>> = Arc::new(Mutex::new(HashSet::new()));
 
     let entries: Vec<PathBuf> = collect_audio_paths(&dir);
@@ -148,7 +147,12 @@ where
                         None
                     }
                 })
-                .unwrap_or_else(|| artists.first().cloned().unwrap_or_else(|| "Unknown Artist".to_string()));
+                .unwrap_or_else(|| {
+                    artists
+                        .first()
+                        .cloned()
+                        .unwrap_or_else(|| "Unknown Artist".to_string())
+                });
 
             let album = tag
                 .and_then(|t| t.album().map(|s| s.to_string()))
@@ -453,7 +457,10 @@ pub fn get_song_from_path(path: &str) -> Option<Song> {
 
 /// Files whose tags name a platform but no track url, while the library still knows the url from the download
 /// (files downloaded before the url was stored in tags). Pairs are (file path, full source to write).
-pub fn source_urls_to_backfill(scanned: &[Song], stored: &[Song]) -> Vec<(PathBuf, crate::source_tag::SourceRef)> {
+pub fn source_urls_to_backfill(
+    scanned: &[Song],
+    stored: &[Song],
+) -> Vec<(PathBuf, crate::source_tag::SourceRef)> {
     let stored_by_path: std::collections::HashMap<&str, &Song> =
         stored.iter().map(|s| (s.path.as_str(), s)).collect();
     scanned
@@ -468,7 +475,10 @@ pub fn source_urls_to_backfill(scanned: &[Song], stored: &[Song]) -> Vec<(PathBu
                 .source_url
                 .as_deref()
                 .filter(|u| u.starts_with("https://") || u.starts_with("http://"))?;
-            let id = song.source_item_id.clone().or_else(|| known.source_item_id.clone())?;
+            let id = song
+                .source_item_id
+                .clone()
+                .or_else(|| known.source_item_id.clone())?;
             Some((
                 PathBuf::from(&song.path),
                 crate::source_tag::SourceRef {
@@ -506,12 +516,7 @@ mod tests {
         touch(&root.join("keep.mp3"));
         touch(&root.join("Artist").join("Album").join("song.flac"));
         touch(&root.join(TRASH_DIR_NAME).join("gone.mp3"));
-        touch(
-            &root
-                .join("Artist")
-                .join(TRASH_DIR_NAME)
-                .join("nested.mp3"),
-        );
+        touch(&root.join("Artist").join(TRASH_DIR_NAME).join("nested.mp3"));
         touch(&root.join("Artist").join("notes.txt"));
 
         let mut found: Vec<String> = collect_audio_paths(&root.to_string_lossy())
@@ -558,7 +563,12 @@ mod tests {
 
     #[test]
     fn backfill_fills_missing_url_from_matching_stored_row() {
-        let scanned = vec![backfill_song("/m/a.mp3", Platform::Bandcamp, None, Some("a"))];
+        let scanned = vec![backfill_song(
+            "/m/a.mp3",
+            Platform::Bandcamp,
+            None,
+            Some("a"),
+        )];
         let stored = vec![backfill_song(
             "/m/a.mp3",
             Platform::Bandcamp,
@@ -609,7 +619,12 @@ mod tests {
 
     #[test]
     fn backfill_skips_when_stored_platform_differs() {
-        let scanned = vec![backfill_song("/m/a.mp3", Platform::Bandcamp, None, Some("a"))];
+        let scanned = vec![backfill_song(
+            "/m/a.mp3",
+            Platform::Bandcamp,
+            None,
+            Some("a"),
+        )];
         let stored = vec![backfill_song(
             "/m/a.mp3",
             Platform::Youtube,
@@ -622,9 +637,19 @@ mod tests {
 
     #[test]
     fn backfill_skips_stored_url_that_is_missing_or_not_http() {
-        let scanned = vec![backfill_song("/m/a.mp3", Platform::Bandcamp, None, Some("a"))];
+        let scanned = vec![backfill_song(
+            "/m/a.mp3",
+            Platform::Bandcamp,
+            None,
+            Some("a"),
+        )];
 
-        let no_url = vec![backfill_song("/m/a.mp3", Platform::Bandcamp, None, Some("a"))];
+        let no_url = vec![backfill_song(
+            "/m/a.mp3",
+            Platform::Bandcamp,
+            None,
+            Some("a"),
+        )];
         assert!(source_urls_to_backfill(&scanned, &no_url).is_empty());
 
         let js_url = vec![backfill_song(
@@ -638,7 +663,12 @@ mod tests {
 
     #[test]
     fn backfill_skips_when_no_stored_row_has_the_path() {
-        let scanned = vec![backfill_song("/m/a.mp3", Platform::Bandcamp, None, Some("a"))];
+        let scanned = vec![backfill_song(
+            "/m/a.mp3",
+            Platform::Bandcamp,
+            None,
+            Some("a"),
+        )];
         let stored = vec![backfill_song(
             "/m/other.mp3",
             Platform::Bandcamp,
@@ -702,7 +732,8 @@ mod tests {
         tag.set_track(3);
         tag.set_disk(2);
         tag.insert_text(ItemKey::FlagCompilation, "1".to_string());
-        tag.save_to_path(&path, lofty::config::WriteOptions::default()).unwrap();
+        tag.save_to_path(&path, lofty::config::WriteOptions::default())
+            .unwrap();
 
         let song = get_song_from_path(path.to_str().unwrap()).expect("song should be scanned");
         assert_eq!(song.title, "Comp Song");

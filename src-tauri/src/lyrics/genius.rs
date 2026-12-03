@@ -239,7 +239,11 @@ pub fn pick_song_url(search_json: &Value, artist: &str, title: &str) -> Option<S
             continue;
         };
         for hit in hits {
-            if hit.get("type").and_then(|t| t.as_str()).is_some_and(|t| t != "song") {
+            if hit
+                .get("type")
+                .and_then(|t| t.as_str())
+                .is_some_and(|t| t != "song")
+            {
                 continue;
             }
             let Some(result) = hit.get("result") else {
@@ -327,7 +331,10 @@ mod tests {
             "ADVERTISEMENT",
             "You might also like",
         ] {
-            assert!(!out.contains(artifact), "artifact {artifact:?} leaked:\n{out}");
+            assert!(
+                !out.contains(artifact),
+                "artifact {artifact:?} leaked:\n{out}"
+            );
         }
         assert!(
             out.starts_with("[Intro]\nI am Iron Man\n\n[Verse 1]\nHas he lost his mind?"),
@@ -342,7 +349,10 @@ mod tests {
     #[test]
     fn output_is_consistent_no_html_no_edge_whitespace() {
         let out = extract_genius_lyrics(IRON_MAN_HTML).unwrap();
-        assert!(!out.contains('<') && !out.contains('>'), "markup leaked:\n{out}");
+        assert!(
+            !out.contains('<') && !out.contains('>'),
+            "markup leaked:\n{out}"
+        );
         assert!(!out.contains("&amp;") && !out.contains('\u{a0}'));
         assert!(!out.contains("\n\n\n"), "more than one blank line in a row");
         assert_eq!(out, out.trim());
@@ -404,7 +414,10 @@ mod tests {
             extract_genius_lyrics(r#"<div data-lyrics-container="true">never closed"#),
             None
         );
-        assert_eq!(extract_genius_lyrics(r#"text data-lyrics-container="true""#), None);
+        assert_eq!(
+            extract_genius_lyrics(r#"text data-lyrics-container="true""#),
+            None
+        );
         // Empty container.
         assert_eq!(
             extract_genius_lyrics(r#"<div data-lyrics-container="true">  <br/> </div>"#),

@@ -1,7 +1,10 @@
 use super::persist_complete_release;
 use crate::{
+    metadata::types::{
+        AudioCandidate, AudioQualityTier, AudioSource, CanonicalDisc, CanonicalRelease,
+        CanonicalTrack,
+    },
     platforms::musicbrainz::MusicBrainzClient,
-    metadata::types::{AudioCandidate, AudioQualityTier, AudioSource, CanonicalDisc, CanonicalRelease, CanonicalTrack},
 };
 
 fn release(id: &str, with_candidate: bool) -> CanonicalRelease {
@@ -66,7 +69,10 @@ async fn incomplete_release_is_not_persisted_even_when_it_has_candidates() {
 
     persist_complete_release(&client, &release, false).await;
 
-    assert!(client.read_cache("release_v7:incomplete-with-candidates").await.is_none());
+    assert!(client
+        .read_cache("release_v7:incomplete-with-candidates")
+        .await
+        .is_none());
 }
 
 #[tokio::test]
@@ -77,7 +83,10 @@ async fn incomplete_empty_release_is_not_persisted() {
 
     persist_complete_release(&client, &release, false).await;
 
-    assert!(client.read_cache("release_v7:incomplete-empty").await.is_none());
+    assert!(client
+        .read_cache("release_v7:incomplete-empty")
+        .await
+        .is_none());
 }
 
 #[tokio::test]
@@ -88,9 +97,15 @@ async fn complete_empty_release_is_persisted_as_a_legitimate_result() {
 
     persist_complete_release(&client, &release, true).await;
 
-    let saved = client.read_cache("release_v7:complete-empty").await
+    let saved = client
+        .read_cache("release_v7:complete-empty")
+        .await
         .expect("completed empty release should be cached");
-    let decoded: CanonicalRelease = serde_json::from_str(&saved).expect("cached release should be valid JSON");
+    let decoded: CanonicalRelease =
+        serde_json::from_str(&saved).expect("cached release should be valid JSON");
     assert_eq!(decoded, release);
-    assert!(decoded.all_tracks().iter().all(|track| track.candidates.is_empty()));
+    assert!(decoded
+        .all_tracks()
+        .iter()
+        .all(|track| track.candidates.is_empty()));
 }

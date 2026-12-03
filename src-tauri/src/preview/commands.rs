@@ -86,10 +86,16 @@ fn client_with_headers(headers: &[(String, String)]) -> Result<reqwest::blocking
     let mut map = HeaderMap::new();
     for (name, value) in headers {
         // Range / encoding headers are managed by the source itself.
-        if matches!(name.to_ascii_lowercase().as_str(), "range" | "accept-encoding" | "host" | "content-length") {
+        if matches!(
+            name.to_ascii_lowercase().as_str(),
+            "range" | "accept-encoding" | "host" | "content-length"
+        ) {
             continue;
         }
-        if let (Ok(name), Ok(value)) = (HeaderName::from_bytes(name.as_bytes()), HeaderValue::from_str(value)) {
+        if let (Ok(name), Ok(value)) = (
+            HeaderName::from_bytes(name.as_bytes()),
+            HeaderValue::from_str(value),
+        ) {
             map.insert(name, value);
         }
     }
@@ -130,8 +136,9 @@ fn open_decoder(info: &StreamInfo) -> Result<(BoxedSource, Option<Duration>), St
     };
     if let Some(playlist) = &info.hls {
         // HLS (SoundCloud): fragmented mp4, played as the concatenation of init + fragments.
-        let source = SegmentedSource::open(client, playlist.init.clone(), playlist.segments.clone())
-            .map_err(|e| e.to_string())?;
+        let source =
+            SegmentedSource::open(client, playlist.init.clone(), playlist.segments.clone())
+                .map_err(|e| e.to_string())?;
         let len = source.content_length();
         let decoder = Decoder::builder()
             .with_data(source)
@@ -221,7 +228,12 @@ pub async fn open_stream(
 
 /// Which song `stream_queue` starts: the requested `index` (clamped to the list), or a random one when
 /// `shuffle` is on. `roll(n)` returns a number in `0..n` (injected so the choice is testable). `len` > 0.
-fn start_index(len: usize, index: usize, shuffle: bool, roll: impl FnOnce(usize) -> usize) -> usize {
+fn start_index(
+    len: usize,
+    index: usize,
+    shuffle: bool,
+    roll: impl FnOnce(usize) -> usize,
+) -> usize {
     if shuffle {
         roll(len).min(len - 1)
     } else {
@@ -267,7 +279,10 @@ pub fn stream_queue(
         return Err("nothing to play".to_string());
     }
     let shuffle = shuffle == Some(true);
-    let songs: Vec<Song> = requests.iter().map(|r| stream_song(r, r.duration_ms)).collect();
+    let songs: Vec<Song> = requests
+        .iter()
+        .map(|r| stream_song(r, r.duration_ms))
+        .collect();
     let index = start_index(songs.len(), index, shuffle, |n| fastrand::usize(..n));
     let mut p = lock_player(&player);
     if shuffle && !p.is_shuffle() {
@@ -305,7 +320,13 @@ pub async fn start_mixed_playback(
 ) -> Result<(), String> {
     let ids: Vec<i64> = entries
         .iter()
-        .filter_map(|e| if let MixedEntry::Song { id } = e { Some(*id) } else { None })
+        .filter_map(|e| {
+            if let MixedEntry::Song { id } = e {
+                Some(*id)
+            } else {
+                None
+            }
+        })
         .collect();
     let mut by_id: std::collections::HashMap<i64, Song> = if ids.is_empty() {
         std::collections::HashMap::new()
@@ -348,7 +369,10 @@ pub fn stream_add_to_queue(
     if requests.is_empty() {
         return Ok(());
     }
-    let songs: Vec<Song> = requests.iter().map(|r| stream_song(r, r.duration_ms)).collect();
+    let songs: Vec<Song> = requests
+        .iter()
+        .map(|r| stream_song(r, r.duration_ms))
+        .collect();
     let mut p = lock_player(&player);
     match queue_add_mode(p.queue_len(), play_next == Some(true)) {
         QueueAdd::StartPlayback => p.start_playback(songs, 0),
@@ -389,7 +413,10 @@ mod tests {
         assert_eq!(song.artists, vec!["A".to_string()]);
         assert_eq!(song.duration_ms, 5000);
         assert_eq!(song.source, Platform::Soundcloud);
-        assert_eq!(song.source_url.as_deref(), Some("https://soundcloud.com/a/b"));
+        assert_eq!(
+            song.source_url.as_deref(),
+            Some("https://soundcloud.com/a/b")
+        );
         assert_eq!(song.cover_url.as_deref(), Some("https://img/x.jpg"));
         assert_eq!(song.album, "Alb");
     }
@@ -431,7 +458,13 @@ mod tests {
 
     #[test]
     fn start_index_with_shuffle_ignores_the_index_and_uses_the_roll() {
-        assert_eq!(start_index(5, 2, true, |n| { assert_eq!(n, 5); 3 }), 3);
+        assert_eq!(
+            start_index(5, 2, true, |n| {
+                assert_eq!(n, 5);
+                3
+            }),
+            3
+        );
         assert_eq!(start_index(5, 4, true, |_| 0), 0);
     }
 
@@ -525,8 +558,14 @@ mod tests {
     fn format_hint_from_content_type_and_url() {
         assert_eq!(format_hint("https://x/a", Some("audio/mpeg")), Some("mp3"));
         assert_eq!(format_hint("https://x/a", Some("audio/mp4")), Some("m4a"));
-        assert_eq!(format_hint("https://x/videoplayback?mime=audio%2Fmp4", None), Some("m4a"));
-        assert_eq!(format_hint("https://t4.bcbits.com/stream/x/mp3-128/1", None), Some("mp3"));
+        assert_eq!(
+            format_hint("https://x/videoplayback?mime=audio%2Fmp4", None),
+            Some("m4a")
+        );
+        assert_eq!(
+            format_hint("https://t4.bcbits.com/stream/x/mp3-128/1", None),
+            Some("mp3")
+        );
         assert_eq!(format_hint("https://x/unknown", None), None);
     }
 
@@ -540,25 +579,36 @@ mod tests {
             .await
             .expect("resolve");
         let resolved = t0.elapsed();
-        let (resolved_ms, open_ms, first_ms, seek_ms, total) = tokio::task::spawn_blocking(move || {
-            let t1 = Instant::now();
-            let (mut source, total) = open_decoder(&info).expect("open");
-            let open = t1.elapsed();
-            let first = source.next().expect("first sample");
-            assert!(first.is_finite());
-            let first_at = t1.elapsed();
-            let t2 = Instant::now();
-            source.try_seek(Duration::from_secs(60)).expect("seek");
-            let after = source.next().expect("sample after seek");
-            assert!(after.is_finite());
-            (0u128, open.as_millis(), first_at.as_millis(), t2.elapsed().as_millis(), total)
-        })
-        .await
-        .unwrap();
+        let (resolved_ms, open_ms, first_ms, seek_ms, total) =
+            tokio::task::spawn_blocking(move || {
+                let t1 = Instant::now();
+                let (mut source, total) = open_decoder(&info).expect("open");
+                let open = t1.elapsed();
+                let first = source.next().expect("first sample");
+                assert!(first.is_finite());
+                let first_at = t1.elapsed();
+                let t2 = Instant::now();
+                source.try_seek(Duration::from_secs(60)).expect("seek");
+                let after = source.next().expect("sample after seek");
+                assert!(after.is_finite());
+                (
+                    0u128,
+                    open.as_millis(),
+                    first_at.as_millis(),
+                    t2.elapsed().as_millis(),
+                    total,
+                )
+            })
+            .await
+            .unwrap();
         let _ = resolved_ms;
         println!(
             "resolve {} ms, open {} ms, first sample {} ms, seek to 60s {} ms, duration {:?}",
-            resolved.as_millis(), open_ms, first_ms, seek_ms, total
+            resolved.as_millis(),
+            open_ms,
+            first_ms,
+            seek_ms,
+            total
         );
     }
 
@@ -570,11 +620,22 @@ mod tests {
         let mut args = resolve::youtube_args(resolve::YOUTUBE_FAST_CLIENTS);
         args.push("--".into());
         args.push("https://www.youtube.com/watch?v=FTQbiNvZqaY".into());
-        let out = std::process::Command::new("yt-dlp").args(&args).output().expect("yt-dlp");
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-        let info = resolve::parse_youtube_output(&String::from_utf8_lossy(&out.stdout)).expect("parse");
+        let out = std::process::Command::new("yt-dlp")
+            .args(&args)
+            .output()
+            .expect("yt-dlp");
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let info =
+            resolve::parse_youtube_output(&String::from_utf8_lossy(&out.stdout)).expect("parse");
         let resolved = t0.elapsed();
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs_f64();
         let wait = resolve::wait_before_open(&info, now);
         std::thread::sleep(wait + Duration::from_millis(100));
         println!("waited {} ms for available_at", wait.as_millis());
@@ -588,7 +649,10 @@ mod tests {
         assert!(source.next().is_some());
         println!(
             "yt-dlp {} ms, open+first sample {} ms, seek {} ms, duration {:?}",
-            resolved.as_millis(), first_ms, t2.elapsed().as_millis(), total
+            resolved.as_millis(),
+            first_ms,
+            t2.elapsed().as_millis(),
+            total
         );
     }
 
@@ -596,9 +660,17 @@ mod tests {
     #[ignore]
     async fn live_youtube_visionos_stream_decodes_and_seeks() {
         resolve::visionos::warm_up().await;
-        for id in ["xdIGp4Ge8yk", "8oCoGvy6RK4", "v9_uw4K6Nj0", "FTQbiNvZqaY", "dQw4w9WgXcQ"] {
+        for id in [
+            "xdIGp4Ge8yk",
+            "8oCoGvy6RK4",
+            "v9_uw4K6Nj0",
+            "FTQbiNvZqaY",
+            "dQw4w9WgXcQ",
+        ] {
             let t0 = Instant::now();
-            let info = resolve::visionos::resolve(id).await.expect("visionos resolve");
+            let info = resolve::visionos::resolve(id)
+                .await
+                .expect("visionos resolve");
             let resolve_ms = t0.elapsed().as_millis();
             let (first_ms, seek_ms, total) = tokio::task::spawn_blocking(move || {
                 let t1 = Instant::now();
@@ -640,7 +712,12 @@ mod tests {
             let t2 = Instant::now();
             source.try_seek(Duration::from_secs(60)).expect("seek");
             assert!(source.next().is_some());
-            (open.as_millis(), first_at.as_millis(), t2.elapsed().as_millis(), total)
+            (
+                open.as_millis(),
+                first_at.as_millis(),
+                t2.elapsed().as_millis(),
+                total,
+            )
         })
         .await
         .unwrap();

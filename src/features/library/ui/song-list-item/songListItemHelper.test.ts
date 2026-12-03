@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { shouldShowTrackArtist, formatTrackArtists } from "./songListItemHelper.ts";
+import {
+  shouldShowTrackArtist,
+  formatTrackArtists,
+} from "./songListItemHelper.ts";
 
 describe("SongListItem helper", () => {
   it("shows artist for Various Artists albums when track artists are present", () => {

@@ -53,11 +53,13 @@ describe("songQuality", () => {
   });
 
   it("labels a standard m4a as M4A · Standard", () => {
-    expect(songQuality({ path: "/m/a.m4a", quality_tier: "standard" })).toEqual({
-      tier: "standard",
-      label: "M4A · Standard",
-      title: "Quality: Standard (M4A)",
-    });
+    expect(songQuality({ path: "/m/a.m4a", quality_tier: "standard" })).toEqual(
+      {
+        tier: "standard",
+        label: "M4A · Standard",
+        title: "Quality: Standard (M4A)",
+      },
+    );
   });
 
   it("keeps the M4A label for a high-quality m4a", () => {
@@ -91,7 +93,10 @@ describe("songQuality", () => {
   });
 
   it("falls back to the low tier for an unknown tier value", () => {
-    const result = songQuality({ path: "/m/a.mp3", quality_tier: "bogus" as never });
+    const result = songQuality({
+      path: "/m/a.mp3",
+      quality_tier: "bogus" as never,
+    });
     expect(result.tier).toBe("low");
     expect(result.label).toBe("MP3 · Low");
     expect(result.title).toBe("Quality: Low (MP3)");

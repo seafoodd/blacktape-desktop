@@ -9,7 +9,10 @@ const RESPONSE = "download-youtube-sign-in-response";
 const DISMISSED = "download-youtube-sign-in-dismissed";
 const MAIN_WINDOW = { kind: "WebviewWindow", label: "main" } as const;
 
-export function respondToYouTubeDownloadSignIn(requestId: string, proceed: boolean) {
+export function respondToYouTubeDownloadSignIn(
+  requestId: string,
+  proceed: boolean,
+) {
   return emitTo(MAIN_WINDOW, RESPONSE, { request_id: requestId, proceed });
 }
 
@@ -38,16 +41,39 @@ export function YouTubeSignInModal({ requestId }: { requestId: string }) {
         if (event.key === "Escape" && !responding) void respond(false);
       }}
     >
-      <div className={styles.icon}><FaYoutube aria-hidden="true" /></div>
-      <h2 id="youtube-download-sign-in-title" className={styles.title}>Sign in to YouTube</h2>
-      <p>This download uses YouTube for audio. Blacktape needs a signed-in YouTube session to fetch those tracks.</p>
-      <p>Continue to sign in on Google. Blacktape keeps the session in its browser profile for future YouTube downloads.</p>
-      {responseError && <p role="alert">Could not send your choice. Try again.</p>}
+      <div className={styles.icon}>
+        <FaYoutube aria-hidden="true" />
+      </div>
+      <h2 id="youtube-download-sign-in-title" className={styles.title}>
+        Sign in to YouTube
+      </h2>
+      <p>
+        This download uses YouTube for audio. Blacktape needs a signed-in
+        YouTube session to fetch those tracks.
+      </p>
+      <p>
+        Continue to sign in on Google. Blacktape keeps the session in its
+        browser profile for future YouTube downloads.
+      </p>
+      {responseError && (
+        <p role="alert">Could not send your choice. Try again.</p>
+      )}
       <div className={styles.actions}>
-        <button type="button" className={styles.secondary} onClick={() => void respond(false)} disabled={responding} autoFocus>
+        <button
+          type="button"
+          className={styles.secondary}
+          onClick={() => void respond(false)}
+          disabled={responding}
+          autoFocus
+        >
           Cancel
         </button>
-        <button type="button" className={styles.primary} onClick={() => void respond(true)} disabled={responding}>
+        <button
+          type="button"
+          className={styles.primary}
+          onClick={() => void respond(true)}
+          disabled={responding}
+        >
           Continue to YouTube
         </button>
       </div>
@@ -58,7 +84,9 @@ export function YouTubeSignInModal({ requestId }: { requestId: string }) {
 export function YouTubeDownloadSignIn() {
   const modalOpen = useModalStore((state) => state.isOpen);
   const [requestId, setRequestId] = useState<string>();
-  const displayed = useRef<{ id: string; content: ReactElement } | undefined>(undefined);
+  const displayed = useRef<{ id: string; content: ReactElement } | undefined>(
+    undefined,
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -69,24 +97,39 @@ export function YouTubeDownloadSignIn() {
       const { content, closeModal, stack } = useModalStore.getState();
       if (content === active.content) closeModal();
       else if (stack.some((item) => item.content === active.content)) {
-        useModalStore.setState({ stack: stack.filter((item) => item.content !== active.content) });
+        useModalStore.setState({
+          stack: stack.filter((item) => item.content !== active.content),
+        });
       }
     };
     const target = { target: MAIN_WINDOW };
     const subscriptions = [
-      listen<string>(REQUEST, ({ payload }) => { if (mounted) setRequestId(payload); }, target),
-      listen<string>(DISMISSED, ({ payload }) => {
-        if (!mounted) return;
-        closeDisplayed(payload);
-        setRequestId((current) => current === payload ? undefined : current);
-      }, target),
+      listen<string>(
+        REQUEST,
+        ({ payload }) => {
+          if (mounted) setRequestId(payload);
+        },
+        target,
+      ),
+      listen<string>(
+        DISMISSED,
+        ({ payload }) => {
+          if (!mounted) return;
+          closeDisplayed(payload);
+          setRequestId((current) =>
+            current === payload ? undefined : current,
+          );
+        },
+        target,
+      ),
     ];
     const settled = Promise.allSettled(subscriptions);
     return () => {
       mounted = false;
       closeDisplayed();
       void settled.then((results) => {
-        for (const result of results) if (result.status === "fulfilled") void result.value();
+        for (const result of results)
+          if (result.status === "fulfilled") void result.value();
       });
     };
   }, []);

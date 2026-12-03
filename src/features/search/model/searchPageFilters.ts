@@ -7,7 +7,10 @@
  * Backend JSON uses `null` for absent optional values (Rust `Option`), so every optional number/string
  * is checked at runtime (`isNumber`, falsy string checks), not only by its TS type.
  */
-import { ItemType, type SearchSuggestion } from "@/shared/store/libraryStore.ts";
+import {
+  ItemType,
+  type SearchSuggestion,
+} from "@/shared/store/libraryStore.ts";
 
 /** Tab order in the UI: Tracks, Albums, Artists, All. */
 export type TypeTab = "All" | ItemType.Track | ItemType.Album | ItemType.Artist;
@@ -88,7 +91,8 @@ function matchesText(item: SearchSuggestion, text: string): boolean {
     .join(" ");
   const needle = normalizeText(trimmed);
   // Punctuation-only queries (e.g. the band "!!!") have no normalized form: match the raw text instead.
-  if (needle === "") return fields.toLowerCase().includes(trimmed.toLowerCase());
+  if (needle === "")
+    return fields.toLowerCase().includes(trimmed.toLowerCase());
   return normalizeText(fields).includes(needle);
 }
 
@@ -111,10 +115,13 @@ export function itemsForPlatform(
   if (platform === "All" || copies.length === 0) return items;
   const byOrigin = new Map<string, SearchSuggestion>();
   for (const copy of copies) {
-    if (copy.item.platform === platform && !byOrigin.has(copy.of)) byOrigin.set(copy.of, copy.item);
+    if (copy.item.platform === platform && !byOrigin.has(copy.of))
+      byOrigin.set(copy.of, copy.item);
   }
   return items.map((item) =>
-    item.platform === platform ? item : (byOrigin.get(item.item_url_path) ?? item),
+    item.platform === platform
+      ? item
+      : (byOrigin.get(item.item_url_path) ?? item),
   );
 }
 
@@ -193,7 +200,9 @@ export function popularityOf(item: SearchSuggestion): number | undefined {
     case ItemType.Track:
       return isNumber(item.view_count) ? item.view_count : undefined;
     case ItemType.Artist:
-      return isNumber(item.subscriber_count) ? item.subscriber_count : undefined;
+      return isNumber(item.subscriber_count)
+        ? item.subscriber_count
+        : undefined;
     default:
       return undefined;
   }
@@ -221,7 +230,9 @@ export function pickProfileArtist(
     if (name === "") continue;
     const exact = name === q;
     const candidate =
-      exact || q.startsWith(`${name} `) || (q.length >= 3 && name.startsWith(q));
+      exact ||
+      q.startsWith(`${name} `) ||
+      (q.length >= 3 && name.startsWith(q));
     if (!candidate) continue;
     // Earlier candidates win ties; an exact match beats any earlier prefix candidate.
     if (best === null || (exact && !bestIsExact)) {

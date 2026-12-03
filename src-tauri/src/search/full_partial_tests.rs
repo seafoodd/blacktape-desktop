@@ -1,7 +1,14 @@
 use super::{collect_page_sources, Fetched, FullSearchPage};
-use crate::{search::{progress::Source, ItemType, SearchSuggestion}, types::Platform};
+use crate::{
+    search::{progress::Source, ItemType, SearchSuggestion},
+    types::Platform,
+};
 use std::time::Duration;
-use tokio::{sync::{mpsc, oneshot}, task::JoinSet, time::timeout};
+use tokio::{
+    sync::{mpsc, oneshot},
+    task::JoinSet,
+    time::timeout,
+};
 
 fn suggestion(name: &str, item_type: ItemType, platform: Platform) -> SearchSuggestion {
     SearchSuggestion {
@@ -22,7 +29,10 @@ fn suggestion(name: &str, item_type: ItemType, platform: Platform) -> SearchSugg
 }
 
 fn fetched(item: SearchSuggestion) -> Fetched {
-    Fetched { items: vec![item], ..Default::default() }
+    Fetched {
+        items: vec![item],
+        ..Default::default()
+    }
 }
 
 fn names(page: &FullSearchPage) -> Vec<String> {
@@ -37,7 +47,11 @@ async fn emits_partial_when_one_source_finishes_while_another_is_gated() {
     jobs.spawn(async {
         (
             Source::Bandcamp,
-            Ok(fetched(suggestion("Bandcamp result", ItemType::Track, Platform::Bandcamp))),
+            Ok(fetched(suggestion(
+                "Bandcamp result",
+                ItemType::Track,
+                Platform::Bandcamp,
+            ))),
         )
     });
     let (gate_tx, gate_rx) = oneshot::channel::<()>();
@@ -45,7 +59,11 @@ async fn emits_partial_when_one_source_finishes_while_another_is_gated() {
         let _ = gate_rx.await;
         (
             Source::Youtube,
-            Ok(fetched(suggestion("YouTube result", ItemType::Track, Platform::Youtube))),
+            Ok(fetched(suggestion(
+                "YouTube result",
+                ItemType::Track,
+                Platform::Youtube,
+            ))),
         )
     });
 
@@ -53,7 +71,8 @@ async fn emits_partial_when_one_source_finishes_while_another_is_gated() {
     let callback = move |page: FullSearchPage| {
         let _ = partial_tx.send(names(&page));
     };
-    let collection = tokio::spawn(async move { collect_page_sources("song", jobs, &callback).await });
+    let collection =
+        tokio::spawn(async move { collect_page_sources("song", jobs, &callback).await });
 
     let partial = timeout(Duration::from_secs(1), partial_rx.recv())
         .await
@@ -62,7 +81,10 @@ async fn emits_partial_when_one_source_finishes_while_another_is_gated() {
     assert_eq!(partial, vec!["Bandcamp result"]);
     let _ = gate_tx.send(());
     let final_page = collection.await.expect("collector should finish").unwrap();
-    assert_eq!(names(&final_page), vec!["Bandcamp result", "YouTube result"]);
+    assert_eq!(
+        names(&final_page),
+        vec!["Bandcamp result", "YouTube result"]
+    );
 }
 
 #[tokio::test]
@@ -71,7 +93,11 @@ async fn musicbrainz_first_partial_contains_canonical_album_before_youtube_finis
     jobs.spawn(async {
         (
             Source::Musicbrainz,
-            Ok(fetched(suggestion("Canonical album", ItemType::Album, Platform::Local))),
+            Ok(fetched(suggestion(
+                "Canonical album",
+                ItemType::Album,
+                Platform::Local,
+            ))),
         )
     });
     let (gate_tx, gate_rx) = oneshot::channel::<()>();
@@ -79,7 +105,11 @@ async fn musicbrainz_first_partial_contains_canonical_album_before_youtube_finis
         let _ = gate_rx.await;
         (
             Source::Youtube,
-            Ok(fetched(suggestion("YouTube album", ItemType::Album, Platform::Youtube))),
+            Ok(fetched(suggestion(
+                "YouTube album",
+                ItemType::Album,
+                Platform::Youtube,
+            ))),
         )
     });
 
@@ -87,7 +117,8 @@ async fn musicbrainz_first_partial_contains_canonical_album_before_youtube_finis
     let callback = move |page: FullSearchPage| {
         let _ = partial_tx.send(names(&page));
     };
-    let collection = tokio::spawn(async move { collect_page_sources("album", jobs, &callback).await });
+    let collection =
+        tokio::spawn(async move { collect_page_sources("album", jobs, &callback).await });
 
     let partial = timeout(Duration::from_secs(1), partial_rx.recv())
         .await

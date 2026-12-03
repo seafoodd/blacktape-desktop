@@ -1,20 +1,33 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ItemType, type SearchSuggestion } from "@/shared/store/libraryStore.ts";
-import type { AlbumPreview, AlbumTrackInfo } from "@/shared/lib/remote/albumPreview.ts";
-import { buildDownloadOverrides, useAlbumPreviewStore } from "./albumPreviewStore.ts";
+import {
+  ItemType,
+  type SearchSuggestion,
+} from "@/shared/store/libraryStore.ts";
+import type {
+  AlbumPreview,
+  AlbumTrackInfo,
+} from "@/shared/lib/remote/albumPreview.ts";
+import {
+  buildDownloadOverrides,
+  useAlbumPreviewStore,
+} from "./albumPreviewStore.ts";
 
 type ActiveTask = { status: string; overallPercent: number };
 
-const { getAlbumPreviewMock, getReleaseGroupReleasesMock, setActiveViewMock, startDownloadMock, activeDownloadsMock } = vi.hoisted(
-  () => ({
-    getAlbumPreviewMock: vi.fn(),
-    getReleaseGroupReleasesMock: vi.fn().mockResolvedValue([]),
-    setActiveViewMock: vi.fn(),
-    startDownloadMock: vi.fn(),
-    // Stands in for the library's `activeDownloads`: the startDownload mock registers tasks here.
-    activeDownloadsMock: {} as Record<string, ActiveTask>,
-  }),
-);
+const {
+  getAlbumPreviewMock,
+  getReleaseGroupReleasesMock,
+  setActiveViewMock,
+  startDownloadMock,
+  activeDownloadsMock,
+} = vi.hoisted(() => ({
+  getAlbumPreviewMock: vi.fn(),
+  getReleaseGroupReleasesMock: vi.fn().mockResolvedValue([]),
+  setActiveViewMock: vi.fn(),
+  startDownloadMock: vi.fn(),
+  // Stands in for the library's `activeDownloads`: the startDownload mock registers tasks here.
+  activeDownloadsMock: {} as Record<string, ActiveTask>,
+}));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
@@ -22,9 +35,9 @@ vi.mock("@/shared/lib/audio.ts", () => ({
   getReleaseGroupReleases: getReleaseGroupReleasesMock,
 }));
 vi.mock("@/shared/lib/remote/albumPreview.ts", async () => ({
-  ...(await vi.importActual<typeof import("@/shared/lib/remote/albumPreview.ts")>(
-    "@/shared/lib/remote/albumPreview.ts",
-  )),
+  ...(await vi.importActual<
+    typeof import("@/shared/lib/remote/albumPreview.ts")
+  >("@/shared/lib/remote/albumPreview.ts")),
   getAlbumPreview: getAlbumPreviewMock,
 }));
 vi.mock("@/shared/store/libraryStore.ts", () => ({
@@ -40,14 +53,20 @@ vi.mock("@/shared/store/libraryStore.ts", () => ({
 const initialState = useAlbumPreviewStore.getState();
 vi.mock("@/shared/store/downloadStore.ts", () => ({
   useDownloadStore: {
-    getState: () => ({ startDownload: startDownloadMock, activeDownloads: activeDownloadsMock }),
+    getState: () => ({
+      startDownload: startDownloadMock,
+      activeDownloads: activeDownloadsMock,
+    }),
   },
 }));
 
 const ALBUM_URL = "https://example.test/album";
 const COVER_URL = "https://example.test/cover.jpg";
 
-const track = (index: number, over: Partial<AlbumTrackInfo> = {}): AlbumTrackInfo => ({
+const track = (
+  index: number,
+  over: Partial<AlbumTrackInfo> = {},
+): AlbumTrackInfo => ({
   index,
   title: `Track ${index + 1}`,
   artists: [],
@@ -120,10 +139,14 @@ beforeEach(() => {
   // Like the real startDownload: registers the task synchronously, before anything awaits.
   startDownloadMock.mockImplementation(async () => {
     taskSeq += 1;
-    activeDownloadsMock[`task-${taskSeq}`] = { status: "downloading", overallPercent: 0 };
+    activeDownloadsMock[`task-${taskSeq}`] = {
+      status: "downloading",
+      overallPercent: 0,
+    };
   });
   taskSeq = 0;
-  for (const id of Object.keys(activeDownloadsMock)) delete activeDownloadsMock[id];
+  for (const id of Object.keys(activeDownloadsMock))
+    delete activeDownloadsMock[id];
   useAlbumPreviewStore.setState(initialState, true);
 });
 
@@ -139,11 +162,16 @@ describe("open", () => {
     expect(store().item).toBe(item);
     expect(store().preview).toBeNull();
     expect(setActiveViewMock).toHaveBeenCalledWith("ALBUM_PREVIEW");
-    expect(getAlbumPreviewMock).toHaveBeenCalledWith("bandcamp", ALBUM_URL, undefined, {
-      artist: item.band_name,
-      title: item.name,
-      coverUrl: item.img,
-    });
+    expect(getAlbumPreviewMock).toHaveBeenCalledWith(
+      "bandcamp",
+      ALBUM_URL,
+      undefined,
+      {
+        artist: item.band_name,
+        title: item.name,
+        coverUrl: item.img,
+      },
+    );
 
     const preview = makePreview();
     pending.resolve(preview);
@@ -155,7 +183,9 @@ describe("open", () => {
   });
 
   it("clears the previous selection", async () => {
-    useAlbumPreviewStore.setState({ selection: { selected: new Set([1, 3]), anchor: 3 } });
+    useAlbumPreviewStore.setState({
+      selection: { selected: new Set([1, 3]), anchor: 3 },
+    });
 
     await openReady();
 
@@ -176,10 +206,16 @@ describe("open", () => {
   it("ignores the first response when a second open starts while it is pending", async () => {
     const first = deferred<AlbumPreview>();
     const second = deferred<AlbumPreview>();
-    getAlbumPreviewMock.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    getAlbumPreviewMock
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
 
-    const firstOpen = store().open(albumItem({ name: "first", item_url_path: "https://example.test/a" }));
-    const secondOpen = store().open(albumItem({ name: "second", item_url_path: "https://example.test/b" }));
+    const firstOpen = store().open(
+      albumItem({ name: "first", item_url_path: "https://example.test/a" }),
+    );
+    const secondOpen = store().open(
+      albumItem({ name: "second", item_url_path: "https://example.test/b" }),
+    );
 
     const secondPreview = { ...makePreview(), title: "Second" };
     const firstPreview = { ...makePreview(), title: "First" };
@@ -196,7 +232,9 @@ describe("open", () => {
   it("ignores a failure of the first open after a newer open succeeded", async () => {
     const first = deferred<AlbumPreview>();
     const second = deferred<AlbumPreview>();
-    getAlbumPreviewMock.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    getAlbumPreviewMock
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
 
     const firstOpen = store().open(albumItem());
     const secondOpen = store().open(albumItem());
@@ -322,7 +360,10 @@ describe("download", () => {
       expect.objectContaining({
         downloadType: "Album",
         url: ALBUM_URL,
-        trackUrls: ["https://example.test/track/0", "https://example.test/track/4"],
+        trackUrls: [
+          "https://example.test/track/0",
+          "https://example.test/track/4",
+        ],
       }),
     );
   });
@@ -351,7 +392,10 @@ describe("download", () => {
     await store().download();
 
     expect(store().trackTasks).toEqual({
-      "task-1": ["https://example.test/track/0", "https://example.test/track/4"],
+      "task-1": [
+        "https://example.test/track/0",
+        "https://example.test/track/4",
+      ],
     });
   });
 
@@ -396,7 +440,9 @@ describe("downloadTrack", () => {
 
     await store().downloadTrack(track(3));
 
-    expect(store().trackTasks).toEqual({ "task-1": ["https://example.test/track/3"] });
+    expect(store().trackTasks).toEqual({
+      "task-1": ["https://example.test/track/3"],
+    });
   });
 
   it("does nothing for an unavailable track", async () => {
@@ -426,7 +472,10 @@ describe("downloadTrack", () => {
 
   it("keeps the tasks the library still knows", async () => {
     await openReady();
-    activeDownloadsMock.stillRunning = { status: "processing", overallPercent: 10 };
+    activeDownloadsMock.stillRunning = {
+      status: "processing",
+      overallPercent: 10,
+    };
     useAlbumPreviewStore.setState({
       trackTasks: { stillRunning: ["https://example.test/track/0"] },
     });
@@ -469,14 +518,18 @@ describe("download formats", () => {
     await openReady();
     await store().downloadTrack(track(3), "mp3-320");
     expect(startDownloadMock.mock.calls[0][0].format).toBe("mp3-320");
-    expect(startDownloadMock.mock.calls[0][0].trackUrls).toEqual(["https://example.test/track/3"]);
+    expect(startDownloadMock.mock.calls[0][0].trackUrls).toEqual([
+      "https://example.test/track/3",
+    ]);
   });
 
   it("downloadUrls(urls, format) passes the format with the given urls", async () => {
     await openReady();
     await store().downloadUrls(["https://example.test/track/1"], "flac");
     expect(startDownloadMock.mock.calls[0][0].format).toBe("flac");
-    expect(startDownloadMock.mock.calls[0][0].trackUrls).toEqual(["https://example.test/track/1"]);
+    expect(startDownloadMock.mock.calls[0][0].trackUrls).toEqual([
+      "https://example.test/track/1",
+    ]);
   });
 
   it("buildDownloadOverrides forwards edited metadata and chosen candidate url + fallbacks", () => {
@@ -497,7 +550,11 @@ describe("download formats", () => {
           selected_candidate_idx: 1,
           candidates: [
             {
-              source: { kind: "http_stream", platform: "youtube", url: "https://yt/1" },
+              source: {
+                kind: "http_stream",
+                platform: "youtube",
+                url: "https://yt/1",
+              },
               quality_tier: "high_lossy",
               codec: "Opus",
               bitrate_kbps: 160,
@@ -507,7 +564,11 @@ describe("download formats", () => {
               display_label: "YT",
             },
             {
-              source: { kind: "http_stream", platform: "bandcamp", url: "https://bc/1" },
+              source: {
+                kind: "http_stream",
+                platform: "bandcamp",
+                url: "https://bc/1",
+              },
               quality_tier: "lossless",
               codec: "FLAC",
               duration_ms: 180_000,
@@ -554,20 +615,46 @@ describe("download formats", () => {
       tracks: [track(0, { title: "Bonus 1" })],
     };
     const editions = [
-      { id: "rel-30", title: "Drukqs", edition_label: "Original edition", year: 2001, track_count: 30, disc_count: 1, format: "Digital Media", is_default: true },
-      { id: "rel-35", title: "Drukqs", edition_label: "Expanded edition", year: 2026, track_count: 35, disc_count: 1, format: "Digital Media", is_default: false },
+      {
+        id: "rel-30",
+        title: "Drukqs",
+        edition_label: "Original edition",
+        year: 2001,
+        track_count: 30,
+        disc_count: 1,
+        format: "Digital Media",
+        is_default: true,
+      },
+      {
+        id: "rel-35",
+        title: "Drukqs",
+        edition_label: "Expanded edition",
+        year: 2026,
+        track_count: 35,
+        disc_count: 1,
+        format: "Digital Media",
+        is_default: false,
+      },
     ];
     getAlbumPreviewMock.mockResolvedValueOnce(mbPreview);
     getReleaseGroupReleasesMock.mockResolvedValueOnce(editions);
 
     await store().open(albumItem());
     await new Promise((r) => setTimeout(r, 0));
-    expect(getReleaseGroupReleasesMock).toHaveBeenCalledWith("rg-1", "Album Artist", "Album Title");
+    expect(getReleaseGroupReleasesMock).toHaveBeenCalledWith(
+      "rg-1",
+      "Album Artist",
+      "Album Title",
+    );
     expect(store().editions).toEqual(editions);
 
     getAlbumPreviewMock.mockResolvedValueOnce(expandedPreview);
     await store().selectRelease("rel-35");
-    expect(getAlbumPreviewMock).toHaveBeenLastCalledWith("bandcamp", "canonical:rel-35", false);
+    expect(getAlbumPreviewMock).toHaveBeenLastCalledWith(
+      "bandcamp",
+      "canonical:rel-35",
+      false,
+    );
     expect(store().preview?.selected_release_id).toBe("rel-35");
     expect(store().preview?.release_group_id).toBe("rg-1");
     expect(store().editions).toEqual(editions);
@@ -589,8 +676,30 @@ describe("download formats", () => {
       tracks: [track(0, { title: "YT Track 1" })],
     };
     const editions = [
-      { id: "rel-30", title: "Drukqs", edition_label: "Original edition", year: 2001, track_count: 30, disc_count: 1, format: "Digital Media", is_default: true, source_kind: "musicbrainz", url: "canonical:rel-30" },
-      { id: "platform:youtube:https://music.youtube.com/playlist?list=PL123", title: "Drukqs", edition_label: "YouTube Music", year: 2001, track_count: 30, disc_count: 1, format: "YouTube Music", is_default: false, source_kind: "youtube", url: "https://music.youtube.com/playlist?list=PL123" },
+      {
+        id: "rel-30",
+        title: "Drukqs",
+        edition_label: "Original edition",
+        year: 2001,
+        track_count: 30,
+        disc_count: 1,
+        format: "Digital Media",
+        is_default: true,
+        source_kind: "musicbrainz",
+        url: "canonical:rel-30",
+      },
+      {
+        id: "platform:youtube:https://music.youtube.com/playlist?list=PL123",
+        title: "Drukqs",
+        edition_label: "YouTube Music",
+        year: 2001,
+        track_count: 30,
+        disc_count: 1,
+        format: "YouTube Music",
+        is_default: false,
+        source_kind: "youtube",
+        url: "https://music.youtube.com/playlist?list=PL123",
+      },
     ];
     getAlbumPreviewMock.mockResolvedValueOnce(mbPreview);
     getReleaseGroupReleasesMock.mockResolvedValueOnce(editions);
@@ -627,28 +736,49 @@ describe("download formats", () => {
   it("keeps the selected torrent when streaming results arrive after restore", async () => {
     const torrent: NonNullable<AlbumTrackInfo["candidates"]>[number] = {
       source: {
-        kind: "torrent", info_hash: "test-hash", magnet_uri: "magnet:?xt=urn:btih:test-hash",
-        file_index: 0, file_path: "01 Track One.flac", file_size: 20_000_000, seeders: 3,
+        kind: "torrent",
+        info_hash: "test-hash",
+        magnet_uri: "magnet:?xt=urn:btih:test-hash",
+        file_index: 0,
+        file_path: "01 Track One.flac",
+        file_size: 20_000_000,
+        seeders: 3,
       },
-      quality_tier: "lossless", codec: "FLAC", duration_ms: 180_000,
-      match_confidence: 1, is_strict_match: true, display_label: "Torrent FLAC",
+      quality_tier: "lossless",
+      codec: "FLAC",
+      duration_ms: 180_000,
+      match_confidence: 1,
+      is_strict_match: true,
+      display_label: "Torrent FLAC",
     };
     const stream: typeof torrent = {
-      ...torrent, source: { kind: "http_stream", platform: "youtube", url: "https://yt/1" },
-      quality_tier: "high_lossy", codec: "Opus", display_label: "YT · Opus",
+      ...torrent,
+      source: { kind: "http_stream", platform: "youtube", url: "https://yt/1" },
+      quality_tier: "high_lossy",
+      codec: "Opus",
+      display_label: "YT · Opus",
     };
     const preview: AlbumPreview = {
-      ...makePreview(), url: "canonical:album:progressive-torrent",
-      metadata_source: "musicbrainz", candidates_resolved: false,
+      ...makePreview(),
+      url: "canonical:album:progressive-torrent",
+      metadata_source: "musicbrainz",
+      candidates_resolved: false,
       tracks: [track(0, { candidates: [torrent], selected_candidate_idx: 0 })],
     };
-    useAlbumPreviewStore.setState({ status: "ready", preview, resolvingCandidates: true });
+    useAlbumPreviewStore.setState({
+      status: "ready",
+      preview,
+      resolvingCandidates: true,
+    });
     getAlbumPreviewMock.mockResolvedValueOnce({
-      ...preview, candidates_resolved: true, tracks: [track(0, { candidates: [stream] })],
+      ...preview,
+      candidates_resolved: true,
+      tracks: [track(0, { candidates: [stream] })],
     });
     await store().resumeAfterRestore();
     expect(store().preview?.tracks[0]).toMatchObject({
-      candidates: [stream, torrent], selected_candidate_idx: 1,
+      candidates: [stream, torrent],
+      selected_candidate_idx: 1,
     });
     expect(store().resolvingCandidates).toBe(false);
   });
@@ -656,13 +786,40 @@ describe("download formats", () => {
   it("resumeAfterRestore clears resolvingCandidates and fetches missing editions when cache finished while away", async () => {
     const freshWithCandidates = {
       ...makePreview(),
-      tracks: [track(0, { candidates: [{ source: { kind: "http_stream", platform: "youtube", url: "https://yt/1" }, quality_tier: "high_lossy", codec: "Opus", duration_ms: 180_000, match_confidence: 1, is_strict_match: true, display_label: "YT · Opus" }] })],
+      tracks: [
+        track(0, {
+          candidates: [
+            {
+              source: {
+                kind: "http_stream",
+                platform: "youtube",
+                url: "https://yt/1",
+              },
+              quality_tier: "high_lossy",
+              codec: "Opus",
+              duration_ms: 180_000,
+              match_confidence: 1,
+              is_strict_match: true,
+              display_label: "YT · Opus",
+            },
+          ],
+        }),
+      ],
       url: "canonical:rg:rg-resume",
       release_group_id: "rg-resume",
       candidates_resolved: true,
     };
     const editions = [
-      { id: "rel-1", title: "Album Title", edition_label: "Original edition", year: 2020, track_count: 1, disc_count: 1, format: "CD", is_default: true },
+      {
+        id: "rel-1",
+        title: "Album Title",
+        edition_label: "Original edition",
+        year: 2020,
+        track_count: 1,
+        disc_count: 1,
+        format: "CD",
+        is_default: true,
+      },
     ];
     useAlbumPreviewStore.setState({
       item: albumItem(),
@@ -693,14 +850,24 @@ describe("download formats", () => {
     const pendingOpen = deferred<AlbumPreview>();
     getAlbumPreviewMock.mockReturnValueOnce(pendingOpen.promise);
 
-    const openPromise = store().open(albumItem({ item_url_path: "https://example.test/forward-album" }));
+    const openPromise = store().open(
+      albumItem({ item_url_path: "https://example.test/forward-album" }),
+    );
     store().invalidatePending();
     useAlbumPreviewStore.setState({
       status: "ready",
-      preview: { ...makePreview(), url: "https://example.test/restored-album", title: "Restored" },
+      preview: {
+        ...makePreview(),
+        url: "https://example.test/restored-album",
+        title: "Restored",
+      },
     });
 
-    pendingOpen.resolve({ ...makePreview(), url: "https://example.test/forward-album", title: "Stale Forward" });
+    pendingOpen.resolve({
+      ...makePreview(),
+      url: "https://example.test/forward-album",
+      title: "Stale Forward",
+    });
     await openPromise;
 
     expect(store().preview?.title).toBe("Restored");
@@ -751,7 +918,9 @@ describe("download formats", () => {
       },
     ];
 
-    getAlbumPreviewMock.mockResolvedValueOnce(ytPreview).mockResolvedValueOnce(mbUpgraded);
+    getAlbumPreviewMock
+      .mockResolvedValueOnce(ytPreview)
+      .mockResolvedValueOnce(mbUpgraded);
     const pending = deferred<typeof editions>();
     getReleaseGroupReleasesMock.mockReturnValueOnce(pending.promise);
 
@@ -770,7 +939,11 @@ describe("download formats", () => {
     await pending.promise;
     await Promise.resolve();
 
-    expect(getReleaseGroupReleasesMock).toHaveBeenCalledWith(null, "The Doors", "The Soft Parade");
+    expect(getReleaseGroupReleasesMock).toHaveBeenCalledWith(
+      null,
+      "The Doors",
+      "The Soft Parade",
+    );
     expect(getAlbumPreviewMock).toHaveBeenCalledTimes(1);
     expect(store().loadingEditions).toBe(false);
     expect(store().preview?.metadata_source).toBe("youtube");
@@ -778,7 +951,12 @@ describe("download formats", () => {
     expect(store().editions).toEqual(editions);
 
     await store().selectRelease("rel-soft-parade");
-    expect(getAlbumPreviewMock).toHaveBeenNthCalledWith(2, "youtube", "canonical:rel-soft-parade", false);
+    expect(getAlbumPreviewMock).toHaveBeenNthCalledWith(
+      2,
+      "youtube",
+      "canonical:rel-soft-parade",
+      false,
+    );
     expect(store().preview?.metadata_source).toBe("musicbrainz");
     expect(store().preview?.selected_release_id).toBe("rel-soft-parade");
     expect(store().editions).toEqual(editions);
@@ -793,7 +971,8 @@ describe("download formats", () => {
       artist: "The Doors",
       metadata_source: "youtube",
       release_group_id: "rg-soft-parade",
-      selected_release_id: "yt:https://music.youtube.com/browse/MPREb_soft_parade",
+      selected_release_id:
+        "yt:https://music.youtube.com/browse/MPREb_soft_parade",
       candidates_resolved: true,
       tracks: [track(0, { candidates: [] })],
     };

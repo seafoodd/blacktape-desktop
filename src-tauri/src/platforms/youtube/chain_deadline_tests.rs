@@ -1,5 +1,8 @@
 use super::{first_page_with_deadline, ParsedPage};
-use crate::{search::{ItemType, SearchSuggestion}, types::Platform};
+use crate::{
+    search::{ItemType, SearchSuggestion},
+    types::Platform,
+};
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
 
@@ -54,9 +57,19 @@ async fn first_page_chain_uses_one_deadline_across_initial_and_continuation_requ
     .await
     .expect("later continuation timeout should keep collected first-page items");
 
-    assert_eq!(result.items.iter().map(|entry| entry.name.as_str()).collect::<Vec<_>>(), vec!["first", "second"]);
+    assert_eq!(
+        result
+            .items
+            .iter()
+            .map(|entry| entry.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["first", "second"]
+    );
     assert_eq!(result.next_token.as_deref(), Some("B"));
-    assert!(result.warning.as_deref().is_some_and(|warning| warning.contains("timed out")));
+    assert!(result
+        .warning
+        .as_deref()
+        .is_some_and(|warning| warning.contains("timed out")));
     assert!(started.elapsed() < Duration::from_secs(1));
 }
 

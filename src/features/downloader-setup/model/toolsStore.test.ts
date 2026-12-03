@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
-vi.mock("@/shared/lib/audio.ts", () => ({ getToolsStatus: vi.fn(), checkTools: vi.fn() }));
+vi.mock("@/shared/lib/audio.ts", () => ({
+  getToolsStatus: vi.fn(),
+  checkTools: vi.fn(),
+}));
 
 import { listen } from "@tauri-apps/api/event";
-import { getToolsStatus, type ToolStatus, type ToolsStatus } from "@/shared/lib/audio.ts";
+import {
+  getToolsStatus,
+  type ToolStatus,
+  type ToolsStatus,
+} from "@/shared/lib/audio.ts";
 import { newer, useToolsStore } from "./toolsStore.ts";
 
 const ready: ToolStatus = {
@@ -18,7 +25,12 @@ const ready: ToolStatus = {
   error: null,
 };
 
-const snapshot = (seq: number): ToolsStatus => ({ seq, ytDlp: ready, deno: ready, ffmpeg: ready });
+const snapshot = (seq: number): ToolsStatus => ({
+  seq,
+  ytDlp: ready,
+  deno: ready,
+  ffmpeg: ready,
+});
 
 describe("newer", () => {
   it("keeps the snapshot with the higher seq", () => {

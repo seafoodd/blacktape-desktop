@@ -1,7 +1,15 @@
 - always write unit tests for features and functions that can break. Always use Haiku 5.5 for writing simple unit tests,
   only use better models for complex functions with many edge cases.
 
+## Architecture and entry points
+
+Read the relevant section of [ARCHITECTURE.md](ARCHITECTURE.md) before changing a subsystem. Follow its links to the current implementation and nearby tests. Update the guide in the same change when ownership, a cross-layer contract, or a documented entry point changes.
+
 ## Before saying a task is done
+
+Format changed TypeScript and TSX files with `npm exec -- prettier --write <files>` and verify with `npm run format:check`. `npm run format` formats all TypeScript and TSX files in scope.
+
+For Rust changes, run `cargo +1.100.0 fmt --manifest-path src-tauri/Cargo.toml`. The formatting check in CI uses the same toolchain. If needed, install it with `rustup toolchain install 1.100.0 --profile minimal --component rustfmt`.
 
 Run `npm run build`, `npm test`, `cargo check --all-targets` and `cargo test` (in `src-tauri`) and make sure they pass.
 Never report work as finished without running them; say which ones you did not run.

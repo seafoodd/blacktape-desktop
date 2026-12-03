@@ -14,7 +14,10 @@ fn parse_response_keeps_valid_rows_and_defaults_missing_or_null_images() {
     let results = parse_response(body).expect("valid envelope should parse");
     assert_eq!(results.len(), 3);
     assert_eq!(results[0].img, "https://img.example/cover.jpg");
-    assert_eq!(results[0].item_url_path, "https://artist.bandcamp.com/track/track");
+    assert_eq!(
+        results[0].item_url_path,
+        "https://artist.bandcamp.com/track/track"
+    );
     assert_eq!(results[1].img, "");
     assert_eq!(results[2].img, "");
 }

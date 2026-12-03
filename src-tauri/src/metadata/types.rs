@@ -69,13 +69,13 @@ impl AudioSource {
 pub struct AudioCandidate {
     pub source: AudioSource,
     pub quality_tier: AudioQualityTier,
-    pub codec: String,             // "FLAC", "Opus", "AAC", "MP3"
+    pub codec: String, // "FLAC", "Opus", "AAC", "MP3"
     pub bitrate_kbps: Option<u32>,
     pub sample_rate_hz: Option<u32>,
     pub duration_ms: u64,
-    pub match_confidence: f32,     // 0.0 to 1.0 (title + duration delta)
-    pub is_strict_match: bool,     // duration delta <= 4s, no version/title mismatch
-    pub display_label: String,     // e.g. "FLAC (Lossless) [Bandcamp]"
+    pub match_confidence: f32, // 0.0 to 1.0 (title + duration delta)
+    pub is_strict_match: bool, // duration delta <= 4s, no version/title mismatch
+    pub display_label: String, // e.g. "FLAC (Lossless) [Bandcamp]"
     #[serde(default)]
     pub matched_title: Option<String>,
     #[serde(default)]
@@ -137,7 +137,10 @@ impl CanonicalRelease {
     }
 
     pub fn all_tracks_mut(&mut self) -> Vec<&mut CanonicalTrack> {
-        self.discs.iter_mut().flat_map(|d| d.tracks.iter_mut()).collect()
+        self.discs
+            .iter_mut()
+            .flat_map(|d| d.tracks.iter_mut())
+            .collect()
     }
 }
 

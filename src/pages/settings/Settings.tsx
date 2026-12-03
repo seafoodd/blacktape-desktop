@@ -55,25 +55,46 @@ export const Settings = () => {
   useChromeHeight(SETTINGS_HEADER_HEIGHT);
   const [activeTab, setActiveTab] = useState<SettingsTab>(() => {
     const param = new URLSearchParams(window.location.search).get("tab");
-    const valid: SettingsTab[] = ["appearance", "playback", "keymaps", "library", "downloader", "accounts", "about"];
-    return valid.includes(param as SettingsTab) ? (param as SettingsTab) : "appearance";
+    const valid: SettingsTab[] = [
+      "appearance",
+      "playback",
+      "keymaps",
+      "library",
+      "downloader",
+      "accounts",
+      "about",
+    ];
+    return valid.includes(param as SettingsTab)
+      ? (param as SettingsTab)
+      : "appearance";
   });
 
   useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
-    void import("@tauri-apps/api/event").then(({ listen }) =>
-      listen<string>("settings-select-tab", (event) => {
-        if (disposed) return;
-        const valid: SettingsTab[] = ["appearance", "playback", "keymaps", "library", "downloader", "accounts", "about"];
-        if (valid.includes(event.payload as SettingsTab)) {
-          setActiveTab(event.payload as SettingsTab);
-        }
-      }),
-    ).then((fn) => {
-      if (disposed) fn();
-      else unlisten = fn;
-    }).catch(() => {});
+    void import("@tauri-apps/api/event")
+      .then(({ listen }) =>
+        listen<string>("settings-select-tab", (event) => {
+          if (disposed) return;
+          const valid: SettingsTab[] = [
+            "appearance",
+            "playback",
+            "keymaps",
+            "library",
+            "downloader",
+            "accounts",
+            "about",
+          ];
+          if (valid.includes(event.payload as SettingsTab)) {
+            setActiveTab(event.payload as SettingsTab);
+          }
+        }),
+      )
+      .then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {});
     return () => {
       disposed = true;
       unlisten?.();
@@ -90,7 +111,9 @@ export const Settings = () => {
   useEffect(() => {
     windowBlurSupported()
       .then(setBlurSupported)
-      .catch((err) => console.error("Failed to check window blur support:", err));
+      .catch((err) =>
+        console.error("Failed to check window blur support:", err),
+      );
   }, []);
 
   useEffect(() => {
@@ -229,14 +252,21 @@ export const Settings = () => {
                   Search Radar
                   <span className={styles.mutedText}>
                     {" "}
-                    {SEARCH_PROGRESS_STYLES.find((s) => s.id === progressStyle)?.description}
+                    {
+                      SEARCH_PROGRESS_STYLES.find((s) => s.id === progressStyle)
+                        ?.description
+                    }
                   </span>
                 </label>
                 <select
                   id="search-progress-select"
                   className={styles.select}
                   value={progressStyle}
-                  onChange={(e) => writeSearchProgressStyle(parseSearchProgressStyle(e.target.value))}
+                  onChange={(e) =>
+                    writeSearchProgressStyle(
+                      parseSearchProgressStyle(e.target.value),
+                    )
+                  }
                 >
                   {SEARCH_PROGRESS_STYLES.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -310,111 +340,113 @@ export const Settings = () => {
 
           {activeTab === "library" && (
             <>
-            <section className={styles.section}>
-              <h2>Library</h2>
-              <div className={styles.settingRowStart}>
-                <div className={styles.libraryInfo}>
-                  <span>Music Library Folder</span>
-                  <span
-                    className={`${styles.libraryPath} ${libraryDir !== "Not set" ? styles.clickablePath : ""}`}
-                    onClick={handleOpenFolder}
-                    title={libraryDir !== "Not set" ? "Open in Explorer" : ""}
+              <section className={styles.section}>
+                <h2>Library</h2>
+                <div className={styles.settingRowStart}>
+                  <div className={styles.libraryInfo}>
+                    <span>Music Library Folder</span>
+                    <span
+                      className={`${styles.libraryPath} ${libraryDir !== "Not set" ? styles.clickablePath : ""}`}
+                      onClick={handleOpenFolder}
+                      title={libraryDir !== "Not set" ? "Open in Explorer" : ""}
+                    >
+                      {libraryDir}
+                    </span>{" "}
+                  </div>
+                  <button
+                    className={styles.actionButton}
+                    onClick={handleChangeFolder}
                   >
-                    {libraryDir}
-                  </span>{" "}
+                    Change...
+                  </button>
                 </div>
-                <button
-                  className={styles.actionButton}
-                  onClick={handleChangeFolder}
-                >
-                  Change...
-                </button>
-              </div>
 
-              <div className={styles.settingRow}>
-                <span>
-                  Auto-scan on startup{" "}
-                  <span className={styles.mutedText}>(unimplemented)</span>
-                </span>
-                <input type="checkbox" disabled={true} />
-              </div>
-            </section>
+                <div className={styles.settingRow}>
+                  <span>
+                    Auto-scan on startup{" "}
+                    <span className={styles.mutedText}>(unimplemented)</span>
+                  </span>
+                  <input type="checkbox" disabled={true} />
+                </div>
+              </section>
 
-            <section className={styles.section}>
-              <h2>Trash</h2>
-              <div className={styles.settingRow}>
-                <label htmlFor="trash-retention-select">Delete items after</label>
-                <select
-                  id="trash-retention-select"
-                  className={styles.select}
-                  disabled={!trashConfig}
-                  value={
-                    trashConfig?.retention_days === null
-                      ? "never"
-                      : String(trashConfig?.retention_days ?? "")
-                  }
-                  onChange={(e) =>
-                    trashConfig &&
-                    handleTrashSettingChange({
-                      ...trashConfig,
-                      retention_days:
-                        e.target.value === "never"
-                          ? null
-                          : Number(e.target.value),
-                    })
-                  }
-                >
-                  {RETENTION_OPTIONS.map((o) => (
-                    <option
-                      key={o.label}
-                      value={o.days === null ? "never" : String(o.days)}
-                    >
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <section className={styles.section}>
+                <h2>Trash</h2>
+                <div className={styles.settingRow}>
+                  <label htmlFor="trash-retention-select">
+                    Delete items after
+                  </label>
+                  <select
+                    id="trash-retention-select"
+                    className={styles.select}
+                    disabled={!trashConfig}
+                    value={
+                      trashConfig?.retention_days === null
+                        ? "never"
+                        : String(trashConfig?.retention_days ?? "")
+                    }
+                    onChange={(e) =>
+                      trashConfig &&
+                      handleTrashSettingChange({
+                        ...trashConfig,
+                        retention_days:
+                          e.target.value === "never"
+                            ? null
+                            : Number(e.target.value),
+                      })
+                    }
+                  >
+                    {RETENTION_OPTIONS.map((o) => (
+                      <option
+                        key={o.label}
+                        value={o.days === null ? "never" : String(o.days)}
+                      >
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div className={styles.settingRow}>
-                <label htmlFor="trash-size-select">Maximum Trash size</label>
-                <select
-                  id="trash-size-select"
-                  className={styles.select}
-                  disabled={!trashConfig}
-                  value={
-                    !trashConfig
-                      ? ""
-                      : maxSizeMb === null
-                        ? "unlimited"
-                        : maxSizeIsCustom
-                          ? "custom"
-                          : String(mbToGb(maxSizeMb))
-                  }
-                  onChange={(e) => {
-                    if (!trashConfig || e.target.value === "custom") return;
-                    handleTrashSettingChange({
-                      ...trashConfig,
-                      max_size_mb:
-                        e.target.value === "unlimited"
-                          ? null
-                          : gbToMb(Number(e.target.value)),
-                    });
-                  }}
-                >
-                  {maxSizeIsCustom && (
-                    <option value="custom">Custom ({maxSizeMb} MB)</option>
-                  )}
-                  {MAX_SIZE_OPTIONS.map((o) => (
-                    <option
-                      key={o.label}
-                      value={o.gb === null ? "unlimited" : String(o.gb)}
-                    >
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </section>
+                <div className={styles.settingRow}>
+                  <label htmlFor="trash-size-select">Maximum Trash size</label>
+                  <select
+                    id="trash-size-select"
+                    className={styles.select}
+                    disabled={!trashConfig}
+                    value={
+                      !trashConfig
+                        ? ""
+                        : maxSizeMb === null
+                          ? "unlimited"
+                          : maxSizeIsCustom
+                            ? "custom"
+                            : String(mbToGb(maxSizeMb))
+                    }
+                    onChange={(e) => {
+                      if (!trashConfig || e.target.value === "custom") return;
+                      handleTrashSettingChange({
+                        ...trashConfig,
+                        max_size_mb:
+                          e.target.value === "unlimited"
+                            ? null
+                            : gbToMb(Number(e.target.value)),
+                      });
+                    }}
+                  >
+                    {maxSizeIsCustom && (
+                      <option value="custom">Custom ({maxSizeMb} MB)</option>
+                    )}
+                    {MAX_SIZE_OPTIONS.map((o) => (
+                      <option
+                        key={o.label}
+                        value={o.gb === null ? "unlimited" : String(o.gb)}
+                      >
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </section>
             </>
           )}
 

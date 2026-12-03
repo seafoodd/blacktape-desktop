@@ -8,8 +8,10 @@
 //! Resolved urls are cached per (platform, url) for a platform specific time; concurrent requests for the
 //! same track wait for one lookup instead of running it twice.
 
+use crate::platforms::soundcloud::{
+    self, availability, Availability, ScResource, ScTrack, ScTranscoding,
+};
 use crate::preview::segmented_source::{parse_hls_playlist, HlsPlaylist};
-use crate::platforms::soundcloud::{self, availability, Availability, ScResource, ScTrack, ScTranscoding};
 use crate::types::Platform;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -168,7 +170,11 @@ pub(crate) async fn resolve_soundcloud(url: &str) -> Result<StreamInfo, String> 
         }
     }
     let mut params: Vec<(&str, String)> = Vec::new();
-    if let Some(token) = track.track_authorization.as_deref().filter(|t| !t.is_empty()) {
+    if let Some(token) = track
+        .track_authorization
+        .as_deref()
+        .filter(|t| !t.is_empty())
+    {
         params.push(("track_authorization", token.to_string()));
     }
     let duration_ms = track.full_duration.or(track.duration);
@@ -247,9 +253,10 @@ fn normalize_bandcamp_stream_url(raw: &str) -> Option<String> {
 pub fn parse_bandcamp_stream(html: &str) -> Option<(String, Option<u64>)> {
     let value = extract_tralbum_value(html)?;
     let track = value.get("trackinfo")?.as_array()?.iter().find(|t| {
-        t.get("file")
-            .and_then(|f| f.as_object())
-            .is_some_and(|f| f.values().any(|v| v.as_str().is_some_and(|s| !s.trim().is_empty())))
+        t.get("file").and_then(|f| f.as_object()).is_some_and(|f| {
+            f.values()
+                .any(|v| v.as_str().is_some_and(|s| !s.trim().is_empty()))
+        })
     })?;
     let files = track.get("file")?.as_object()?;
     // Highest bitrate first; Bandcamp usually only publishes "mp3-128" for streaming.
@@ -341,7 +348,10 @@ pub fn parse_youtube_output(output: &str) -> Option<StreamInfo> {
             url = Some(line.to_string());
             break;
         } else if let Some(value) = line.strip_prefix("available_at=") {
-            available_at = value.parse::<f64>().ok().filter(|t| t.is_finite() && *t > 0.0);
+            available_at = value
+                .parse::<f64>()
+                .ok()
+                .filter(|t| t.is_finite() && *t > 0.0);
         } else if line.starts_with('{') {
             if let Ok(map) = serde_json::from_str::<HashMap<String, String>>(line) {
                 headers = map.into_iter().collect();
@@ -384,7 +394,13 @@ fn age_restricted_message(has_session: bool) -> &'static str {
     }
 }
 
-fn youtube_cookie_args(app: &AppHandle) -> (bool, Vec<String>, Option<crate::download::cookies::CookieCopy>) {
+fn youtube_cookie_args(
+    app: &AppHandle,
+) -> (
+    bool,
+    Vec<String>,
+    Option<crate::download::cookies::CookieCopy>,
+) {
     let Ok(profile) = crate::auth::youtube::profile_dir(app) else {
         return (false, Vec::new(), None);
     };
@@ -393,7 +409,9 @@ fn youtube_cookie_args(app: &AppHandle) -> (bool, Vec<String>, Option<crate::dow
         return (false, Vec::new(), None);
     }
     let copy_path = crate::download::cookies::copies_dir(
-        &app.path().app_data_dir().unwrap_or_else(|_| std::env::temp_dir()),
+        &app.path()
+            .app_data_dir()
+            .unwrap_or_else(|_| std::env::temp_dir()),
     )
     .join(format!("preview_{}.txt", uuid::Uuid::new_v4().simple()));
     match source.args(&copy_path) {
@@ -435,15 +453,21 @@ pub(crate) async fn resolve_youtube(app: &AppHandle, url: &str) -> Result<Stream
         return Ok(info);
     }
     // 3. The fast client sometimes does not offer the m4a stream: ask the fallback client set.
-    let output = match run_ytdlp_with_cookies(app, YOUTUBE_FALLBACK_CLIENTS, url, &cookie_args).await {
-        Ok(out) => out,
-        Err(err) => {
-            if is_age_or_login_error(&err) || fast.as_deref().err().is_some_and(|e| is_age_or_login_error(e)) {
-                return Err(age_restricted_message(has_session).to_string());
+    let output =
+        match run_ytdlp_with_cookies(app, YOUTUBE_FALLBACK_CLIENTS, url, &cookie_args).await {
+            Ok(out) => out,
+            Err(err) => {
+                if is_age_or_login_error(&err)
+                    || fast
+                        .as_deref()
+                        .err()
+                        .is_some_and(|e| is_age_or_login_error(e))
+                {
+                    return Err(age_restricted_message(has_session).to_string());
+                }
+                return Err(err);
             }
-            return Err(err);
-        }
-    };
+        };
     parse_youtube_output(&output).ok_or_else(|| {
         let fast_err = fast.err().unwrap_or_default();
         if is_age_or_login_error(&fast_err) {
@@ -542,7 +566,11 @@ pub(crate) mod visionos {
 
     async fn read_bounded(mut res: reqwest::Response, max_bytes: usize) -> Result<Vec<u8>, String> {
         let mut out = Vec::new();
-        while let Some(chunk) = res.chunk().await.map_err(|e| format!("response read error: {e}"))? {
+        while let Some(chunk) = res
+            .chunk()
+            .await
+            .map_err(|e| format!("response read error: {e}"))?
+        {
             if out.len().saturating_add(chunk.len()) > max_bytes {
                 return Err("YouTube response exceeded size limit".to_string());
             }
@@ -580,7 +608,10 @@ pub(crate) mod visionos {
             .await
             .map_err(|_| "failed to fetch YouTube session".to_string())?;
         if !res.status().is_success() {
-            return Err(format!("YouTube session request failed with HTTP {}", res.status()));
+            return Err(format!(
+                "YouTube session request failed with HTTP {}",
+                res.status()
+            ));
         }
         let mut cookies = vec!["PREF=hl=en&tz=UTC".to_string(), "SOCS=CAI".to_string()];
         for val in res.headers().get_all(reqwest::header::SET_COOKIE) {
@@ -669,7 +700,10 @@ pub(crate) mod visionos {
                 .and_then(|p| p.reason.as_deref())
                 .unwrap_or("unplayable");
             let retryable = matches!(status, "UNPLAYABLE" | "LOGIN_REQUIRED");
-            return Err((retryable, format!("YouTube player status {status}: {reason}")));
+            return Err((
+                retryable,
+                format!("YouTube player status {status}: {reason}"),
+            ));
         }
         let formats = parsed
             .streaming_data
@@ -677,7 +711,9 @@ pub(crate) mod visionos {
             .unwrap_or_default();
         let chosen = formats
             .iter()
-            .find(|f| f.itag == Some(140) && f.url.as_deref().is_some_and(|u| u.starts_with("https://")))
+            .find(|f| {
+                f.itag == Some(140) && f.url.as_deref().is_some_and(|u| u.starts_with("https://"))
+            })
             .or_else(|| {
                 formats.iter().find(|f| {
                     f.mime_type
@@ -686,8 +722,16 @@ pub(crate) mod visionos {
                         && f.url.as_deref().is_some_and(|u| u.starts_with("https://"))
                 })
             })
-            .ok_or_else(|| (false, "no direct audio/mp4 stream in VISIONOS response".to_string()))?;
-        let url = chosen.url.clone().ok_or_else(|| (false, "missing stream url".to_string()))?;
+            .ok_or_else(|| {
+                (
+                    false,
+                    "no direct audio/mp4 stream in VISIONOS response".to_string(),
+                )
+            })?;
+        let url = chosen
+            .url
+            .clone()
+            .ok_or_else(|| (false, "missing stream url".to_string()))?;
         let duration_ms = chosen
             .approx_duration_ms
             .as_deref()
@@ -871,7 +915,8 @@ mod spare {
             child,
             Some(format!("{url}\n").into_bytes()),
             std::time::Duration::from_secs(60),
-        ).await?;
+        )
+        .await?;
         if output.status.success() {
             Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
         } else {
@@ -936,7 +981,10 @@ mod tests {
     #[test]
     fn platform_for_stream_url_routes_bandcamp_and_soundcloud_domains() {
         assert_eq!(
-            platform_for_stream_url(Platform::Youtube, "https://heavenpierceher.bandcamp.com/track/the-fall"),
+            platform_for_stream_url(
+                Platform::Youtube,
+                "https://heavenpierceher.bandcamp.com/track/the-fall"
+            ),
             Platform::Bandcamp
         );
         assert_eq!(
@@ -952,35 +1000,61 @@ mod tests {
     #[test]
     fn youtube_args_select_clients_and_leave_the_url_out() {
         let args = youtube_args(YOUTUBE_FAST_CLIENTS);
-        assert!(args.iter().any(|a| a == "youtube:player_js_variant=tv;player-client=tv_samsung"));
+        assert!(args
+            .iter()
+            .any(|a| a == "youtube:player_js_variant=tv;player-client=tv_samsung"));
         assert!(args.iter().any(|a| a == "140/bestaudio[ext=m4a]"));
         assert!(!args.iter().any(|a| a == "--" || a.starts_with("http")));
         let fallback = youtube_args(YOUTUBE_FALLBACK_CLIENTS);
-        assert!(fallback.iter().any(|a| a == "youtube:player_js_variant=tv;player-client=tv_samsung,web"));
+        assert!(fallback
+            .iter()
+            .any(|a| a == "youtube:player_js_variant=tv;player-client=tv_samsung,web"));
     }
 
     #[test]
     fn youtube_output_is_duration_then_url() {
-        let info = parse_youtube_output("215\nhttps://rr1.googlevideo.com/videoplayback?x=1\n").unwrap();
+        let info =
+            parse_youtube_output("215\nhttps://rr1.googlevideo.com/videoplayback?x=1\n").unwrap();
         assert_eq!(info.duration_ms, Some(215_000));
         assert!(info.url.starts_with("https://rr1."));
-        let with_headers = parse_youtube_output("215
+        let with_headers = parse_youtube_output(
+            "215
 {\"User-Agent\": \"UA\", \"Accept\": \"*/*\"}
-https://rr1.googlevideo.com/v").unwrap();
+https://rr1.googlevideo.com/v",
+        )
+        .unwrap();
         assert_eq!(
             with_headers.headers,
-            vec![("Accept".to_string(), "*/*".to_string()), ("User-Agent".to_string(), "UA".to_string())]
+            vec![
+                ("Accept".to_string(), "*/*".to_string()),
+                ("User-Agent".to_string(), "UA".to_string())
+            ]
         );
-        let timed = parse_youtube_output("available_at=1794229978
+        let timed = parse_youtube_output(
+            "available_at=1794229978
 215
-https://rr1.googlevideo.com/v").unwrap();
+https://rr1.googlevideo.com/v",
+        )
+        .unwrap();
         assert_eq!(timed.available_at, Some(1_794_229_978.0));
         assert_eq!(timed.duration_ms, Some(215_000));
-        assert_eq!(parse_youtube_output("available_at=NA
-https://r/v").unwrap().available_at, None);
+        assert_eq!(
+            parse_youtube_output(
+                "available_at=NA
+https://r/v"
+            )
+            .unwrap()
+            .available_at,
+            None
+        );
         let no_duration = parse_youtube_output("https://rr1.googlevideo.com/v").unwrap();
         assert_eq!(no_duration.duration_ms, None);
-        assert_eq!(parse_youtube_output("NA\nhttps://rr/v").unwrap().duration_ms, None);
+        assert_eq!(
+            parse_youtube_output("NA\nhttps://rr/v")
+                .unwrap()
+                .duration_ms,
+            None
+        );
     }
 
     #[test]
@@ -991,7 +1065,11 @@ https://r/v").unwrap().available_at, None);
         assert_eq!(wait_before_open(&info, 100.0), Duration::from_millis(2500));
         assert_eq!(wait_before_open(&info, 103.0), Duration::ZERO);
         info.available_at = Some(1000.0);
-        assert_eq!(wait_before_open(&info, 100.0), Duration::from_secs(30), "capped");
+        assert_eq!(
+            wait_before_open(&info, 100.0),
+            Duration::from_secs(30),
+            "capped"
+        );
     }
 
     #[test]
@@ -1058,8 +1136,12 @@ https://r/v").unwrap().available_at, None);
 
     #[test]
     fn age_gate_errors_suggest_signing_in_or_reconnecting() {
-        assert!(is_age_or_login_error("YouTube player status LOGIN_REQUIRED: Sign in to confirm your age"));
-        assert!(is_age_or_login_error("ERROR: [youtube] LBs6fU8s8vw: Sign in to confirm your age. Use --cookies-from-browser"));
+        assert!(is_age_or_login_error(
+            "YouTube player status LOGIN_REQUIRED: Sign in to confirm your age"
+        ));
+        assert!(is_age_or_login_error(
+            "ERROR: [youtube] LBs6fU8s8vw: Sign in to confirm your age. Use --cookies-from-browser"
+        ));
         assert!(!is_age_or_login_error("Connection timed out"));
         assert!(age_restricted_message(false).contains("sign in to your YouTube account"));
         assert!(age_restricted_message(true).contains("reconnect your YouTube account"));

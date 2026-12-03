@@ -3,7 +3,8 @@ export interface NotesLine {
   text: string;
 }
 
-const PR_LINK = /\s+by\s+@\S+\s+in\s+https:\/\/github\.com\/[^\s/]+\/[^\s/]+\/pull\/(\d+)\s*$/;
+const PR_LINK =
+  /\s+by\s+@\S+\s+in\s+https:\/\/github\.com\/[^\s/]+\/[^\s/]+\/pull\/(\d+)\s*$/;
 
 // Turns the notes GitHub generates ("## What's Changed", "* title by @user in <PR url>",
 // "**Full Changelog**: <url>") into short plain lines for the update dialog.

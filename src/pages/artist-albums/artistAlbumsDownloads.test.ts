@@ -11,16 +11,29 @@ import {
   unifiedAlbumKey,
   findMissingTrackDownload,
 } from "./artistAlbumsDownloads.ts";
-import { ItemType, type DownloadProgress } from "@/shared/store/libraryStore.ts";
+import {
+  ItemType,
+  type DownloadProgress,
+} from "@/shared/store/libraryStore.ts";
 import type { Song } from "@/shared/types.ts";
 import type { AlbumTrackInfo } from "@/shared/lib/remote/albumPreview.ts";
 
 it("groups only selected, available missing tracks by album without mixing their positions", () => {
   const first = { album: "In Utero", track: { index: 11, url: "missing-one" } };
-  const second = { album: "Nevermind", track: { index: 11, url: "missing-two" } };
+  const second = {
+    album: "Nevermind",
+    track: { index: 11, url: "missing-two" },
+  };
   const pending = { album: "Nevermind", track: { index: 12, url: "pending" } };
-  expect([...groupMissingSelection([first, second, pending], (url) => url !== "pending")])
-    .toEqual([["In Utero", [first]], ["Nevermind", [second]]]);
+  expect([
+    ...groupMissingSelection(
+      [first, second, pending],
+      (url) => url !== "pending",
+    ),
+  ]).toEqual([
+    ["In Utero", [first]],
+    ["Nevermind", [second]],
+  ]);
 });
 
 function dl(over: Partial<DownloadProgress> = {}): DownloadProgress {
@@ -37,8 +50,18 @@ function dl(over: Partial<DownloadProgress> = {}): DownloadProgress {
     message: "Downloading...",
     status: "downloading",
     tracks: [
-      { title: "Roadhouse Blues", status: "downloading", percent: 50, trackNumber: 1 },
-      { title: "Waiting for the Sun", status: "pending", percent: 0, trackNumber: 2 },
+      {
+        title: "Roadhouse Blues",
+        status: "downloading",
+        percent: 50,
+        trackNumber: 1,
+      },
+      {
+        title: "Waiting for the Sun",
+        status: "pending",
+        percent: 0,
+        trackNumber: 2,
+      },
     ],
     ...over,
   };
@@ -60,28 +83,67 @@ function missingTrack(overrides: Partial<AlbumTrackInfo> = {}): AlbumTrackInfo {
 
 describe("artistAlbumsDownloads", () => {
   it("distinguishes exact library titles and refuses ambiguous normalized download matches", () => {
-    const albums = [{ title: "Dance For The Celestial Beings" }, { title: "Dance for the Celestial Beings" }];
-    const renderKeys = albums.map((album) => libraryAlbumRenderKey({ ...album, album_artist: "Elysium" }));
+    const albums = [
+      { title: "Dance For The Celestial Beings" },
+      { title: "Dance for the Celestial Beings" },
+    ];
+    const renderKeys = albums.map((album) =>
+      libraryAlbumRenderKey({ ...album, album_artist: "Elysium" }),
+    );
     expect(new Set(renderKeys).size).toBe(2);
-    expect(libraryAlbumRenderKey({ ...albums[0], album_artist: "C418" })).not.toBe(renderKeys[0]);
-    expect(matchDownloadToLibraryAlbum(dl({ albumTitle: albums[1].title }), albums, {}, true)).toBe(albums[1].title);
-    expect(matchDownloadToLibraryAlbum(dl({ albumTitle: "DANCE FOR THE CELESTIAL BEINGS" }), albums, {}, true)).toBeUndefined();
+    expect(
+      libraryAlbumRenderKey({ ...albums[0], album_artist: "C418" }),
+    ).not.toBe(renderKeys[0]);
+    expect(
+      matchDownloadToLibraryAlbum(
+        dl({ albumTitle: albums[1].title }),
+        albums,
+        {},
+        true,
+      ),
+    ).toBe(albums[1].title);
+    expect(
+      matchDownloadToLibraryAlbum(
+        dl({ albumTitle: "DANCE FOR THE CELESTIAL BEINGS" }),
+        albums,
+        {},
+        true,
+      ),
+    ).toBeUndefined();
   });
   it("drains matching downloads before reading the songs to delete", async () => {
     const album = { title: "Morrison Hotel", songs: [{ id: 1 }] };
     let finish!: () => void;
-    const drain = new Promise<void>((resolve) => { finish = resolve; });
+    const drain = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     const cancel = vi.fn(() => drain);
     const saved = { id: 2 } as Song;
-    const fetchAlbums = vi.fn(async () => [{
-      title: album.title, album_artist: "The Doors", cover_url: null, songs: [saved],
-    }]);
-    const deletion = prepareAlbumDeletion(album, "The Doors", [
-      dl({ id: "linked", status: "idle", albumTitle: "Original title" }),
-      dl({ id: "upgrade", url: "resolve:song:1", albumTitle: "" }),
-      dl({ id: "other", url: "https://example.test/other", artistName: "Different artist" }),
-      dl({ id: "completed", status: "completed" }),
-    ], dl().url, cancel, fetchAlbums);
+    const fetchAlbums = vi.fn(async () => [
+      {
+        title: album.title,
+        album_artist: "The Doors",
+        cover_url: null,
+        songs: [saved],
+      },
+    ]);
+    const deletion = prepareAlbumDeletion(
+      album,
+      "The Doors",
+      [
+        dl({ id: "linked", status: "idle", albumTitle: "Original title" }),
+        dl({ id: "upgrade", url: "resolve:song:1", albumTitle: "" }),
+        dl({
+          id: "other",
+          url: "https://example.test/other",
+          artistName: "Different artist",
+        }),
+        dl({ id: "completed", status: "completed" }),
+      ],
+      dl().url,
+      cancel,
+      fetchAlbums,
+    );
     expect(cancel.mock.calls).toEqual([["linked"], ["upgrade"]]);
     expect(fetchAlbums).not.toHaveBeenCalled();
     finish();
@@ -92,7 +154,11 @@ describe("artistAlbumsDownloads", () => {
     expect(isActiveLibraryDownload(dl({ status: "downloading" }))).toBe(true);
     expect(isActiveLibraryDownload(dl({ status: "idle" }))).toBe(true);
     expect(isActiveLibraryDownload(dl({ status: "processing" }))).toBe(true);
-    expect(isActiveLibraryDownload(dl({ status: "downloading", url: "resolve:abc" }))).toBe(false);
+    expect(
+      isActiveLibraryDownload(
+        dl({ status: "downloading", url: "resolve:abc" }),
+      ),
+    ).toBe(false);
     expect(isActiveLibraryDownload(dl({ status: "completed" }))).toBe(false);
     expect(isActiveLibraryDownload(dl({ status: "failed" }))).toBe(false);
     expect(isActiveLibraryDownload(dl({ status: "cancelled" }))).toBe(false);
@@ -119,7 +185,10 @@ describe("artistAlbumsDownloads", () => {
 
     expect(
       matchDownloadToLibraryAlbum(
-        dl({ url: "https://doors.bandcamp.com/album/morrison-hotel", albumTitle: "Other Title" }),
+        dl({
+          url: "https://doors.bandcamp.com/album/morrison-hotel",
+          albumTitle: "Other Title",
+        }),
         albums,
         missingSources,
         true,
@@ -128,7 +197,10 @@ describe("artistAlbumsDownloads", () => {
 
     expect(
       matchDownloadToLibraryAlbum(
-        dl({ url: "https://youtube.com/playlist?list=123", albumTitle: "morrison hotel" }),
+        dl({
+          url: "https://youtube.com/playlist?list=123",
+          albumTitle: "morrison hotel",
+        }),
         albums,
         missingSources,
         true,
@@ -137,7 +209,10 @@ describe("artistAlbumsDownloads", () => {
 
     expect(
       matchDownloadToLibraryAlbum(
-        dl({ url: "https://youtube.com/playlist?list=999", albumTitle: "Strange Days" }),
+        dl({
+          url: "https://youtube.com/playlist?list=999",
+          albumTitle: "Strange Days",
+        }),
         albums,
         missingSources,
         true,
@@ -147,47 +222,100 @@ describe("artistAlbumsDownloads", () => {
 
   it("filters out downloading tracks that already exist in the library album or missing tracks", () => {
     const librarySongs = [{ title: "Roadhouse Blues" }];
-    const extra = extraDownloadingTracksForAlbum(librarySongs, ["Peace Frog"], [dl()]);
+    const extra = extraDownloadingTracksForAlbum(
+      librarySongs,
+      ["Peace Frog"],
+      [dl()],
+    );
     expect(extra.map((t) => t.title)).toEqual(["Waiting for the Sun"]);
   });
 
   it("does not match a different title that happens to share the missing row's track number", () => {
-    expect(findMissingTrackDownload([
-      dl({ tracks: [{ title: "Different Song", status: "downloading", percent: 30, trackNumber: 1 }] }),
-    ], missingTrack())).toBeUndefined();
+    expect(
+      findMissingTrackDownload(
+        [
+          dl({
+            tracks: [
+              {
+                title: "Different Song",
+                status: "downloading",
+                percent: 30,
+                trackNumber: 1,
+              },
+            ],
+          }),
+        ],
+        missingTrack(),
+      ),
+    ).toBeUndefined();
   });
 
   it("uses known disc metadata to distinguish same-titled tracks across discs", () => {
     const discOne = dl({
       id: "disc-one",
-      tracks: [{ title: "Song", status: "downloading", percent: 20, trackNumber: 1, discNumber: 1 }],
+      tracks: [
+        {
+          title: "Song",
+          status: "downloading",
+          percent: 20,
+          trackNumber: 1,
+          discNumber: 1,
+        },
+      ],
     });
     const discTwo = dl({
       id: "disc-two",
-      tracks: [{ title: "Song", status: "downloading", percent: 40, trackNumber: 1, discNumber: 2 }],
+      tracks: [
+        {
+          title: "Song",
+          status: "downloading",
+          percent: 40,
+          trackNumber: 1,
+          discNumber: 2,
+        },
+      ],
     });
 
-    expect(findMissingTrackDownload([discOne, discTwo], missingTrack({ disc_number: 2 }))?.id).toBe("disc-two");
+    expect(
+      findMissingTrackDownload(
+        [discOne, discTwo],
+        missingTrack({ disc_number: 2 }),
+      )?.id,
+    ).toBe("disc-two");
   });
 
   it("does not choose between equally strong recovered matches when the row has no disc", () => {
     const recoveredOne = dl({
       id: "recovered-one",
-      tracks: [{ title: "Song", status: "downloading", percent: 20, trackNumber: 1 }],
+      tracks: [
+        { title: "Song", status: "downloading", percent: 20, trackNumber: 1 },
+      ],
     });
     const recoveredTwo = dl({
       id: "recovered-two",
-      tracks: [{ title: "Song", status: "downloading", percent: 40, trackNumber: 1 }],
+      tracks: [
+        { title: "Song", status: "downloading", percent: 40, trackNumber: 1 },
+      ],
     });
 
-    expect(findMissingTrackDownload([recoveredOne, recoveredTwo], missingTrack({ disc_number: null }))).toBeUndefined();
+    expect(
+      findMissingTrackDownload(
+        [recoveredOne, recoveredTwo],
+        missingTrack({ disc_number: null }),
+      ),
+    ).toBeUndefined();
   });
 
   it("prefers an exact selected track URL over weaker title metadata and ignores completed tasks", () => {
-    const exactUrl = dl({ id: "url-match", trackUrls: ["https://example.test/track/song"] });
+    const exactUrl = dl({
+      id: "url-match",
+      trackUrls: ["https://example.test/track/song"],
+    });
     const titleMatch = dl({
       id: "title-match",
-      tracks: [{ title: "Song", status: "downloading", percent: 30, trackNumber: 1 }],
+      tracks: [
+        { title: "Song", status: "downloading", percent: 30, trackNumber: 1 },
+      ],
     });
     const completedUrl = dl({
       id: "completed",
@@ -195,9 +323,14 @@ describe("artistAlbumsDownloads", () => {
       trackUrls: ["https://example.test/track/song"],
     });
 
-    expect(findMissingTrackDownload([titleMatch, completedUrl, exactUrl], missingTrack({
-      url: "https://example.test/track/song",
-    }))?.id).toBe("url-match");
+    expect(
+      findMissingTrackDownload(
+        [titleMatch, completedUrl, exactUrl],
+        missingTrack({
+          url: "https://example.test/track/song",
+        }),
+      )?.id,
+    ).toBe("url-match");
   });
 
   it("matches a unique placement task by normalized title and uses its library disc", () => {
@@ -214,8 +347,12 @@ describe("artistAlbumsDownloads", () => {
       },
     });
 
-    expect(findMissingTrackDownload([placement], missingTrack({ title: "Song", disc_number: 2 }))?.id)
-      .toBe("placement");
+    expect(
+      findMissingTrackDownload(
+        [placement],
+        missingTrack({ title: "Song", disc_number: 2 }),
+      )?.id,
+    ).toBe("placement");
   });
 
   it.each(["completed", "failed"] as const)(
@@ -223,8 +360,20 @@ describe("artistAlbumsDownloads", () => {
     (trackStatus) => {
       const task = dl({
         tracks: [
-          { title: "Song", status: trackStatus, percent: 100, trackNumber: 1, discNumber: 1 },
-          { title: "Sibling", status: "downloading", percent: 25, trackNumber: 2, discNumber: 1 },
+          {
+            title: "Song",
+            status: trackStatus,
+            percent: 100,
+            trackNumber: 1,
+            discNumber: 1,
+          },
+          {
+            title: "Sibling",
+            status: "downloading",
+            percent: 25,
+            trackNumber: 2,
+            discNumber: 1,
+          },
         ],
       });
 
@@ -238,20 +387,45 @@ describe("artistAlbumsDownloads", () => {
       const task = dl({
         trackUrls: ["https://example.test/track/song"],
         tracks: [
-          { title: "Song", status: trackStatus, percent: 100, trackNumber: 1, discNumber: 1 },
-          { title: "Sibling", status: "downloading", percent: 25, trackNumber: 2, discNumber: 1 },
+          {
+            title: "Song",
+            status: trackStatus,
+            percent: 100,
+            trackNumber: 1,
+            discNumber: 1,
+          },
+          {
+            title: "Sibling",
+            status: "downloading",
+            percent: 25,
+            trackNumber: 2,
+            discNumber: 1,
+          },
         ],
       });
 
-      expect(findMissingTrackDownload([task], missingTrack({
-        url: "https://example.test/track/song",
-      }))).toBeUndefined();
+      expect(
+        findMissingTrackDownload(
+          [task],
+          missingTrack({
+            url: "https://example.test/track/song",
+          }),
+        ),
+      ).toBeUndefined();
     },
   );
 
   it("continues matching a track at 100 percent while its progress status is downloading", () => {
     const task = dl({
-      tracks: [{ title: "Song", status: "downloading", percent: 100, trackNumber: 1, discNumber: 1 }],
+      tracks: [
+        {
+          title: "Song",
+          status: "downloading",
+          percent: 100,
+          trackNumber: 1,
+          discNumber: 1,
+        },
+      ],
     });
 
     expect(findMissingTrackDownload([task], missingTrack())?.id).toBe("dl-1");
@@ -259,14 +433,27 @@ describe("artistAlbumsDownloads", () => {
 
   it("rejects same-title same-disc progress when both known track numbers differ", () => {
     const task = dl({
-      tracks: [{ title: "Intro", status: "downloading", percent: 50, trackNumber: 3, discNumber: 1 }],
+      tracks: [
+        {
+          title: "Intro",
+          status: "downloading",
+          percent: 50,
+          trackNumber: 3,
+          discNumber: 1,
+        },
+      ],
     });
 
-    expect(findMissingTrackDownload([task], missingTrack({
-      title: "Intro",
-      track_number: 1,
-      disc_number: 1,
-    }))).toBeUndefined();
+    expect(
+      findMissingTrackDownload(
+        [task],
+        missingTrack({
+          title: "Intro",
+          track_number: 1,
+          disc_number: 1,
+        }),
+      ),
+    ).toBeUndefined();
   });
 
   it("rejects placement progress when both known track numbers differ", () => {
@@ -282,20 +469,40 @@ describe("artistAlbumsDownloads", () => {
       },
     });
 
-    expect(findMissingTrackDownload([task], missingTrack({
-      title: "Intro",
-      track_number: 1,
-      disc_number: 1,
-    }))).toBeUndefined();
+    expect(
+      findMissingTrackDownload(
+        [task],
+        missingTrack({
+          title: "Intro",
+          track_number: 1,
+          disc_number: 1,
+        }),
+      ),
+    ).toBeUndefined();
   });
 
   it("preserves each originating task id and placement fallback while filtering represented tracks", () => {
     const first = dl({
       id: "album-task",
       tracks: [
-        { title: "Saved Song", status: "downloading", percent: 15, trackNumber: 1 },
-        { title: "Missing Song", status: "pending", percent: 0, trackNumber: 2 },
-        { title: "New Song", status: "downloading", percent: 40, trackNumber: 3 },
+        {
+          title: "Saved Song",
+          status: "downloading",
+          percent: 15,
+          trackNumber: 1,
+        },
+        {
+          title: "Missing Song",
+          status: "pending",
+          percent: 0,
+          trackNumber: 2,
+        },
+        {
+          title: "New Song",
+          status: "downloading",
+          percent: 40,
+          trackNumber: 3,
+        },
       ],
     });
     const second = dl({
@@ -311,17 +518,32 @@ describe("artistAlbumsDownloads", () => {
       },
     });
 
-    expect(extraDownloadingTracksForAlbum([{ title: "Saved Song" }], ["Missing Song"], [first, second]))
-      .toMatchObject([
-        {
-          taskId: "album-task", trackIndex: 2, title: "New Song", trackNumber: 3, discNumber: 1,
-          percent: 40, status: "downloading",
-        },
-        {
-          taskId: "placement-task", trackIndex: 0, title: "Placement Song", trackNumber: 4, discNumber: 1,
-          percent: 65, status: "downloading",
-        },
-      ]);
+    expect(
+      extraDownloadingTracksForAlbum(
+        [{ title: "Saved Song" }],
+        ["Missing Song"],
+        [first, second],
+      ),
+    ).toMatchObject([
+      {
+        taskId: "album-task",
+        trackIndex: 2,
+        title: "New Song",
+        trackNumber: 3,
+        discNumber: 1,
+        percent: 40,
+        status: "downloading",
+      },
+      {
+        taskId: "placement-task",
+        trackIndex: 0,
+        title: "Placement Song",
+        trackNumber: 4,
+        discNumber: 1,
+        percent: 65,
+        status: "downloading",
+      },
+    ]);
   });
 
   it("produces identical unifiedAlbumKey across downloading and library albums and formats release year meta", () => {

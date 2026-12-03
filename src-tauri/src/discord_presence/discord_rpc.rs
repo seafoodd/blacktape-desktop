@@ -8,9 +8,9 @@ use discord_rich_presence::{
     activity::{self, Activity, Assets, Timestamps},
     DiscordIpc, DiscordIpcClient,
 };
+use std::time::{SystemTime, UNIX_EPOCH};
 #[cfg(test)]
 use std::{thread, time::Duration};
-use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
 const CLIENT_ID: &str = "1490382526169219342";
@@ -103,9 +103,7 @@ impl DiscordRpcClient {
             return Ok(None);
         }
 
-        let timestamps = Timestamps::new()
-            .start(start_epoch_ms)
-            .end(end_epoch_ms);
+        let timestamps = Timestamps::new().start(start_epoch_ms).end(end_epoch_ms);
 
         let mut cover_url = initial_cover_url(song);
 
@@ -125,7 +123,9 @@ impl DiscordRpcClient {
                             .is_ok()
                         {
                             // straight to the player (an event could also be sent by the web view)
-                            if let Some(player) = handle.try_state::<std::sync::Mutex<AudioPlayer>>() {
+                            if let Some(player) =
+                                handle.try_state::<std::sync::Mutex<AudioPlayer>>()
+                            {
                                 lock_player(&player).apply_external_cover(song_id, fetched_url);
                             }
                         }
@@ -134,7 +134,9 @@ impl DiscordRpcClient {
             }
         }
 
-        let final_cover_url = cover_url.clone().unwrap_or_else(|| "album_generic".to_string());
+        let final_cover_url = cover_url
+            .clone()
+            .unwrap_or_else(|| "album_generic".to_string());
 
         let assets = Assets::new()
             .large_image(final_cover_url)

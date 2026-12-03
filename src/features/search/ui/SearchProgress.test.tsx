@@ -1,9 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { SearchRun, SearchSource, SourceProgress } from "@/shared/lib/search/searchProgress.ts";
+import type {
+  SearchRun,
+  SearchSource,
+  SourceProgress,
+} from "@/shared/lib/search/searchProgress.ts";
 import { SearchProgress } from "./SearchProgress.tsx";
 
-const source = (name: SearchSource, state: SourceProgress["state"]): SourceProgress => ({
+const source = (
+  name: SearchSource,
+  state: SourceProgress["state"],
+): SourceProgress => ({
   source: name,
   state,
   elapsedMs: state === "failed" || state === "done" ? 25 : null,
@@ -40,16 +47,23 @@ describe("SearchProgress retry chips", () => {
   it("disables retry buttons while another source is still running", () => {
     const html = renderToStaticMarkup(
       <SearchProgress
-        run={run([source("soundcloud", "failed"), source("youtube", "running")])}
+        run={run([
+          source("soundcloud", "failed"),
+          source("youtube", "running"),
+        ])}
         onRetry={vi.fn()}
       />,
     );
 
-    expect(html).toMatch(/<button(?=[^>]*aria-label="Retry SoundCloud")(?=[^>]*disabled="")[^>]*>/);
+    expect(html).toMatch(
+      /<button(?=[^>]*aria-label="Retry SoundCloud")(?=[^>]*disabled="")[^>]*>/,
+    );
   });
 
   it("hides retry buttons when no retry action is provided", () => {
-    const html = renderToStaticMarkup(<SearchProgress run={run([source("soundcloud", "failed")])} />);
+    const html = renderToStaticMarkup(
+      <SearchProgress run={run([source("soundcloud", "failed")])} />,
+    );
     expect(html).not.toContain('aria-label="Retry SoundCloud"');
     expect(html).not.toContain(">Retry</button>");
   });

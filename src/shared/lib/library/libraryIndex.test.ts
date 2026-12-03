@@ -7,7 +7,9 @@ describe("albumStateFromTracks", () => {
     expect(albumStateFromTracks(["none", "none"])).toBe("none");
   });
   it("is downloaded when all tracks are owned", () => {
-    expect(albumStateFromTracks(["downloaded", "downloaded"])).toBe("downloaded");
+    expect(albumStateFromTracks(["downloaded", "downloaded"])).toBe(
+      "downloaded",
+    );
   });
   it("is partial when some tracks are owned", () => {
     expect(albumStateFromTracks(["downloaded", "none"])).toBe("partial");

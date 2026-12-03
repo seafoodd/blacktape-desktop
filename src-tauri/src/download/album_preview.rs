@@ -2,8 +2,8 @@
 //! downloading. Built on the same parsers the download uses (`parse_album`), so what is listed is what gets
 //! downloaded (`process_album_url` can download a subset of these tracks by url).
 
-use crate::platforms::soundcloud::download::SkippedTrack;
 use super::AlbumDownload;
+use crate::platforms::soundcloud::download::SkippedTrack;
 use crate::types::Platform;
 use serde::{Deserialize, Serialize};
 
@@ -141,21 +141,27 @@ pub fn total_duration(rows: &[AlbumTrackInfo]) -> Option<u64> {
 
 /// Fetches the preview of the album/set at `url`.
 pub async fn album_preview(platform: Platform, url: &str) -> Result<AlbumPreview, String> {
-    let (album, skipped, is_free_download) = crate::platforms::album_metadata(platform, url).await.map_err(|error| {
-        let source = match platform {
-            Platform::Bandcamp => "bandcamp", Platform::Youtube => "youtube",
-            Platform::Soundcloud => "soundcloud", Platform::Local => "local",
-        };
-        crate::telemetry::report_parser_failure(source, "album_preview", &error);
-        error
-    })?;
+    let (album, skipped, is_free_download) = crate::platforms::album_metadata(platform, url)
+        .await
+        .map_err(|error| {
+            let source = match platform {
+                Platform::Bandcamp => "bandcamp",
+                Platform::Youtube => "youtube",
+                Platform::Soundcloud => "soundcloud",
+                Platform::Local => "local",
+            };
+            crate::telemetry::report_parser_failure(source, "album_preview", &error);
+            error
+        })?;
     let mut preview = build_preview(platform, url, album, &skipped);
     preview.is_free_download = is_free_download;
     Ok(preview)
 }
 
 /// Converts a CanonicalRelease (with resolved track candidates) into an AlbumPreview for UI display.
-pub fn canonical_release_to_preview(release: crate::metadata::types::CanonicalRelease) -> AlbumPreview {
+pub fn canonical_release_to_preview(
+    release: crate::metadata::types::CanonicalRelease,
+) -> AlbumPreview {
     let mut tracks = Vec::new();
     let mut idx = 0;
     for disc in &release.discs {
@@ -263,7 +269,10 @@ mod tests {
         let preview = build_preview(
             Platform::Bandcamp,
             "https://a.bandcamp.com/album/x",
-            album(vec![track("One", "https://u/1", Some(1)), track("Two", "https://u/2", None)]),
+            album(vec![
+                track("One", "https://u/1", Some(1)),
+                track("Two", "https://u/2", None),
+            ]),
             &[],
         );
         assert_eq!(preview.title, "Album");
@@ -274,8 +283,15 @@ mod tests {
         assert_eq!(preview.tracks.len(), 2);
         assert_eq!(preview.tracks[0].index, 0);
         assert_eq!(preview.tracks[1].index, 1);
-        assert_eq!(preview.tracks[1].track_number, Some(2), "missing numbers fall back to the position");
-        assert!(preview.tracks.iter().all(|t| t.available && t.note.is_none()));
+        assert_eq!(
+            preview.tracks[1].track_number,
+            Some(2),
+            "missing numbers fall back to the position"
+        );
+        assert!(preview
+            .tracks
+            .iter()
+            .all(|t| t.available && t.note.is_none()));
     }
 
     #[test]
@@ -288,7 +304,10 @@ mod tests {
         let preview = build_preview(
             Platform::Soundcloud,
             "https://soundcloud.com/a/sets/b",
-            album(vec![track("One", "https://u/1", Some(1)), track("Three", "https://u/3", Some(3))]),
+            album(vec![
+                track("One", "https://u/1", Some(1)),
+                track("Three", "https://u/3", Some(3)),
+            ]),
             &skipped,
         );
         let titles: Vec<&str> = preview.tracks.iter().map(|t| t.title.as_str()).collect();
@@ -302,15 +321,29 @@ mod tests {
 
     #[test]
     fn skipped_position_beyond_the_end_is_appended() {
-        let skipped = vec![SkippedTrack { position: 9, title: "x".to_string(), reason: "r".to_string() }];
-        let preview = build_preview(Platform::Soundcloud, "u", album(vec![track("One", "https://u/1", Some(1))]), &skipped);
+        let skipped = vec![SkippedTrack {
+            position: 9,
+            title: "x".to_string(),
+            reason: "r".to_string(),
+        }];
+        let preview = build_preview(
+            Platform::Soundcloud,
+            "u",
+            album(vec![track("One", "https://u/1", Some(1))]),
+            &skipped,
+        );
         assert_eq!(preview.tracks.len(), 2);
         assert!(!preview.tracks[1].available);
     }
 
     #[test]
     fn serializes_snake_case() {
-        let preview = build_preview(Platform::Youtube, "u", album(vec![track("One", "https://u/1", Some(1))]), &[]);
+        let preview = build_preview(
+            Platform::Youtube,
+            "u",
+            album(vec![track("One", "https://u/1", Some(1))]),
+            &[],
+        );
         let json = serde_json::to_value(&preview).unwrap();
         assert_eq!(json["platform"], "youtube");
         assert!(json["tracks"][0].get("track_number").is_some());
@@ -318,7 +351,10 @@ mod tests {
     }
 
     fn timed(title: &str, url: &str, ms: Option<u64>) -> TrackDownload {
-        TrackDownload { duration_ms: ms, ..track(title, url, None) }
+        TrackDownload {
+            duration_ms: ms,
+            ..track(title, url, None)
+        }
     }
 
     #[test]
@@ -335,7 +371,11 @@ mod tests {
         );
         let durations: Vec<Option<u64>> = preview.tracks.iter().map(|t| t.duration_ms).collect();
         assert_eq!(durations, vec![Some(180_000), None, Some(61_500)]);
-        assert_eq!(preview.total_duration_ms, Some(241_500), "gaps are skipped, not counted as 0");
+        assert_eq!(
+            preview.total_duration_ms,
+            Some(241_500),
+            "gaps are skipped, not counted as 0"
+        );
     }
 
     #[test]
@@ -343,7 +383,10 @@ mod tests {
         let preview = build_preview(
             Platform::Youtube,
             "u",
-            album(vec![timed("One", "https://u/1", None), timed("Two", "https://u/2", None)]),
+            album(vec![
+                timed("One", "https://u/1", None),
+                timed("Two", "https://u/2", None),
+            ]),
             &[],
         );
         assert_eq!(preview.total_duration_ms, None);
@@ -352,7 +395,11 @@ mod tests {
 
     #[test]
     fn skipped_rows_have_no_duration_and_do_not_change_the_total() {
-        let skipped = vec![SkippedTrack { position: 1, title: "Go+".to_string(), reason: "preview".to_string() }];
+        let skipped = vec![SkippedTrack {
+            position: 1,
+            title: "Go+".to_string(),
+            reason: "preview".to_string(),
+        }];
         let preview = build_preview(
             Platform::Soundcloud,
             "u",
@@ -379,7 +426,10 @@ mod tests {
             candidates: Vec::new(),
             selected_candidate_idx: 0,
         };
-        assert_eq!(total_duration(&[row(Some(1)), row(None), row(Some(2))]), Some(3));
+        assert_eq!(
+            total_duration(&[row(Some(1)), row(None), row(Some(2))]),
+            Some(3)
+        );
     }
 
     #[test]
@@ -387,7 +437,10 @@ mod tests {
         let preview = build_preview(
             Platform::Bandcamp,
             "u",
-            album(vec![timed("One", "https://u/1", Some(90_000)), timed("Two", "https://u/2", None)]),
+            album(vec![
+                timed("One", "https://u/1", Some(90_000)),
+                timed("Two", "https://u/2", None),
+            ]),
             &[],
         );
         let json = serde_json::to_value(&preview).unwrap();
@@ -395,7 +448,12 @@ mod tests {
         assert_eq!(json["tracks"][0]["duration_ms"], 90_000);
         assert!(json["tracks"][1]["duration_ms"].is_null());
 
-        let empty = build_preview(Platform::Bandcamp, "u", album(vec![track("One", "https://u/1", None)]), &[]);
+        let empty = build_preview(
+            Platform::Bandcamp,
+            "u",
+            album(vec![track("One", "https://u/1", None)]),
+            &[],
+        );
         let json = serde_json::to_value(&empty).unwrap();
         assert!(json.get("total_duration_ms").is_some_and(|v| v.is_null()));
     }
@@ -419,7 +477,12 @@ mod tests {
         let mut a = album(vec![t1, t2]);
         a.album_artist = "Various Artists".to_string();
 
-        let preview = build_preview(Platform::Youtube, "https://music.youtube.com/browse/xxx", a, &[]);
+        let preview = build_preview(
+            Platform::Youtube,
+            "https://music.youtube.com/browse/xxx",
+            a,
+            &[],
+        );
         assert_eq!(preview.artist, "Various Artists");
         assert_eq!(preview.tracks[0].disc_number, Some(1));
         assert_eq!(preview.tracks[1].disc_number, Some(2));
@@ -494,12 +557,19 @@ mod tests {
         .expect("preview");
         println!(
             "{} - {} ({:?}) cover={:?} tracks={}",
-            preview.artist, preview.title, preview.year, preview.cover_url.is_some(), preview.tracks.len()
+            preview.artist,
+            preview.title,
+            preview.year,
+            preview.cover_url.is_some(),
+            preview.tracks.len()
         );
         for t in &preview.tracks {
             println!("  {:?} {} -> {}", t.track_number, t.title, t.url);
         }
         assert!(!preview.tracks.is_empty());
-        assert!(preview.tracks.iter().all(|t| t.available && t.url.starts_with("https://")));
+        assert!(preview
+            .tracks
+            .iter()
+            .all(|t| t.available && t.url.starts_with("https://")));
     }
 }

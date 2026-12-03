@@ -81,7 +81,11 @@ pub fn score_candidate(album_artist: &str, album: &str, item: &SearchSuggestion)
 }
 
 /// The best albums among `items`, best first, at most `MAX_CANDIDATES`, one per url.
-pub fn rank_candidates(album_artist: &str, album: &str, items: Vec<SearchSuggestion>) -> Vec<AlbumCandidate> {
+pub fn rank_candidates(
+    album_artist: &str,
+    album: &str,
+    items: Vec<SearchSuggestion>,
+) -> Vec<AlbumCandidate> {
     let mut seen = HashSet::new();
     let mut ranked: Vec<AlbumCandidate> = items
         .into_iter()
@@ -104,7 +108,11 @@ pub fn rank_candidates(album_artist: &str, album: &str, items: Vec<SearchSuggest
             })
         })
         .collect();
-    ranked.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+    ranked.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     ranked.truncate(MAX_CANDIDATES);
     ranked
 }
@@ -131,38 +139,79 @@ pub async fn find_album_candidates(
                 5,
                 Duration::from_secs(20),
             )
-            .await.map_err(|error| format!("MusicBrainz: {error}"))
+            .await
+            .map_err(|error| format!("MusicBrainz: {error}"))
         });
     }
 
     for platform in [Platform::Bandcamp, Platform::Youtube, Platform::Soundcloud] {
         let q = query.clone();
         tasks.spawn(async move {
-            use crate::search::progress::{with_deadline, dropdown_deadline, Source};
+            use crate::search::progress::{dropdown_deadline, with_deadline, Source};
             let (source, result) = match platform {
-                Platform::Bandcamp => (Source::Bandcamp, with_deadline(dropdown_deadline(Source::Bandcamp), crate::platforms::bandcamp::search::search(&q)).await),
-                Platform::Youtube => (Source::Youtube, with_deadline(dropdown_deadline(Source::Youtube), crate::search::search_youtube_with_fallback(&q)).await),
-                _ => (Source::Soundcloud, with_deadline(dropdown_deadline(Source::Soundcloud), crate::platforms::soundcloud::search::search_kind(&q, crate::platforms::soundcloud::search::SearchKind::Sets, 50, 0)).await.map(|page| page.items)),
+                Platform::Bandcamp => (
+                    Source::Bandcamp,
+                    with_deadline(
+                        dropdown_deadline(Source::Bandcamp),
+                        crate::platforms::bandcamp::search::search(&q),
+                    )
+                    .await,
+                ),
+                Platform::Youtube => (
+                    Source::Youtube,
+                    with_deadline(
+                        dropdown_deadline(Source::Youtube),
+                        crate::search::search_youtube_with_fallback(&q),
+                    )
+                    .await,
+                ),
+                _ => (
+                    Source::Soundcloud,
+                    with_deadline(
+                        dropdown_deadline(Source::Soundcloud),
+                        crate::platforms::soundcloud::search::search_kind(
+                            &q,
+                            crate::platforms::soundcloud::search::SearchKind::Sets,
+                            50,
+                            0,
+                        ),
+                    )
+                    .await
+                    .map(|page| page.items),
+                ),
             };
             result.map_err(|error| format!("{source:?}: {error}"))
         });
     }
     let (items, warnings) = collect_candidate_results(tasks).await?;
-    Ok(AlbumCandidateSearch { candidates: rank_candidates(&album_artist, &album, items), warnings })
+    Ok(AlbumCandidateSearch {
+        candidates: rank_candidates(&album_artist, &album, items),
+        warnings,
+    })
 }
 
-async fn collect_candidate_results(mut tasks: JoinSet<Result<Vec<SearchSuggestion>, String>>) -> Result<(Vec<SearchSuggestion>, Vec<String>), String> {
+async fn collect_candidate_results(
+    mut tasks: JoinSet<Result<Vec<SearchSuggestion>, String>>,
+) -> Result<(Vec<SearchSuggestion>, Vec<String>), String> {
     let mut items = Vec::new();
     let mut succeeded = false;
     let mut failures = Vec::new();
     while let Some(res) = tasks.join_next().await {
         match res {
-            Ok(Ok(found)) => { succeeded = true; items.extend(found); }
+            Ok(Ok(found)) => {
+                succeeded = true;
+                items.extend(found);
+            }
             Ok(Err(error)) => failures.push(error),
             Err(_) => failures.push("Candidate search task failed".into()),
         }
     }
-    if !succeeded && !failures.is_empty() { return Err(format!("Couldn't search for album sources. {}", failures.join("; "))); }
+    if !succeeded && !failures.is_empty() {
+        return Err(format!(
+            "Couldn't search for album sources. {}",
+            failures.join("; ")
+        ));
+    }
     Ok((items, failures))
 }
 
@@ -215,7 +264,10 @@ mod tests {
     #[test]
     fn similarity_equal_after_normalizing_is_one() {
         assert!(approx(similarity("Abbey Road", "abbey road"), 1.0));
-        assert!(approx(similarity("Abbey Road (Deluxe Edition)", "Abbey Road"), 1.0));
+        assert!(approx(
+            similarity("Abbey Road (Deluxe Edition)", "Abbey Road"),
+            1.0
+        ));
     }
 
     #[test]
@@ -241,14 +293,29 @@ mod tests {
     fn similarity_word_overlap_is_between_zero_and_one() {
         // Common {red, blue} out of union {red, blue, green, yellow}.
         let s = similarity("red blue green", "red blue yellow");
-        assert!(s > 0.0 && s < 1.0, "expected overlap strictly between 0 and 1, got {s}");
+        assert!(
+            s > 0.0 && s < 1.0,
+            "expected overlap strictly between 0 and 1, got {s}"
+        );
         assert!(approx(s, 0.5));
     }
 
     #[test]
     fn score_is_none_for_track_and_artist_items() {
-        let track = item(ItemType::Track, "Abbey Road", "The Beatles", "https://x/t", "");
-        let artist = item(ItemType::Artist, "The Beatles", "The Beatles", "https://x/a", "");
+        let track = item(
+            ItemType::Track,
+            "Abbey Road",
+            "The Beatles",
+            "https://x/t",
+            "",
+        );
+        let artist = item(
+            ItemType::Artist,
+            "The Beatles",
+            "The Beatles",
+            "https://x/a",
+            "",
+        );
         assert_eq!(score_candidate("The Beatles", "Abbey Road", &track), None);
         assert_eq!(score_candidate("The Beatles", "Abbey Road", &artist), None);
     }
@@ -262,7 +329,8 @@ mod tests {
     #[test]
     fn score_is_one_for_exact_title_and_artist() {
         let exact = album("Abbey Road", "The Beatles", "https://x/abbey");
-        let score = score_candidate("The Beatles", "Abbey Road", &exact).expect("exact match should score");
+        let score =
+            score_candidate("The Beatles", "Abbey Road", &exact).expect("exact match should score");
         assert!(approx(score, 1.0), "score was {score}");
     }
 
@@ -270,7 +338,8 @@ mod tests {
     fn score_is_some_for_same_title_with_different_artist() {
         // title 1.0 * 0.7 + artist 0.0 * 0.3 = 0.7, which passes both thresholds.
         let cover = album("Abbey Road", "Some Cover Band", "https://x/cover");
-        let score = score_candidate("The Beatles", "Abbey Road", &cover).expect("same title should still score");
+        let score = score_candidate("The Beatles", "Abbey Road", &cover)
+            .expect("same title should still score");
         assert!(approx(score, 0.7), "score was {score}");
     }
 
@@ -280,7 +349,13 @@ mod tests {
             album("Abbey Road Live", "The Beatles", "https://x/live"),
             album("Abbey Road", "The Beatles", "https://x/abbey"),
             album("Zebra", "The Beatles", "https://x/zebra"),
-            item(ItemType::Track, "Abbey Road", "The Beatles", "https://x/track", ""),
+            item(
+                ItemType::Track,
+                "Abbey Road",
+                "The Beatles",
+                "https://x/track",
+                "",
+            ),
             album("Abbey Road", "The Beatles", "https://x/abbey"),
             album("Abbey Road", "The Beatles", ""),
         ];
@@ -304,12 +379,30 @@ mod tests {
     #[test]
     fn rank_maps_empty_img_to_no_cover_url() {
         let items = vec![
-            item(ItemType::Album, "Abbey Road", "The Beatles", "https://x/none", ""),
-            item(ItemType::Album, "Abbey Road", "The Beatles", "https://x/some", "cover.jpg"),
+            item(
+                ItemType::Album,
+                "Abbey Road",
+                "The Beatles",
+                "https://x/none",
+                "",
+            ),
+            item(
+                ItemType::Album,
+                "Abbey Road",
+                "The Beatles",
+                "https://x/some",
+                "cover.jpg",
+            ),
         ];
         let ranked = rank_candidates("The Beatles", "Abbey Road", items);
-        let none = ranked.iter().find(|c| c.url == "https://x/none").expect("candidate kept");
-        let some = ranked.iter().find(|c| c.url == "https://x/some").expect("candidate kept");
+        let none = ranked
+            .iter()
+            .find(|c| c.url == "https://x/none")
+            .expect("candidate kept");
+        let some = ranked
+            .iter()
+            .find(|c| c.url == "https://x/some")
+            .expect("candidate kept");
         assert_eq!(none.cover_url, None);
         assert_eq!(some.cover_url.as_deref(), Some("cover.jpg"));
     }
@@ -317,7 +410,11 @@ mod tests {
     #[test]
     fn rank_prefers_canonical_musicbrainz_on_equal_match() {
         let items = vec![
-            album("Abbey Road", "The Beatles", "https://youtube.com/browse/MPRE_1"),
+            album(
+                "Abbey Road",
+                "The Beatles",
+                "https://youtube.com/browse/MPRE_1",
+            ),
             album("Abbey Road", "The Beatles", "canonical:rg:mb-abbey"),
         ];
         let ranked = rank_candidates("The Beatles", "Abbey Road", items);

@@ -21,7 +21,11 @@ fn state(id: &str) -> ActiveDownloadState {
     }
 }
 
-async fn torrent_fixture() -> (tempfile::TempDir, Arc<librqbit::Session>, Arc<librqbit::ManagedTorrent>) {
+async fn torrent_fixture() -> (
+    tempfile::TempDir,
+    Arc<librqbit::Session>,
+    Arc<librqbit::ManagedTorrent>,
+) {
     use librqbit::{AddTorrent, AddTorrentOptions, Session, SessionOptions};
 
     let directory = tempfile::tempdir().unwrap();
@@ -41,14 +45,18 @@ async fn torrent_fixture() -> (tempfile::TempDir, Arc<librqbit::Session>, Arc<li
 
     let mut metadata = b"d4:infod5:filesl".to_vec();
     for name in ["a.flac", "b.flac", "c.flac"] {
-        metadata.extend_from_slice(format!("d6:lengthi3e4:pathl{}:{}ee", name.len(), name).as_bytes());
+        metadata
+            .extend_from_slice(format!("d6:lengthi3e4:pathl{}:{}ee", name.len(), name).as_bytes());
     }
     metadata.extend_from_slice(b"e4:name5:album12:piece lengthi16384e6:pieces20:");
     metadata.extend_from_slice(&[0; 20]);
     metadata.extend_from_slice(b"ee");
 
     let handle = session
-        .add_torrent(AddTorrent::from_bytes(metadata), Some(AddTorrentOptions::default()))
+        .add_torrent(
+            AddTorrent::from_bytes(metadata),
+            Some(AddTorrentOptions::default()),
+        )
         .await
         .unwrap()
         .into_handle()
@@ -65,16 +73,31 @@ fn track_to_file() -> HashMap<usize, usize> {
 async fn cancellation_before_torrent_registration_is_applied_to_new_selection() {
     let (_directory, session, handle) = torrent_fixture().await;
     let registry = TaskRegistry::default();
-    registry.register_task(state("cancel-before-register")).await;
-    assert_eq!(registry.cancel_track("cancel-before-register", 0).await, CancelTrackOutcome::Cancelled);
+    registry
+        .register_task(state("cancel-before-register"))
+        .await;
+    assert_eq!(
+        registry.cancel_track("cancel-before-register", 0).await,
+        CancelTrackOutcome::Cancelled
+    );
 
     registry
-        .register_torrent_selection("cancel-before-register", session.clone(), handle.clone(), track_to_file())
+        .register_torrent_selection(
+            "cancel-before-register",
+            session.clone(),
+            handle.clone(),
+            track_to_file(),
+        )
         .await;
 
     let mut selected = handle.only_files().unwrap();
     selected.sort_unstable();
-    assert_eq!(selected.into_iter().collect::<std::collections::HashSet<_>>(), [1, 2].into());
+    assert_eq!(
+        selected
+            .into_iter()
+            .collect::<std::collections::HashSet<_>>(),
+        [1, 2].into()
+    );
     session.stop().await;
 }
 
@@ -84,12 +107,22 @@ async fn concurrent_cancellations_cannot_be_overwritten_by_stale_file_selection(
     let registry = TaskRegistry::default();
     registry.register_task(state("concurrent-cancel")).await;
     registry
-        .register_torrent_selection("concurrent-cancel", session.clone(), handle.clone(), track_to_file())
+        .register_torrent_selection(
+            "concurrent-cancel",
+            session.clone(),
+            handle.clone(),
+            track_to_file(),
+        )
         .await;
 
     let sync_lock = {
         let tasks = registry.tasks.lock().await;
-        Arc::clone(&tasks.get("concurrent-cancel").unwrap().torrent_selection_sync)
+        Arc::clone(
+            &tasks
+                .get("concurrent-cancel")
+                .unwrap()
+                .torrent_selection_sync,
+        )
     };
     let guard = sync_lock.lock().await;
     let first = tokio::spawn({
@@ -116,6 +149,11 @@ async fn concurrent_cancellations_cannot_be_overwritten_by_stale_file_selection(
     assert_eq!(second.await.unwrap(), CancelTrackOutcome::Cancelled);
     let mut selected = handle.only_files().unwrap();
     selected.sort_unstable();
-    assert_eq!(selected.into_iter().collect::<std::collections::HashSet<_>>(), [2].into());
+    assert_eq!(
+        selected
+            .into_iter()
+            .collect::<std::collections::HashSet<_>>(),
+        [2].into()
+    );
     session.stop().await;
 }

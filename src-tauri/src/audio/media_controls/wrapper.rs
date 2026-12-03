@@ -22,7 +22,9 @@ pub struct MediaControls {
 impl MediaControls {
     pub fn new(window: &WebviewWindow, app_handle: AppHandle) -> Self {
         match Self::create(window, app_handle) {
-            Ok(controls) => Self { controls: Some(controls) },
+            Ok(controls) => Self {
+                controls: Some(controls),
+            },
             Err(e) => {
                 tracing::warn!("Media controls unavailable, continuing without them: {e}");
                 Self { controls: None }
@@ -30,14 +32,22 @@ impl MediaControls {
         }
     }
 
-    fn create(window: &WebviewWindow, app_handle: AppHandle) -> Result<SouvlakiMediaControls, String> {
+    fn create(
+        window: &WebviewWindow,
+        app_handle: AppHandle,
+    ) -> Result<SouvlakiMediaControls, String> {
         #[cfg(not(target_os = "windows"))]
         let hwnd = {
             let _ = window;
             None
         };
         #[cfg(target_os = "windows")]
-        let hwnd = Some(window.hwnd().map_err(|e| format!("no window handle: {e}"))?.0);
+        let hwnd = Some(
+            window
+                .hwnd()
+                .map_err(|e| format!("no window handle: {e}"))?
+                .0,
+        );
 
         let config = PlatformConfig {
             dbus_name: "blacktape",
@@ -59,7 +69,9 @@ impl MediaControls {
                 let _ = app_handle.emit(name, ());
             })
             .map_err(|e| format!("{e:?}"))?;
-        controls.set_playback(MediaPlayback::Stopped).map_err(|e| format!("{e:?}"))?;
+        controls
+            .set_playback(MediaPlayback::Stopped)
+            .map_err(|e| format!("{e:?}"))?;
         Ok(controls)
     }
 
@@ -72,11 +84,15 @@ impl MediaControls {
     }
 
     pub fn set_playing(&mut self, position: Duration) {
-        self.set_playback(MediaPlayback::Playing { progress: Some(MediaPosition(position)) });
+        self.set_playback(MediaPlayback::Playing {
+            progress: Some(MediaPosition(position)),
+        });
     }
 
     pub fn set_paused(&mut self, position: Duration) {
-        self.set_playback(MediaPlayback::Paused { progress: Some(MediaPosition(position)) });
+        self.set_playback(MediaPlayback::Paused {
+            progress: Some(MediaPosition(position)),
+        });
     }
 
     pub fn set_stopped(&mut self) {

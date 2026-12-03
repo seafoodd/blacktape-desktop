@@ -1,6 +1,9 @@
 use super::{cache::cached_source, progress::Source, SearchSuggestion, SourceResults};
-use crate::{search::ItemType, types::Platform, library_index::sources::TtlCache};
-use std::{sync::Mutex, time::{Duration, Instant}};
+use crate::{library_index::sources::TtlCache, search::ItemType, types::Platform};
+use std::{
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 
 fn source_results(name: &str, complete: bool) -> SourceResults {
     SourceResults {
@@ -59,7 +62,10 @@ async fn only_complete_successes_are_cached_and_keys_are_source_specific() {
     })
     .await
     .unwrap();
-    assert!(!request_polled, "fresh cached result should skip the request");
+    assert!(
+        !request_polled,
+        "fresh cached result should skip the request"
+    );
     assert_eq!(hit.items[0].name, "complete");
 
     let other_source = cached_source(&cache, Source::Bandcamp, "radiohead", now, async {

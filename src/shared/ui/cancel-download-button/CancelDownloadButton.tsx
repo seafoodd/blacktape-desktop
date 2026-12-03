@@ -9,7 +9,11 @@ type Props =
   | { taskId: string; trackIndex?: number; taskIds?: never }
   | { taskIds: readonly string[]; taskId?: never; trackIndex?: never };
 
-export const CancelDownloadButton = ({ taskId, trackIndex, taskIds }: Props) => {
+export const CancelDownloadButton = ({
+  taskId,
+  trackIndex,
+  taskIds,
+}: Props) => {
   const active = useDownloadStore((state) => state.activeDownloads);
   const cancellingTracks = useDownloadStore((state) => state.cancellingTracks);
   const tasks = [...new Set(taskIds ?? [taskId])].flatMap((id) => {
@@ -27,7 +31,9 @@ export const CancelDownloadButton = ({ taskId, trackIndex, taskIds }: Props) => 
   const pending = isTrackCancel
     ? Boolean(cancellingTracks[`${task.id}:${trackIndex}`])
     : tasks.some((t) => t.cancelling);
-  const label = pending ? "Cancelling download…" : `Cancel ${tasks.length > 1 ? "downloads for" : "download of"} ${title}`;
+  const label = pending
+    ? "Cancelling download…"
+    : `Cancel ${tasks.length > 1 ? "downloads for" : "download of"} ${title}`;
 
   return (
     <button
@@ -37,12 +43,18 @@ export const CancelDownloadButton = ({ taskId, trackIndex, taskIds }: Props) => 
       aria-label={label}
       aria-busy={pending || undefined}
       disabled={pending}
-      onMouseDown={(event) => { event.preventDefault(); event.stopPropagation(); }}
+      onMouseDown={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
       onDoubleClick={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.stopPropagation();
         if (isTrackCancel) {
-          void useDownloadStore.getState().cancelTrackDownload(task.id, trackIndex).catch(() => {});
+          void useDownloadStore
+            .getState()
+            .cancelTrackDownload(task.id, trackIndex)
+            .catch(() => {});
           return;
         }
         useModalStore.getState().openModal(
@@ -51,13 +63,21 @@ export const CancelDownloadButton = ({ taskId, trackIndex, taskIds }: Props) => 
             artist={task.artistName}
             taskCount={tasks.length}
             onConfirm={async () => {
-              await Promise.all(tasks.map((task) => useDownloadStore.getState().cancelDownload(task.id)));
+              await Promise.all(
+                tasks.map((task) =>
+                  useDownloadStore.getState().cancelDownload(task.id),
+                ),
+              );
             }}
           />,
         );
       }}
     >
-      {pending ? <span className={styles.spinner} aria-hidden="true" /> : <MdClose size={18} />}
+      {pending ? (
+        <span className={styles.spinner} aria-hidden="true" />
+      ) : (
+        <MdClose size={18} />
+      )}
     </button>
   );
 };

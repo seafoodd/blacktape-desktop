@@ -31,17 +31,23 @@ describe("urlKey", () => {
 
   it("keys youtube watch, music.youtube watch, youtu.be and shorts urls by video id", () => {
     expect(urlKey("https://www.youtube.com/watch?v=AbC123")).toBe("yt:AbC123");
-    expect(urlKey("https://music.youtube.com/watch?v=AbC123")).toBe("yt:AbC123");
+    expect(urlKey("https://music.youtube.com/watch?v=AbC123")).toBe(
+      "yt:AbC123",
+    );
     expect(urlKey("https://youtu.be/AbC123")).toBe("yt:AbC123");
     expect(urlKey("https://www.youtube.com/shorts/AbC123")).toBe("yt:AbC123");
   });
 
   it("keeps the youtube id case-sensitive", () => {
-    expect(urlKey("https://youtu.be/AbC123")).not.toBe(urlKey("https://youtu.be/abc123"));
+    expect(urlKey("https://youtu.be/AbC123")).not.toBe(
+      urlKey("https://youtu.be/abc123"),
+    );
   });
 
   it("gives different keys for different youtube ids", () => {
-    expect(urlKey("https://youtu.be/AAAAAAAAAAA")).not.toBe(urlKey("https://youtu.be/BBBBBBBBBBB"));
+    expect(urlKey("https://youtu.be/AAAAAAAAAAA")).not.toBe(
+      urlKey("https://youtu.be/BBBBBBBBBBB"),
+    );
   });
 
   it("gives different keys for two different bandcamp tracks", () => {
@@ -51,12 +57,24 @@ describe("urlKey", () => {
   });
 
   it("sameUrl is true for equivalent urls", () => {
-    expect(sameUrl("https://www.example.com/Path/?a=1#x", "example.com/path")).toBe(true);
-    expect(sameUrl("https://youtu.be/AbC123", "https://www.youtube.com/watch?v=AbC123")).toBe(true);
+    expect(
+      sameUrl("https://www.example.com/Path/?a=1#x", "example.com/path"),
+    ).toBe(true);
+    expect(
+      sameUrl(
+        "https://youtu.be/AbC123",
+        "https://www.youtube.com/watch?v=AbC123",
+      ),
+    ).toBe(true);
   });
 
   it("sameUrl is false for different urls", () => {
-    expect(sameUrl("https://artist.bandcamp.com/track/one", "https://artist.bandcamp.com/track/two")).toBe(false);
+    expect(
+      sameUrl(
+        "https://artist.bandcamp.com/track/one",
+        "https://artist.bandcamp.com/track/two",
+      ),
+    ).toBe(false);
   });
 
   it("sameUrl is false when either side is empty", () => {
@@ -70,7 +88,12 @@ describe("urlKey", () => {
       "canonical:rg:87f1a316-510f-36c3-9f2c-38230b0e56e0",
     );
     expect(sameUrl("canonical:rg:abc", "canonical:rg:ABC")).toBe(true);
-    expect(sameUrl("canonical:https://music.youtube.com/watch?v=AbC123", "https://youtu.be/AbC123")).toBe(true);
+    expect(
+      sameUrl(
+        "canonical:https://music.youtube.com/watch?v=AbC123",
+        "https://youtu.be/AbC123",
+      ),
+    ).toBe(true);
     expect(sameUrl("resolve:song:42", "resolve:song:42")).toBe(true);
     expect(sameUrl("synth:youtube:123", "synth:youtube:123")).toBe(true);
   });

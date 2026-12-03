@@ -249,6 +249,8 @@ describe("selectGroup", () => {
 
     const plainForward = selectGroup(state([], null), [2, 3, 4], false);
     const plainReversed = selectGroup(state([], null), [4, 3, 2], false);
-    expect(sorted(plainForward.selected)).toEqual(sorted(plainReversed.selected));
+    expect(sorted(plainForward.selected)).toEqual(
+      sorted(plainReversed.selected),
+    );
   });
 });

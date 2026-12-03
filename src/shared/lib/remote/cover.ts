@@ -10,7 +10,9 @@ import { convertFileSrc } from "@tauri-apps/api/core";
  * URLs pass through.
  */
 export function coverSrc(path: string, cssPx?: number): string {
-  const px = cssPx ? Math.ceil(cssPx * (window.devicePixelRatio || 1)) : undefined;
+  const px = cssPx
+    ? Math.ceil(cssPx * (window.devicePixelRatio || 1))
+    : undefined;
   if (/^https?:\/\//i.test(path)) return px ? sizedRemoteCover(path, px) : path;
   if (!px) return convertFileSrc(path);
   return `${convertFileSrc(path, "thumb")}?s=${px}`;
@@ -27,7 +29,8 @@ const BANDCAMP_SIZES: ReadonlyArray<readonly [number, number]> = [
   [1200, 10],
 ];
 
-const BANDCAMP_ART = /^(https?:\/\/f\d*\.bcbits\.com\/img\/a\d+)_\d+\.(?:jpe?g|png)(?=$|[?#])/i;
+const BANDCAMP_ART =
+  /^(https?:\/\/f\d*\.bcbits\.com\/img\/a\d+)_\d+\.(?:jpe?g|png)(?=$|[?#])/i;
 const GOOGLE_IMAGE = /^https?:\/\/(?:lh\d+|yt\d+)\.googleusercontent\.com\//i;
 const GOOGLE_SIZE = /=w\d+-h\d+/;
 
@@ -38,7 +41,8 @@ const GOOGLE_SIZE = /=w\d+-h\d+/;
 export function sizedRemoteCover(url: string, px: number): string {
   const bandcamp = url.match(BANDCAMP_ART);
   if (bandcamp) {
-    const format = (BANDCAMP_SIZES.find(([side]) => side >= px) ?? BANDCAMP_SIZES[BANDCAMP_SIZES.length - 1])[1];
+    const format = (BANDCAMP_SIZES.find(([side]) => side >= px) ??
+      BANDCAMP_SIZES[BANDCAMP_SIZES.length - 1])[1];
     return `${bandcamp[1]}_${format}.jpg${url.slice(bandcamp[0].length)}`;
   }
   if (GOOGLE_IMAGE.test(url) && GOOGLE_SIZE.test(url)) {

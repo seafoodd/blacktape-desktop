@@ -385,7 +385,9 @@ const SongGridRow = ({
     onOpenMenu(index, { x: rect.left, y: rect.bottom + 4 });
   };
 
-  const songCoverSrc = song.cover_url ? coverSrc(song.cover_url, 48) : undefined;
+  const songCoverSrc = song.cover_url
+    ? coverSrc(song.cover_url, 48)
+    : undefined;
 
   const isTopTarget =
     dropTarget?.index === index && dropTarget.position === "top";

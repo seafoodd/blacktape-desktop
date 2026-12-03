@@ -61,12 +61,18 @@ describe("favoritesStore", () => {
   });
 
   it("fetches favorite songs and syncs favorite ids", async () => {
-    vi.mocked(audioApi.getFavoriteSongs).mockResolvedValue([mockSong, mockSong2]);
+    vi.mocked(audioApi.getFavoriteSongs).mockResolvedValue([
+      mockSong,
+      mockSong2,
+    ]);
 
     await useFavoritesStore.getState().fetchFavoriteSongs();
 
     expect(audioApi.getFavoriteSongs).toHaveBeenCalledTimes(1);
-    expect(useFavoritesStore.getState().favoriteSongs).toEqual([mockSong, mockSong2]);
+    expect(useFavoritesStore.getState().favoriteSongs).toEqual([
+      mockSong,
+      mockSong2,
+    ]);
     expect(useFavoritesStore.getState().favoriteIds).toEqual(new Set([1, 2]));
   });
 
@@ -106,7 +112,9 @@ describe("favoritesStore", () => {
 
     vi.mocked(audioApi.toggleFavorite).mockRejectedValue(new Error("DB error"));
 
-    await expect(useFavoritesStore.getState().toggleFavorite(1)).rejects.toThrow("DB error");
+    await expect(
+      useFavoritesStore.getState().toggleFavorite(1),
+    ).rejects.toThrow("DB error");
 
     expect(useFavoritesStore.getState().isFavorite(1)).toBe(true);
     expect(useFavoritesStore.getState().favoriteSongs).toEqual([mockSong]);
@@ -115,7 +123,10 @@ describe("favoritesStore", () => {
   it("adds multiple favorites and refreshes state", async () => {
     vi.mocked(audioApi.addFavorites).mockResolvedValue(undefined);
     vi.mocked(audioApi.getFavoriteIds).mockResolvedValue([1, 2]);
-    vi.mocked(audioApi.getFavoriteSongs).mockResolvedValue([mockSong, mockSong2]);
+    vi.mocked(audioApi.getFavoriteSongs).mockResolvedValue([
+      mockSong,
+      mockSong2,
+    ]);
 
     await useFavoritesStore.getState().addFavorites([1, 2]);
 
@@ -139,7 +150,9 @@ describe("favoritesStore", () => {
   it("evaluates favorite selector safely for null, undefined, or song", () => {
     useFavoritesStore.setState({ favoriteIds: new Set([1]) });
     const isFavorite = (currentSong: { id: number } | null | undefined) =>
-      currentSong ? useFavoritesStore.getState().favoriteIds.has(currentSong.id) : false;
+      currentSong
+        ? useFavoritesStore.getState().favoriteIds.has(currentSong.id)
+        : false;
 
     expect(isFavorite(null)).toBe(false);
     expect(isFavorite(undefined)).toBe(false);

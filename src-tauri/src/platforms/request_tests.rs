@@ -35,7 +35,10 @@ async fn response_server(responses: Vec<&'static [u8]>) -> (String, JoinHandle<(
 }
 
 fn loopback_client() -> reqwest::Client {
-    reqwest::Client::builder().no_proxy().build().expect("client should build")
+    reqwest::Client::builder()
+        .no_proxy()
+        .build()
+        .expect("client should build")
 }
 
 #[tokio::test]
@@ -46,13 +49,9 @@ async fn request_bytes_retries_503_and_returns_success_body() {
     ])
     .await;
     let client = loopback_client();
-    let body = request_bytes(
-        || client.get(&url),
-        Duration::from_secs(3),
-        64,
-    )
-    .await
-    .expect("second successful response should be returned");
+    let body = request_bytes(|| client.get(&url), Duration::from_secs(3), 64)
+        .await
+        .expect("second successful response should be returned");
 
     timeout(Duration::from_secs(2), server)
         .await
@@ -68,13 +67,9 @@ async fn request_bytes_returns_404_without_retrying() {
     ])
     .await;
     let client = loopback_client();
-    let error = request_bytes(
-        || client.get(&url),
-        Duration::from_secs(3),
-        64,
-    )
-    .await
-    .expect_err("404 should fail");
+    let error = request_bytes(|| client.get(&url), Duration::from_secs(3), 64)
+        .await
+        .expect_err("404 should fail");
 
     timeout(Duration::from_secs(2), server)
         .await

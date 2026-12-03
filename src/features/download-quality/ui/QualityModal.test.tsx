@@ -1,10 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isValidElement, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ItemType, type StartDownloadParams } from "@/shared/store/libraryStore.ts";
+import {
+  ItemType,
+  type StartDownloadParams,
+} from "@/shared/store/libraryStore.ts";
 import { useDownloadStore } from "@/shared/store/downloadStore.ts";
 import { useModalStore } from "@/shared/store/modalStore.ts";
-import { openQualityMenu, submitQualityDownload } from "@/features/download-quality/ui/QualityModal.tsx";
+import {
+  openQualityMenu,
+  submitQualityDownload,
+} from "@/features/download-quality/ui/QualityModal.tsx";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(async () => undefined),
@@ -29,15 +35,28 @@ describe("quality selection submission", () => {
   it.each(["source:torrent:lossless", "best"])(
     "keeps the source-match confirmation open and starts %s after confirmation",
     (format) => {
-      const start = vi.fn((selectedFormat?: string, overrides?: StartDownloadParams["overrides"]) => {
-        const { openModal, closeModal } = useModalStore.getState();
-        openModal(
-          <button onClick={() => {
-            closeModal();
-            void useDownloadStore.getState().startDownload({ ...album, format: selectedFormat, overrides });
-          }}>Download anyway</button>,
-        );
-      });
+      const start = vi.fn(
+        (
+          selectedFormat?: string,
+          overrides?: StartDownloadParams["overrides"],
+        ) => {
+          const { openModal, closeModal } = useModalStore.getState();
+          openModal(
+            <button
+              onClick={() => {
+                closeModal();
+                void useDownloadStore.getState().startDownload({
+                  ...album,
+                  format: selectedFormat,
+                  overrides,
+                });
+              }}
+            >
+              Download anyway
+            </button>,
+          );
+        },
+      );
       openQualityMenu(album, { start });
 
       submitQualityDownload({ ...album, format }, { start });
@@ -48,15 +67,23 @@ describe("quality selection submission", () => {
       expect(start).toHaveBeenCalledWith(format, album.overrides);
       expect(invoke).not.toHaveBeenCalled();
       expect(isValidElement(content)).toBe(true);
-      const warning = content as ReactElement<{ children: string; onClick: () => void }>;
+      const warning = content as ReactElement<{
+        children: string;
+        onClick: () => void;
+      }>;
       expect(warning.props.children).toBe("Download anyway");
 
       warning.props.onClick();
 
       expect(useModalStore.getState().isOpen).toBe(false);
-      expect(invoke).toHaveBeenCalledExactlyOnceWith("download", expect.objectContaining({
-        url: album.url, format, overrides: album.overrides,
-      }));
+      expect(invoke).toHaveBeenCalledExactlyOnceWith(
+        "download",
+        expect.objectContaining({
+          url: album.url,
+          format,
+          overrides: album.overrides,
+        }),
+      );
     },
   );
 
@@ -67,7 +94,10 @@ describe("quality selection submission", () => {
     submitQualityDownload({ ...album, format: "best" }, { onStarted });
 
     expect(useModalStore.getState().isOpen).toBe(false);
-    expect(invoke).toHaveBeenCalledExactlyOnceWith("download", expect.objectContaining({ url: album.url, format: "best" }));
+    expect(invoke).toHaveBeenCalledExactlyOnceWith(
+      "download",
+      expect.objectContaining({ url: album.url, format: "best" }),
+    );
     expect(onStarted).toHaveBeenCalledOnce();
   });
 });

@@ -55,7 +55,9 @@ export interface MissingTracks {
 }
 
 /** Library state of track urls. The answer is keyed by the url exactly as sent. */
-export const getDownloadStatus = (items: RemoteRef[]): Promise<Record<string, DownloadState>> =>
+export const getDownloadStatus = (
+  items: RemoteRef[],
+): Promise<Record<string, DownloadState>> =>
   invoke<Record<string, DownloadState>>("get_download_status", { items });
 
 /** Local library song metadata matching a remote track ref. */
@@ -66,11 +68,17 @@ export interface LibraryTrackDetails {
 }
 
 /** Local library song IDs and stored quality metadata matching remote track refs. Keyed by `item.url` as sent. */
-export const getLibraryTrackDetails = (items: RemoteRef[]): Promise<Record<string, LibraryTrackDetails>> =>
-  invoke<Record<string, LibraryTrackDetails>>("get_library_track_details", { items });
+export const getLibraryTrackDetails = (
+  items: RemoteRef[],
+): Promise<Record<string, LibraryTrackDetails>> =>
+  invoke<Record<string, LibraryTrackDetails>>("get_library_track_details", {
+    items,
+  });
 
 /** Library state of album urls (from the albums the app downloaded before). Keyed by the url as sent. */
-export const getAlbumStatus = (items: RemoteRef[]): Promise<Record<string, AlbumStatus>> =>
+export const getAlbumStatus = (
+  items: RemoteRef[],
+): Promise<Record<string, AlbumStatus>> =>
   invoke<Record<string, AlbumStatus>>("get_album_status", { items });
 
 /** Where the library keeps an album downloaded from a platform page. */
@@ -84,7 +92,9 @@ export const getLibraryAlbum = (url: string): Promise<LibraryAlbumRef | null> =>
   invoke<LibraryAlbumRef | null>("get_library_album", { url });
 
 /** Sources of the albums of an artist (one call per opened artist page). */
-export const getArtistAlbumSources = (albumArtist: string): Promise<LibraryAlbumSource[]> =>
+export const getArtistAlbumSources = (
+  albumArtist: string,
+): Promise<LibraryAlbumSource[]> =>
   invoke<LibraryAlbumSource[]>("get_artist_album_sources", { albumArtist });
 
 /** Missing tracks of a library album; null when the album has no source. `refresh` re-reads the platform. */
@@ -93,7 +103,11 @@ export const getMissingTracks = (
   album: string,
   refresh = false,
 ): Promise<MissingTracks | null> =>
-  invoke<MissingTracks | null>("get_missing_tracks", { albumArtist, album, refresh });
+  invoke<MissingTracks | null>("get_missing_tracks", {
+    albumArtist,
+    album,
+    refresh,
+  });
 
 /** A platform album that may be the library album (best match first). Mirrors `library_index/candidates.rs`. */
 export interface AlbumCandidate {
@@ -112,7 +126,10 @@ export interface AlbumCandidateSearch {
   warnings: string[];
 }
 
-export const findAlbumCandidates = (albumArtist: string, album: string): Promise<AlbumCandidateSearch> =>
+export const findAlbumCandidates = (
+  albumArtist: string,
+  album: string,
+): Promise<AlbumCandidateSearch> =>
   invoke<AlbumCandidateSearch>("find_album_candidates", { albumArtist, album });
 
 /** Links the library album to the platform album at `url` (stores its track list as the album's source). */
@@ -121,14 +138,19 @@ export const linkAlbumSource = (
   album: string,
   platform: Platform,
   url: string,
-): Promise<void> => invoke<void>("link_album_source", { albumArtist, album, platform, url });
+): Promise<void> =>
+  invoke<void>("link_album_source", { albumArtist, album, platform, url });
 
 /** Removes the link of the library album to its platform album (it can be linked again afterwards). */
-export const unlinkAlbumSource = (albumArtist: string, album: string): Promise<void> =>
-  invoke<void>("unlink_album_source", { albumArtist, album });
+export const unlinkAlbumSource = (
+  albumArtist: string,
+  album: string,
+): Promise<void> => invoke<void>("unlink_album_source", { albumArtist, album });
 
 /** none / partial / downloaded from the states of an album's tracks. No tracks -> "none". Pure. */
-export function albumStateFromTracks(states: readonly DownloadState[]): DownloadState {
+export function albumStateFromTracks(
+  states: readonly DownloadState[],
+): DownloadState {
   if (states.length === 0) return "none";
   const owned = states.filter((s) => s === "downloaded").length;
   if (owned === 0) return "none";

@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
   getRuTrackerStatus,
@@ -27,7 +33,9 @@ export function TorrentIndexerSettings() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
-  const [checks, setChecks] = useState<Partial<Record<TorrentIndexer["id"], string>>>({});
+  const [checks, setChecks] = useState<
+    Partial<Record<TorrentIndexer["id"], string>>
+  >({});
   const [testing, setTesting] = useState<TorrentIndexer["id"]>();
 
   const [showRuForm, setShowRuForm] = useState(false);
@@ -46,12 +54,20 @@ export function TorrentIndexerSettings() {
   const browserActive = useRef(false);
 
   useEffect(() => {
-    if (!signingIn && !openingBrowser && !waitingForBrowser) { setSlowLogin(false); return; }
+    if (!signingIn && !openingBrowser && !waitingForBrowser) {
+      setSlowLogin(false);
+      return;
+    }
     const timer = window.setTimeout(() => setSlowLogin(true), 8000);
     return () => window.clearTimeout(timer);
   }, [signingIn, openingBrowser, waitingForBrowser]);
 
-  useEffect(() => () => { loginAttempt.current += 1; }, []);
+  useEffect(
+    () => () => {
+      loginAttempt.current += 1;
+    },
+    [],
+  );
 
   const refresh = useCallback(async () => {
     const [nextIndexers, nextStatus] = await Promise.all([
@@ -67,7 +83,9 @@ export function TorrentIndexerSettings() {
     refresh().catch((reason) => {
       if (current) setError(String(reason));
     });
-    return () => { current = false; };
+    return () => {
+      current = false;
+    };
   }, [loadAttempt, refresh]);
 
   useEffect(() => {
@@ -101,7 +119,9 @@ export function TorrentIndexerSettings() {
     ]);
     return () => {
       disposed = true;
-      void unlistenPromise.then((unlisteners) => unlisteners.forEach((fn) => fn()));
+      void unlistenPromise.then((unlisteners) =>
+        unlisteners.forEach((fn) => fn()),
+      );
     };
   }, [refresh]);
 
@@ -225,7 +245,11 @@ export function TorrentIndexerSettings() {
     setRuError(undefined);
     try {
       await signOutRuTracker();
-      setRuStatus({ signedIn: false, username: null, hasSavedCredentials: false });
+      setRuStatus({
+        signedIn: false,
+        username: null,
+        hasSavedCredentials: false,
+      });
       setChecks((prev) => ({ ...prev, ru_tracker: undefined }));
       setRuPassword("");
       await refresh();
@@ -243,7 +267,9 @@ export function TorrentIndexerSettings() {
     if (check) return check;
     if (indexer.id === "ru_tracker") {
       if (ruStatus?.signedIn) {
-        return ruStatus.username ? `Signed in as ${ruStatus.username}` : "Signed in";
+        return ruStatus.username
+          ? `Signed in as ${ruStatus.username}`
+          : "Signed in";
       }
       return "Requires a RuTracker account";
     }
@@ -251,59 +277,90 @@ export function TorrentIndexerSettings() {
   }
 
   return (
-    <section className={styles.section} aria-labelledby="torrent-indexer-heading">
+    <section
+      className={styles.section}
+      aria-labelledby="torrent-indexer-heading"
+    >
       <h2 id="torrent-indexer-heading">Torrent indexers</h2>
       {error && <p role="alert">{error}</p>}
-      {!indexers && (error ? (
-        <button className={styles.actionButton} type="button" onClick={() => {
-          setError(undefined);
-          setLoadAttempt((attempt) => attempt + 1);
-        }}>Retry</button>
-      ) : <p role="status" className={styles.mutedText}>Loading indexers…</p>)}
-      {indexers?.every((indexer) => !indexer.enabled) &&
-        <p className={styles.mutedText}>Torrent discovery is off.</p>}
+      {!indexers &&
+        (error ? (
+          <button
+            className={styles.actionButton}
+            type="button"
+            onClick={() => {
+              setError(undefined);
+              setLoadAttempt((attempt) => attempt + 1);
+            }}
+          >
+            Retry
+          </button>
+        ) : (
+          <p role="status" className={styles.mutedText}>
+            Loading indexers…
+          </p>
+        ))}
+      {indexers?.every((indexer) => !indexer.enabled) && (
+        <p className={styles.mutedText}>Torrent discovery is off.</p>
+      )}
       {indexers?.map((indexer) => {
         const isRuTracker = indexer.id === "ru_tracker";
         const signedIn = isRuTracker && Boolean(ruStatus?.signedIn);
         return (
-          <div key={indexer.id} className={isRuTracker ? styles.indexerCard : styles.settingRow}>
-            <div className={isRuTracker ? styles.indexerHeader : styles.libraryInfo} style={isRuTracker ? undefined : { display: "contents" }}>
+          <div
+            key={indexer.id}
+            className={isRuTracker ? styles.indexerCard : styles.settingRow}
+          >
+            <div
+              className={
+                isRuTracker ? styles.indexerHeader : styles.libraryInfo
+              }
+              style={isRuTracker ? undefined : { display: "contents" }}
+            >
               <div className={styles.libraryInfo}>
-                <label htmlFor={`torrent-indexer-${indexer.id}`}>{indexer.name}</label>
+                <label htmlFor={`torrent-indexer-${indexer.id}`}>
+                  {indexer.name}
+                </label>
                 <span className={styles.mutedText} role="status">
                   {subtitleFor(indexer)}
                 </span>
               </div>
               <div className={styles.indexerActions}>
-                {isRuTracker && (signedIn ? (
-                  <button
-                    className={styles.actionButton}
-                    type="button"
-                    disabled={signingOut || testing !== undefined}
-                    onClick={() => void handleSignOut()}
-                  >
-                    {signingOut ? "Signing out…" : "Sign out"}
-                  </button>
-                ) : (
-                  <button
-                    className={styles.actionButton}
-                    type="button"
-                    disabled={cancelling}
-                    onClick={() => {
-                      if (showRuForm) { void cancelSignIn(); return; }
-                      setShowRuForm((open) => !open);
-                      setRuError(undefined);
-                    }}
-                  >
-                    {showRuForm ? "Cancel" : "Sign in"}
-                  </button>
-                ))}
+                {isRuTracker &&
+                  (signedIn ? (
+                    <button
+                      className={styles.actionButton}
+                      type="button"
+                      disabled={signingOut || testing !== undefined}
+                      onClick={() => void handleSignOut()}
+                    >
+                      {signingOut ? "Signing out…" : "Sign out"}
+                    </button>
+                  ) : (
+                    <button
+                      className={styles.actionButton}
+                      type="button"
+                      disabled={cancelling}
+                      onClick={() => {
+                        if (showRuForm) {
+                          void cancelSignIn();
+                          return;
+                        }
+                        setShowRuForm((open) => !open);
+                        setRuError(undefined);
+                      }}
+                    >
+                      {showRuForm ? "Cancel" : "Sign in"}
+                    </button>
+                  ))}
                 <input
                   id={`torrent-indexer-${indexer.id}`}
                   type="checkbox"
                   checked={indexer.enabled}
                   disabled={saving}
-                  onChange={(event) => void toggle(indexer, event.target.checked)}
+                  onChange={(event) =>
+                    void toggle(indexer, event.target.checked)
+                  }
                 />
                 <button
                   className={styles.actionButton}
@@ -318,7 +375,10 @@ export function TorrentIndexerSettings() {
             </div>
 
             {isRuTracker && !signedIn && showRuForm && (
-              <form className={styles.rutrackerForm} onSubmit={(e) => void handleCredentialSignIn(e)}>
+              <form
+                className={styles.rutrackerForm}
+                onSubmit={(e) => void handleCredentialSignIn(e)}
+              >
                 <div className={styles.rutrackerInputs}>
                   <input
                     className={styles.textInput}
@@ -343,7 +403,12 @@ export function TorrentIndexerSettings() {
                   <button
                     className={styles.actionButton}
                     type="submit"
-                    disabled={signingIn || openingBrowser || waitingForBrowser || cancelling}
+                    disabled={
+                      signingIn ||
+                      openingBrowser ||
+                      waitingForBrowser ||
+                      cancelling
+                    }
                   >
                     {signingIn ? "Signing in…" : "Sign in"}
                   </button>
@@ -353,10 +418,16 @@ export function TorrentIndexerSettings() {
                     {ruError}
                   </p>
                 )}
-                {slowLogin && <p className={styles.mutedText} role="status">RuTracker is taking longer than usual. You can cancel or continue in the browser.</p>}
+                {slowLogin && (
+                  <p className={styles.mutedText} role="status">
+                    RuTracker is taking longer than usual. You can cancel or
+                    continue in the browser.
+                  </p>
+                )}
                 <div className={styles.rutrackerFormActions}>
                   <span className={styles.mutedText}>
-                    Saved in your system credential store for automatic session renewal.
+                    Saved in your system credential store for automatic session
+                    renewal.
                   </span>
                   {offerBrowserFallback ? (
                     <button

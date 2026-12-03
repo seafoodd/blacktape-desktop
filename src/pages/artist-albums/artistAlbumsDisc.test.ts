@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { albumHasMultipleDiscs, playableRowsFrom, rowDiscNumber } from "./artistAlbumsDisc.ts";
+import {
+  albumHasMultipleDiscs,
+  playableRowsFrom,
+  rowDiscNumber,
+} from "./artistAlbumsDisc.ts";
 import type { Song } from "@/shared/types.ts";
 import type { AlbumTrackInfo } from "@/shared/lib/remote/albumPreview.ts";
 
@@ -19,7 +23,9 @@ const missing = (disc_number?: number | null): AlbumTrackInfo =>
 
 describe("artistAlbumsDisc helper", () => {
   it("detects single disc album when disc_number is missing or 1", () => {
-    expect(albumHasMultipleDiscs([song(undefined), song(null), song(1)])).toBe(false);
+    expect(albumHasMultipleDiscs([song(undefined), song(null), song(1)])).toBe(
+      false,
+    );
   });
 
   it("detects multi-disc album when any song has disc_number > 1", () => {
@@ -34,10 +40,14 @@ describe("artistAlbumsDisc helper", () => {
     expect(rowDiscNumber({ kind: "song", song: song(2) })).toBe(2);
     expect(rowDiscNumber({ kind: "song", song: song(null) })).toBe(1);
     expect(rowDiscNumber({ kind: "missing", track: missing(3) })).toBe(3);
-    expect(rowDiscNumber({ kind: "missing", track: missing(undefined) })).toBe(1);
+    expect(rowDiscNumber({ kind: "missing", track: missing(undefined) })).toBe(
+      1,
+    );
   });
 });
 it("starts Breed at its playable queue position when an earlier album has a placeholder", () => {
-  const queue = playableRowsFrom([1, -1, 4, -2], 4, (id) => id === -1 ? undefined : id);
+  const queue = playableRowsFrom([1, -1, 4, -2], 4, (id) =>
+    id === -1 ? undefined : id,
+  );
   expect(queue).toEqual({ entries: [1, 4, -2], index: 1 });
 });

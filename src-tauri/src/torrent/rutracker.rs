@@ -2,10 +2,10 @@ use super::{inspect, release::InspectedRelease};
 use base64::Engine;
 use librqbit::{torrent_from_bytes_ext, ByteBuf};
 use serde::{de::DeserializeOwned, Deserialize};
-use std::time::Duration;
-use tauri::AppHandle;
 #[cfg(not(test))]
 use std::sync::Mutex;
+use std::time::Duration;
+use tauri::AppHandle;
 #[cfg(not(test))]
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use url::Url;
@@ -51,8 +51,12 @@ impl ManualSession {
 impl Drop for ManualSession {
     fn drop(&mut self) {
         // An old cancelled watcher must not release a newer browser session.
-        let _ = MANUAL_SESSION.compare_exchange(self.0, 0,
-            std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst);
+        let _ = MANUAL_SESSION.compare_exchange(
+            self.0,
+            0,
+            std::sync::atomic::Ordering::SeqCst,
+            std::sync::atomic::Ordering::SeqCst,
+        );
     }
 }
 
@@ -88,17 +92,17 @@ fn save_credentials(username: &str, password: &str) -> Result<(), String> {
         password: password.to_owned(),
     })
     .map_err(|_| "Could not encode RuTracker credentials.".to_owned())?;
-    entry
-        .set_password(&payload)
-        .map_err(|_| "Could not save RuTracker credentials to the system credential store.".to_owned())
+    entry.set_password(&payload).map_err(|_| {
+        "Could not save RuTracker credentials to the system credential store.".to_owned()
+    })
 }
 
 fn load_credentials() -> Option<SavedCredentials> {
     let entry = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER).ok()?;
     let raw = entry.get_password().ok()?;
-    serde_json::from_str::<SavedCredentials>(&raw).ok().filter(|creds| {
-        !creds.username.trim().is_empty() && !creds.password.is_empty()
-    })
+    serde_json::from_str::<SavedCredentials>(&raw)
+        .ok()
+        .filter(|creds| !creds.username.trim().is_empty() && !creds.password.is_empty())
 }
 
 pub(super) fn saved_username() -> Option<String> {
@@ -223,13 +227,17 @@ impl Failure {
 }
 
 fn official_origin(url: &Url) -> bool {
-    url.scheme() == "https" && matches!(url.host_str(), Some("rutracker.org" | "rutracker.net"))
-        && url.port().is_none() && url.username().is_empty() && url.password().is_none()
+    url.scheme() == "https"
+        && matches!(url.host_str(), Some("rutracker.org" | "rutracker.net"))
+        && url.port().is_none()
+        && url.username().is_empty()
+        && url.password().is_none()
 }
 
 #[cfg(not(test))]
 fn active_origin() -> &'static str {
-    OFFICIAL_ORIGINS[ACTIVE_ORIGIN.load(std::sync::atomic::Ordering::Relaxed) % OFFICIAL_ORIGINS.len()]
+    OFFICIAL_ORIGINS
+        [ACTIVE_ORIGIN.load(std::sync::atomic::Ordering::Relaxed) % OFFICIAL_ORIGINS.len()]
 }
 
 async fn cancellable<T>(
@@ -262,8 +270,13 @@ fn browser(app: &AppHandle) -> Result<WebviewWindow, Failure> {
     if let Some(window) = app.get_webview_window(WINDOW) {
         return Ok(window);
     }
-    let profile = app.path().app_data_dir().map_err(|_| Failure::Unavailable)?.join("rutracker-profile");
-    let url = Url::parse(&format!("{}/forum/index.php", active_origin())).map_err(|_| Failure::Unavailable)?;
+    let profile = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| Failure::Unavailable)?
+        .join("rutracker-profile");
+    let url = Url::parse(&format!("{}/forum/index.php", active_origin()))
+        .map_err(|_| Failure::Unavailable)?;
     let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(url))
         .data_directory(profile)
         .visible(false)
@@ -307,11 +320,17 @@ fn spawn_login_watcher(app: AppHandle, window: WebviewWindow, session: ManualSes
             let Ok(_guard) = BROWSER.try_lock() else {
                 continue;
             };
-            let health = cancellable(cancellation.clone(), Duration::from_secs(5),
-                evaluate::<PageState>(&window, page_state_script())).await;
+            let health = cancellable(
+                cancellation.clone(),
+                Duration::from_secs(5),
+                evaluate::<PageState>(&window, page_state_script()),
+            )
+            .await;
             let slow_navigation = navigation.expired(
                 matches!(health, Ok(PageState::Loading) | Err(Failure::Timeout)),
-                std::time::Instant::now(), Duration::from_secs(if tried_mirror { 15 } else { 45 }));
+                std::time::Instant::now(),
+                Duration::from_secs(if tried_mirror { 15 } else { 45 }),
+            );
             match health {
                 Ok(PageState::ServerUnavailable | PageState::Unavailable) if !tried_mirror => {
                     tried_mirror = true;
@@ -323,7 +342,10 @@ fn spawn_login_watcher(app: AppHandle, window: WebviewWindow, session: ManualSes
                     continue;
                 }
                 Ok(PageState::ServerUnavailable) => {
-                    let _ = app.emit("rutracker-login-ended", Failure::ServerUnavailable.message());
+                    let _ = app.emit(
+                        "rutracker-login-ended",
+                        Failure::ServerUnavailable.message(),
+                    );
                     return;
                 }
                 Ok(PageState::Unavailable) => {
@@ -349,13 +371,21 @@ fn spawn_login_watcher(app: AppHandle, window: WebviewWindow, session: ManualSes
                     continue;
                 }
                 _ if slow_navigation => {
-                    let _ = app.emit("rutracker-login-ended", "RuTracker didn't respond in time. You can try again.");
+                    let _ = app.emit(
+                        "rutracker-login-ended",
+                        "RuTracker didn't respond in time. You can try again.",
+                    );
                     return;
                 }
                 _ => {}
             }
-            let Ok(Some(username)) = cancellable(cancellation.clone(), Duration::from_secs(5),
-                evaluate::<Option<String>>(&window, logged_in_username_script())).await else {
+            let Ok(Some(username)) = cancellable(
+                cancellation.clone(),
+                Duration::from_secs(5),
+                evaluate::<Option<String>>(&window, logged_in_username_script()),
+            )
+            .await
+            else {
                 continue;
             };
             let username = username.trim().to_owned();
@@ -368,7 +398,10 @@ fn spawn_login_watcher(app: AppHandle, window: WebviewWindow, session: ManualSes
             let _ = app.emit("torrent-indexers-changed", ());
             return;
         }
-        let _ = app.emit("rutracker-login-ended", "Browser sign-in timed out. You can try again.");
+        let _ = app.emit(
+            "rutracker-login-ended",
+            "Browser sign-in timed out. You can try again.",
+        );
     });
 }
 
@@ -377,30 +410,43 @@ pub(super) async fn open_login(app: &AppHandle) -> Result<(), String> {
     cancel_login(app);
     let session = ManualSession::begin();
     let window = cancellable(CANCELLATION.subscribe(), Duration::from_secs(5), async {
-        let _guard = tokio::time::timeout(Duration::from_secs(5), BROWSER.lock()).await
+        let _guard = tokio::time::timeout(Duration::from_secs(5), BROWSER.lock())
+            .await
             .map_err(|_| Failure::BrowserBusy)?;
         let window = browser(app)?;
         window.show().map_err(|_| Failure::BrowserUnavailable)?;
-        window.set_focus().map_err(|_| Failure::BrowserUnavailable)?;
-        let url = Url::parse(&format!("{}/forum/login.php", active_origin())).map_err(|_| Failure::Unavailable)?;
+        window
+            .set_focus()
+            .map_err(|_| Failure::BrowserUnavailable)?;
+        let url = Url::parse(&format!("{}/forum/login.php", active_origin()))
+            .map_err(|_| Failure::Unavailable)?;
         navigate(&window, url)?;
         Ok(window)
-    }).await.map_err(|error| error.message())?;
+    })
+    .await
+    .map_err(|error| error.message())?;
     spawn_login_watcher(app.clone(), window, session);
     Ok(())
 }
 
 #[cfg(not(test))]
-async fn evaluate<T: DeserializeOwned>(window: &WebviewWindow, script: String) -> Result<T, Failure> {
+async fn evaluate<T: DeserializeOwned>(
+    window: &WebviewWindow,
+    script: String,
+) -> Result<T, Failure> {
     let (send, receive) = tokio::sync::oneshot::channel();
     let send = Mutex::new(Some(send));
-    window.eval_with_callback(script, move |value| {
-        if let Some(send) = send.lock().ok().and_then(|mut guard| guard.take()) {
-            let _ = send.send(value);
-        }
-    }).map_err(|_| Failure::Unavailable)?;
-    let value = tokio::time::timeout(Duration::from_secs(5), receive).await
-        .map_err(|_| Failure::Timeout)?.map_err(|_| Failure::Unavailable)?;
+    window
+        .eval_with_callback(script, move |value| {
+            if let Some(send) = send.lock().ok().and_then(|mut guard| guard.take()) {
+                let _ = send.send(value);
+            }
+        })
+        .map_err(|_| Failure::Unavailable)?;
+    let value = tokio::time::timeout(Duration::from_secs(5), receive)
+        .await
+        .map_err(|_| Failure::Timeout)?
+        .map_err(|_| Failure::Unavailable)?;
     serde_json::from_str(&value).map_err(|_| Failure::Malformed)
 }
 
@@ -419,8 +465,12 @@ async fn queued<T>(
     run_timeout: Duration,
     task: impl std::future::Future<Output = Result<T, Failure>>,
 ) -> Result<T, Failure> {
-    let _turn = tokio::time::timeout(queue_timeout, lock.lock()).await.map_err(|_| Failure::Timeout)?;
-    tokio::time::timeout(run_timeout, task).await.map_err(|_| Failure::Timeout)?
+    let _turn = tokio::time::timeout(queue_timeout, lock.lock())
+        .await
+        .map_err(|_| Failure::Timeout)?;
+    tokio::time::timeout(run_timeout, task)
+        .await
+        .map_err(|_| Failure::Timeout)?
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -442,7 +492,9 @@ fn page_state_script() -> String {
 #[cfg(not(test))]
 fn navigate(window: &WebviewWindow, url: Url) -> Result<(), Failure> {
     // A previously loaded login/error page must not be mistaken for the new navigation.
-    window.eval("window.__blacktapeNavigating = true").map_err(|_| Failure::Unavailable)?;
+    window
+        .eval("window.__blacktapeNavigating = true")
+        .map_err(|_| Failure::Unavailable)?;
     window.navigate(url).map_err(|_| Failure::Unavailable)
 }
 
@@ -468,48 +520,80 @@ async fn wait_until_ready(window: &WebviewWindow) -> Result<(), Failure> {
 }
 
 #[cfg(not(test))]
-async fn request<T: DeserializeOwned>(app: &AppHandle, path: String, kind: &str) -> Result<T, Failure> {
+async fn request<T: DeserializeOwned>(
+    app: &AppHandle,
+    path: String,
+    kind: &str,
+) -> Result<T, Failure> {
     cancellable(CANCELLATION.subscribe(), Duration::from_secs(60), async {
         let mut result = request_once(app, path.clone(), kind).await;
-        if matches!(result, Err(Failure::ServerUnavailable | Failure::Unavailable | Failure::Timeout)) {
-            let _guard = tokio::time::timeout(Duration::from_secs(5), BROWSER.lock()).await.map_err(|_| Failure::Timeout)?;
-            if MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst) != 0 { return Err(Failure::BrowserBusy); }
+        if matches!(
+            result,
+            Err(Failure::ServerUnavailable | Failure::Unavailable | Failure::Timeout)
+        ) {
+            let _guard = tokio::time::timeout(Duration::from_secs(5), BROWSER.lock())
+                .await
+                .map_err(|_| Failure::Timeout)?;
+            if MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst) != 0 {
+                return Err(Failure::BrowserBusy);
+            }
             switch_mirror(app)?;
             drop(_guard);
             result = request_once(app, path, kind).await;
         }
         result
-    }).await
+    })
+    .await
 }
 
 #[cfg(not(test))]
 fn switch_mirror(app: &AppHandle) -> Result<(), Failure> {
-    let next = (ACTIVE_ORIGIN.load(std::sync::atomic::Ordering::Relaxed) + 1) % OFFICIAL_ORIGINS.len();
+    let next =
+        (ACTIVE_ORIGIN.load(std::sync::atomic::Ordering::Relaxed) + 1) % OFFICIAL_ORIGINS.len();
     ACTIVE_ORIGIN.store(next, std::sync::atomic::Ordering::Relaxed);
-    let _ = app.emit("rutracker-login-progress", format!("Trying {}…", active_origin()));
+    let _ = app.emit(
+        "rutracker-login-progress",
+        format!("Trying {}…", active_origin()),
+    );
     let window = browser(app)?;
-    let url = Url::parse(&format!("{}/forum/login.php", active_origin())).map_err(|_| Failure::Unavailable)?;
+    let url = Url::parse(&format!("{}/forum/login.php", active_origin()))
+        .map_err(|_| Failure::Unavailable)?;
     navigate(&window, url)
 }
 
 #[cfg(not(test))]
-async fn request_once<T: DeserializeOwned>(app: &AppHandle, path: String, kind: &str) -> Result<T, Failure> {
+async fn request_once<T: DeserializeOwned>(
+    app: &AppHandle,
+    path: String,
+    kind: &str,
+) -> Result<T, Failure> {
     queued(&BROWSER, QUEUE_TIMEOUT, TIMEOUT, async {
-        if MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst) != 0 { return Err(Failure::BrowserBusy); }
+        if MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst) != 0 {
+            return Err(Failure::BrowserBusy);
+        }
         let window = browser(app)?;
-        if window.is_visible().unwrap_or(false) { return Err(Failure::BrowserBusy); }
+        if window.is_visible().unwrap_or(false) {
+            return Err(Failure::BrowserBusy);
+        }
         wait_until_ready(&window).await?;
         let request = format!("__blacktape_{}", uuid::Uuid::new_v4().simple());
         let path = serde_json::to_string(&path).map_err(|_| Failure::Malformed)?;
-        window.eval(format!("(() => {{
+        window
+            .eval(format!(
+                "(() => {{
             const state = {{ controller: new AbortController() }};
             window.{request} = state;
             void ({LOOKUP})({path}, '{kind}', state.controller.signal).then(
                 value => state.result = value,
                 () => state.result = {{ error: 'unavailable' }},
             );
-        }})();")).map_err(|_| Failure::Unavailable)?;
-        let cleanup = BrowserRequest { window, key: request };
+        }})();"
+            ))
+            .map_err(|_| Failure::Unavailable)?;
+        let cleanup = BrowserRequest {
+            window,
+            key: request,
+        };
         loop {
             let script = format!("window.{}?.result ?? null", cleanup.key);
             match evaluate(&cleanup.window, script).await? {
@@ -518,7 +602,8 @@ async fn request_once<T: DeserializeOwned>(app: &AppHandle, path: String, kind: 
                 None => tokio::time::sleep(Duration::from_millis(120)).await,
             }
         }
-    }).await
+    })
+    .await
 }
 
 #[cfg(not(test))]
@@ -595,17 +680,29 @@ fn map_wait_failure(error: Failure) -> AuthFailure {
 }
 
 #[cfg(not(test))]
-async fn perform_browser_login_once(app: &AppHandle, username: &str, password: &str) -> Result<String, AuthFailure> {
+async fn perform_browser_login_once(
+    app: &AppHandle,
+    username: &str,
+    password: &str,
+) -> Result<String, AuthFailure> {
     let script = login_submit_script(username, password)?;
     let _guard = tokio::time::timeout(QUEUE_TIMEOUT, BROWSER.lock())
         .await
         .map_err(|_| AuthFailure::Timeout)?;
-    if MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst) != 0 { return Err(AuthFailure::BrowserBusy); }
+    if MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst) != 0 {
+        return Err(AuthFailure::BrowserBusy);
+    }
     let window = browser(app).map_err(map_wait_failure)?;
-    if window.is_visible().unwrap_or(false) { return Err(AuthFailure::BrowserBusy); }
+    if window.is_visible().unwrap_or(false) {
+        return Err(AuthFailure::BrowserBusy);
+    }
     let _navigation = LoginNavigation(window.clone());
-    let _ = app.emit("rutracker-login-progress", format!("Connecting to {}…", active_origin()));
-    let url = Url::parse(&format!("{}/forum/login.php", active_origin())).map_err(|_| AuthFailure::Unavailable)?;
+    let _ = app.emit(
+        "rutracker-login-progress",
+        format!("Connecting to {}…", active_origin()),
+    );
+    let url = Url::parse(&format!("{}/forum/login.php", active_origin()))
+        .map_err(|_| AuthFailure::Unavailable)?;
     navigate(&window, url).map_err(map_wait_failure)?;
     tokio::time::sleep(Duration::from_millis(250)).await;
     wait_until_ready(&window).await.map_err(map_wait_failure)?;
@@ -645,29 +742,46 @@ async fn perform_browser_login_once(app: &AppHandle, username: &str, password: &
 }
 
 #[cfg(not(test))]
-async fn perform_browser_login(app: &AppHandle, username: &str, password: &str) -> Result<String, AuthFailure> {
+async fn perform_browser_login(
+    app: &AppHandle,
+    username: &str,
+    password: &str,
+) -> Result<String, AuthFailure> {
     let cancellation = CANCELLATION.subscribe();
     cancellable(cancellation, Duration::from_secs(60), async {
-        Ok(login_attempts(Duration::from_secs(45), |attempt| async move {
-            if attempt == 1 {
-                let _guard = tokio::time::timeout(Duration::from_secs(5), BROWSER.lock()).await
-                    .map_err(|_| AuthFailure::Timeout)?;
-                switch_mirror(app).map_err(map_wait_failure)?;
-            }
-            perform_browser_login_once(app, username, password).await
-        }).await)
-    }).await.map_err(map_wait_failure)?
+        Ok(
+            login_attempts(Duration::from_secs(45), |attempt| async move {
+                if attempt == 1 {
+                    let _guard = tokio::time::timeout(Duration::from_secs(5), BROWSER.lock())
+                        .await
+                        .map_err(|_| AuthFailure::Timeout)?;
+                    switch_mirror(app).map_err(map_wait_failure)?;
+                }
+                perform_browser_login_once(app, username, password).await
+            })
+            .await,
+        )
+    })
+    .await
+    .map_err(map_wait_failure)?
 }
 
-async fn login_attempts<F, Fut>(attempt_timeout: Duration, mut attempt: F) -> Result<String, AuthFailure>
+async fn login_attempts<F, Fut>(
+    attempt_timeout: Duration,
+    mut attempt: F,
+) -> Result<String, AuthFailure>
 where
     F: FnMut(usize) -> Fut,
     Fut: std::future::Future<Output = Result<String, AuthFailure>>,
 {
-    let first = tokio::time::timeout(attempt_timeout, attempt(0)).await.unwrap_or(Err(AuthFailure::Timeout));
+    let first = tokio::time::timeout(attempt_timeout, attempt(0))
+        .await
+        .unwrap_or(Err(AuthFailure::Timeout));
     match first {
         Err(AuthFailure::ServerUnavailable | AuthFailure::Unavailable | AuthFailure::Timeout) => {
-            tokio::time::timeout(attempt_timeout, attempt(1)).await.unwrap_or(Err(AuthFailure::Timeout))
+            tokio::time::timeout(attempt_timeout, attempt(1))
+                .await
+                .unwrap_or(Err(AuthFailure::Timeout))
         }
         other => other,
     }
@@ -736,7 +850,11 @@ pub(super) async fn live_session_username(app: &AppHandle) -> Option<String> {
 
 // Desktop webviews need the Windows application manifest, which the unit-test runner lacks.
 #[cfg(test)]
-async fn request<T: DeserializeOwned>(_app: &AppHandle, _path: String, _kind: &str) -> Result<T, Failure> {
+async fn request<T: DeserializeOwned>(
+    _app: &AppHandle,
+    _path: String,
+    _kind: &str,
+) -> Result<T, Failure> {
     Err(Failure::Unavailable)
 }
 
@@ -772,7 +890,9 @@ struct BrowserRequest {
 impl Drop for BrowserRequest {
     fn drop(&mut self) {
         let key = &self.key;
-        let _ = self.window.eval(format!("window.{key}?.controller.abort(); delete window.{key};"));
+        let _ = self.window.eval(format!(
+            "window.{key}?.controller.abort(); delete window.{key};"
+        ));
     }
 }
 
@@ -784,8 +904,13 @@ pub(super) struct Row {
 }
 
 fn search_path(query: &str) -> String {
-    let query = query.split(|ch: char| !ch.is_alphanumeric()).filter(|word| !word.is_empty()).collect::<Vec<_>>().join("%");
-    let mut url = Url::parse("https://rutracker.org/forum/tracker.php").expect("static RuTracker URL");
+    let query = query
+        .split(|ch: char| !ch.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join("%");
+    let mut url =
+        Url::parse("https://rutracker.org/forum/tracker.php").expect("static RuTracker URL");
     url.query_pairs_mut().append_pair("nm", &query);
     format!("{}?{}", url.path(), url.query().unwrap_or_default())
 }
@@ -835,38 +960,57 @@ pub(super) async fn search(app: &AppHandle, query: &str) -> Result<Vec<Row>, Fai
 pub(super) fn topic_from_link(link: &str) -> Option<u64> {
     let base = Url::parse("https://rutracker.org/forum/").ok()?;
     let url = base.join(link).ok()?;
-    if !official_origin(&url) || url.path() != "/forum/dl.php" || url.fragment().is_some() { return None; }
+    if !official_origin(&url) || url.path() != "/forum/dl.php" || url.fragment().is_some() {
+        return None;
+    }
     let mut pairs = url.query_pairs();
     let (key, value) = pairs.next()?;
-    if key != "t" || pairs.next().is_some() { return None; }
+    if key != "t" || pairs.next().is_some() {
+        return None;
+    }
     value.parse().ok().filter(|id| *id != 0)
 }
 
 pub(super) fn topic(input: &str) -> Option<u64> {
     let digits = input.strip_prefix("rutracker:")?;
-    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) { return None; }
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
     digits.parse().ok().filter(|id| *id != 0)
 }
 
 fn public_tracker(input: &[u8]) -> Option<String> {
     let url = Url::parse(std::str::from_utf8(input).ok()?).ok()?;
     let host = url.host_str()?;
-    if !matches!(host, "bt.t-ru.org" | "bt2.t-ru.org" | "bt3.t-ru.org" | "bt4.t-ru.org")
-        || !matches!(url.scheme(), "http" | "https") || url.port().is_some()
-        || url.path() != "/ann" || !url.username().is_empty() || url.password().is_some() {
+    if !matches!(
+        host,
+        "bt.t-ru.org" | "bt2.t-ru.org" | "bt3.t-ru.org" | "bt4.t-ru.org"
+    ) || !matches!(url.scheme(), "http" | "https")
+        || url.port().is_some()
+        || url.path() != "/ann"
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
         return None;
     }
     // RuTracker publishes a separate public announce URL for magnets. Never give the engine an account key.
     Some(format!("{}://{host}/ann?magnet", url.scheme()))
 }
 
-fn prepare_torrent(bytes: &[u8], expected: Option<&str>) -> Result<(InspectedRelease, Vec<u8>), String> {
+fn prepare_torrent(
+    bytes: &[u8],
+    expected: Option<&str>,
+) -> Result<(InspectedRelease, Vec<u8>), String> {
     let release = inspect::parse_metainfo(bytes, expected)?;
-    let metainfo = torrent_from_bytes_ext::<ByteBuf>(bytes).map_err(|_| "Invalid RuTracker torrent metadata.")?;
+    let metainfo = torrent_from_bytes_ext::<ByteBuf>(bytes)
+        .map_err(|_| "Invalid RuTracker torrent metadata.")?;
     if metainfo.meta.info.private {
         return Err("This RuTracker release requires private tracker support.".into());
     }
-    let tracker = metainfo.meta.iter_announce().find_map(|tracker| public_tracker(tracker.as_ref()))
+    let tracker = metainfo
+        .meta
+        .iter_announce()
+        .find_map(|tracker| public_tracker(tracker.as_ref()))
         .ok_or("This release has no supported RuTracker announce endpoint.")?;
     let mut safe = format!("d8:announce{}:{tracker}4:info", tracker.len()).into_bytes();
     safe.extend_from_slice(metainfo.info_bytes.as_ref());
@@ -874,17 +1018,27 @@ fn prepare_torrent(bytes: &[u8], expected: Option<&str>) -> Result<(InspectedRel
     Ok((release, safe))
 }
 
-pub(super) async fn torrent(app: &AppHandle, topic: u64, expected: Option<&str>) -> Result<(InspectedRelease, Vec<u8>), String> {
+pub(super) async fn torrent(
+    app: &AppHandle,
+    topic: u64,
+    expected: Option<&str>,
+) -> Result<(InspectedRelease, Vec<u8>), String> {
     let path = format!("/forum/dl.php?t={topic}");
     let encoded: String = match request(app, path.clone(), "torrent").await {
         Err(Failure::SignIn) => {
             try_silent_relogin(app).await.map_err(Failure::message)?;
-            request(app, path, "torrent").await.map_err(Failure::message)?
+            request(app, path, "torrent")
+                .await
+                .map_err(Failure::message)?
         }
         other => other.map_err(Failure::message)?,
     };
-    if encoded.len() > LIMIT.div_ceil(3) * 4 { return Err(Failure::ResponseTooLarge.message().into()); }
-    let bytes = base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|_| "Invalid RuTracker torrent response.")?;
+    if encoded.len() > LIMIT.div_ceil(3) * 4 {
+        return Err(Failure::ResponseTooLarge.message().into());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .map_err(|_| "Invalid RuTracker torrent response.")?;
     prepare_torrent(&bytes, expected)
 }
 
@@ -907,15 +1061,24 @@ mod tests {
         ] {
             assert_eq!(topic_from_link(link), Some(42));
         }
-        for link in ["//evil.test/forum/dl.php?t=42", "https://rutracker.org.evil.test/forum/dl.php?t=42",
+        for link in [
+            "//evil.test/forum/dl.php?t=42",
+            "https://rutracker.org.evil.test/forum/dl.php?t=42",
             "https://rutracker.net.evil.test/forum/dl.php?t=42",
-            "http://rutracker.org/forum/dl.php?t=42", "https://rutracker.org:81/forum/dl.php?t=42",
-            "dl.php?t=42&token=hidden", "dl.php?t=0", "viewtopic.php?t=42"] {
+            "http://rutracker.org/forum/dl.php?t=42",
+            "https://rutracker.org:81/forum/dl.php?t=42",
+            "dl.php?t=42&token=hidden",
+            "dl.php?t=0",
+            "viewtopic.php?t=42",
+        ] {
             assert_eq!(topic_from_link(link), None, "{link}");
         }
         assert_eq!(topic("rutracker:42"), Some(42));
         assert!(topic("rutracker:42?anything").is_none());
-        assert_eq!(search_path("Björk – Debut & live"), "/forum/tracker.php?nm=Bj%C3%B6rk%25Debut%25live");
+        assert_eq!(
+            search_path("Björk – Debut & live"),
+            "/forum/tracker.php?nm=Bj%C3%B6rk%25Debut%25live"
+        );
     }
 
     #[test]
@@ -926,10 +1089,19 @@ mod tests {
         assert!(!String::from_utf8_lossy(&safe).contains("fixture-key"));
         let parsed = torrent_from_bytes_ext::<ByteBuf>(&safe).unwrap();
         assert_eq!(parsed.meta.info_hash.as_string(), release.info_hash);
-        assert_eq!(parsed.meta.announce.unwrap().as_ref(), b"http://bt2.t-ru.org/ann?magnet");
+        assert_eq!(
+            parsed.meta.announce.unwrap().as_ref(),
+            b"http://bt2.t-ru.org/ann?magnet"
+        );
         assert!(prepare_torrent(&original, Some("wrong hash")).is_err());
-        assert!(prepare_torrent(&fixture("http://bt2.t-ru.org/ann?uk=fixture-key", true), None).is_err());
-        assert!(prepare_torrent(&fixture("https://bt.t-ru.org.evil.test/ann", false), None).is_err());
+        assert!(prepare_torrent(
+            &fixture("http://bt2.t-ru.org/ann?uk=fixture-key", true),
+            None
+        )
+        .is_err());
+        assert!(
+            prepare_torrent(&fixture("https://bt.t-ru.org.evil.test/ann", false), None).is_err()
+        );
     }
 
     #[tokio::test]
@@ -943,12 +1115,18 @@ mod tests {
             std::future::pending::<()>().await;
             completed.store(true, std::sync::atomic::Ordering::SeqCst);
             Ok::<_, Failure>(())
-        }).await;
+        })
+        .await;
         assert!(matches!(result, Err(Failure::Cancelled)));
         assert!(lock.try_lock().is_ok());
         assert!(!completed.load(std::sync::atomic::Ordering::SeqCst));
         // A new browser attempt starts after cancellation and must not inherit it.
-        assert_eq!(cancellable(cancel.subscribe(), Duration::from_secs(1), async { Ok(7) }).await.unwrap(), 7);
+        assert_eq!(
+            cancellable(cancel.subscribe(), Duration::from_secs(1), async { Ok(7) })
+                .await
+                .unwrap(),
+            7
+        );
     }
 
     #[test]
@@ -958,7 +1136,10 @@ mod tests {
         let current = ManualSession::begin();
         let current_id = current.0;
         drop(old);
-        assert_eq!(MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst), current_id);
+        assert_eq!(
+            MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst),
+            current_id
+        );
         drop(current);
         assert_eq!(MANUAL_SESSION.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
@@ -990,28 +1171,59 @@ mod tests {
         let result = cancellable(receiver, Duration::from_millis(10), async {
             let _guard = lock.lock().await;
             Ok::<_, Failure>(())
-        }).await;
+        })
+        .await;
         assert!(matches!(result, Err(Failure::Timeout)));
         assert!(!AuthFailure::Timeout.message().contains("server error"));
     }
 
     #[tokio::test]
     async fn mirror_retry_only_retries_transport_or_server_failures_and_preserves_final_reason() {
-        for failure in [AuthFailure::ServerUnavailable, AuthFailure::Unavailable, AuthFailure::Timeout,
-            AuthFailure::InvalidCredentials, AuthFailure::CaptchaRequired, AuthFailure::CloudflareChallenge,
-            AuthFailure::Blocked, AuthFailure::RateLimited, AuthFailure::FormChanged, AuthFailure::Cancelled] {
+        for failure in [
+            AuthFailure::ServerUnavailable,
+            AuthFailure::Unavailable,
+            AuthFailure::Timeout,
+            AuthFailure::InvalidCredentials,
+            AuthFailure::CaptchaRequired,
+            AuthFailure::CloudflareChallenge,
+            AuthFailure::Blocked,
+            AuthFailure::RateLimited,
+            AuthFailure::FormChanged,
+            AuthFailure::Cancelled,
+        ] {
             let mut calls = 0;
             let result = login_attempts(Duration::from_secs(1), |index| {
                 calls += 1;
-                async move { if index == 0 { Err(failure) } else { Ok("alice".into()) } }
-            }).await;
-            let retry = matches!(failure, AuthFailure::ServerUnavailable | AuthFailure::Unavailable | AuthFailure::Timeout);
+                async move {
+                    if index == 0 {
+                        Err(failure)
+                    } else {
+                        Ok("alice".into())
+                    }
+                }
+            })
+            .await;
+            let retry = matches!(
+                failure,
+                AuthFailure::ServerUnavailable | AuthFailure::Unavailable | AuthFailure::Timeout
+            );
             assert_eq!(calls, if retry { 2 } else { 1 });
-            assert_eq!(result, if retry { Ok("alice".into()) } else { Err(failure) });
+            assert_eq!(
+                result,
+                if retry {
+                    Ok("alice".into())
+                } else {
+                    Err(failure)
+                }
+            );
         }
-        assert_eq!(login_attempts(Duration::from_secs(1), |_| async {
+        assert_eq!(
+            login_attempts(Duration::from_secs(1), |_| async {
+                Err(AuthFailure::ServerUnavailable)
+            })
+            .await,
             Err(AuthFailure::ServerUnavailable)
-        }).await, Err(AuthFailure::ServerUnavailable));
+        );
     }
 
     #[tokio::test]
@@ -1023,7 +1235,12 @@ mod tests {
             drop(held);
         };
         let (result, ()) = tokio::join!(
-            queued(&lock, Duration::from_secs(10), Duration::from_millis(200), async { Ok::<u8, Failure>(7) }),
+            queued(
+                &lock,
+                Duration::from_secs(10),
+                Duration::from_millis(200),
+                async { Ok::<u8, Failure>(7) }
+            ),
             release,
         );
         assert_eq!(result.unwrap(), 7);
@@ -1034,10 +1251,16 @@ mod tests {
         let lock = tokio::sync::Mutex::new(());
         let _held = lock.lock().await;
         let ran = std::sync::atomic::AtomicBool::new(false);
-        let result = queued(&lock, Duration::from_millis(100), Duration::from_secs(5), async {
-            ran.store(true, std::sync::atomic::Ordering::SeqCst);
-            Ok::<u8, Failure>(1)
-        }).await;
+        let result = queued(
+            &lock,
+            Duration::from_millis(100),
+            Duration::from_secs(5),
+            async {
+                ran.store(true, std::sync::atomic::Ordering::SeqCst);
+                Ok::<u8, Failure>(1)
+            },
+        )
+        .await;
         assert!(matches!(result, Err(Failure::Timeout)));
         assert!(!ran.load(std::sync::atomic::Ordering::SeqCst));
     }
@@ -1045,10 +1268,16 @@ mod tests {
     #[tokio::test]
     async fn task_slower_than_the_run_timeout_gives_timeout() {
         let lock = tokio::sync::Mutex::new(());
-        let result = queued(&lock, Duration::from_secs(10), Duration::from_millis(200), async {
-            tokio::time::sleep(Duration::from_secs(10)).await;
-            Ok::<u8, Failure>(1)
-        }).await;
+        let result = queued(
+            &lock,
+            Duration::from_secs(10),
+            Duration::from_millis(200),
+            async {
+                tokio::time::sleep(Duration::from_secs(10)).await;
+                Ok::<u8, Failure>(1)
+            },
+        )
+        .await;
         assert!(matches!(result, Err(Failure::Timeout)));
     }
 
@@ -1059,9 +1288,18 @@ mod tests {
         assert!(script.contains("https://rutracker.org"));
         assert!(script.contains("#page_container"));
         assert!(script.contains("just a moment"));
-        assert_eq!(serde_json::from_str::<PageState>("\"loading\"").unwrap(), PageState::Loading);
-        assert_eq!(serde_json::from_str::<PageState>("\"challenge\"").unwrap(), PageState::Challenge);
-        assert_eq!(serde_json::from_str::<PageState>("\"ready\"").unwrap(), PageState::Ready);
+        assert_eq!(
+            serde_json::from_str::<PageState>("\"loading\"").unwrap(),
+            PageState::Loading
+        );
+        assert_eq!(
+            serde_json::from_str::<PageState>("\"challenge\"").unwrap(),
+            PageState::Challenge
+        );
+        assert_eq!(
+            serde_json::from_str::<PageState>("\"ready\"").unwrap(),
+            PageState::Ready
+        );
     }
 
     #[test]
@@ -1076,8 +1314,11 @@ mod tests {
         let outcome = login_outcome_script();
         assert!(outcome.contains("invalid_credentials"));
         assert_eq!(
-            serde_json::from_str::<LoginDomState>(r#"{"status":"signed_in","username":"alice"}"#).unwrap(),
-            LoginDomState::SignedIn { username: "alice".into() }
+            serde_json::from_str::<LoginDomState>(r#"{"status":"signed_in","username":"alice"}"#)
+                .unwrap(),
+            LoginDomState::SignedIn {
+                username: "alice".into()
+            }
         );
     }
 

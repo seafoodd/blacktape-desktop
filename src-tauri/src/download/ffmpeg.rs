@@ -59,18 +59,29 @@ fn asset_name(tool: &str, suffix: &str) -> String {
 /// The lowercase hex of a GitHub asset digest ("sha256:<64 hex>"), `None` for anything else. Pure.
 fn sha256_of_digest(digest: &str) -> Option<String> {
     let hex = digest.strip_prefix("sha256:")?;
-    (hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit())).then(|| hex.to_ascii_lowercase())
+    (hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit()))
+        .then(|| hex.to_ascii_lowercase())
 }
 
 /// The first folder in `dirs` that holds both ffmpeg and ffprobe. Pure apart from `exists`.
-fn dir_with_both(dirs: impl IntoIterator<Item = PathBuf>, os: &str, exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
-    dirs.into_iter().find(|dir| TOOLS.iter().all(|tool| exists(&dir.join(exe_name(tool, os)))))
+fn dir_with_both(
+    dirs: impl IntoIterator<Item = PathBuf>,
+    os: &str,
+    exists: impl Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    dirs.into_iter().find(|dir| {
+        TOOLS
+            .iter()
+            .all(|tool| exists(&dir.join(exe_name(tool, os))))
+    })
 }
 
 /// An ffmpeg the user installed: on PATH, or where Homebrew and distributions put it (an app started from the macOS
 /// Dock does not get the shell's PATH, so /opt/homebrew/bin is missing from it).
 fn system_dir() -> Option<PathBuf> {
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
     if cfg!(unix) {
         dirs.extend(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].map(PathBuf::from));
     }
@@ -79,7 +90,9 @@ fn system_dir() -> Option<PathBuf> {
 
 /// Where the app keeps its own ffmpeg and ffprobe.
 fn app_dir(app: &AppHandle) -> PathBuf {
-    app.path().resolve("ffmpeg", BaseDirectory::AppLocalData).unwrap_or_default()
+    app.path()
+        .resolve("ffmpeg", BaseDirectory::AppLocalData)
+        .unwrap_or_default()
 }
 
 /// yt-dlp's arguments to find ffmpeg: the user's own, else the app's, else none (yt-dlp then reports it missing).
@@ -87,7 +100,12 @@ pub fn location_args(app: &AppHandle) -> Vec<String> {
     let own = app_dir(app);
     system_dir()
         .or_else(|| dir_with_both([own], std::env::consts::OS, Path::is_file))
-        .map(|dir| vec!["--ffmpeg-location".to_string(), dir.to_string_lossy().into_owned()])
+        .map(|dir| {
+            vec![
+                "--ffmpeg-location".to_string(),
+                dir.to_string_lossy().into_owned(),
+            ]
+        })
         .unwrap_or_default()
 }
 
@@ -95,9 +113,12 @@ pub fn location_args(app: &AppHandle) -> Vec<String> {
 fn gunzip_file(gz: &Path, dest: &Path) -> Result<(), String> {
     let input = fs::File::open(gz).map_err(|e| e.to_string())?;
     let mut out = fs::File::create(dest).map_err(|e| e.to_string())?;
-    let result = std::io::copy(&mut GzDecoder::new(std::io::BufReader::new(input)), &mut out)
-        .map_err(|e| format!("cannot unpack ffmpeg: {e}"))
-        .and_then(|_| out.sync_all().map_err(|e| e.to_string()));
+    let result = std::io::copy(
+        &mut GzDecoder::new(std::io::BufReader::new(input)),
+        &mut out,
+    )
+    .map_err(|e| format!("cannot unpack ffmpeg: {e}"))
+    .and_then(|_| out.sync_all().map_err(|e| e.to_string()));
     if result.is_err() {
         let _ = fs::remove_file(dest);
     }
@@ -108,7 +129,10 @@ fn gunzip_file(gz: &Path, dest: &Path) -> Result<(), String> {
 /// checksums. Nothing is downloaded when the user has their own ffmpeg.
 pub async fn check_and_update(app: &AppHandle, force: bool) -> Result<(), String> {
     use crate::download::tools::{self, Source, Tool};
-    if let Some(dir) = tauri::async_runtime::spawn_blocking(system_dir).await.map_err(|e| e.to_string())? {
+    if let Some(dir) = tauri::async_runtime::spawn_blocking(system_dir)
+        .await
+        .map_err(|e| e.to_string())?
+    {
         tracing::info!(dir = ?dir, "Using installed system ffmpeg");
         tools::ready(app, Tool::Ffmpeg, None, Source::System, &[]);
         return Ok(());
@@ -122,13 +146,28 @@ pub async fn check_and_update(app: &AppHandle, force: bool) -> Result<(), String
     let dir = app_dir(app);
     let version_file = dir.join("version");
     let stamp = dir.join("checked");
-    let files: Vec<PathBuf> = TOOLS.iter().map(|tool| dir.join(exe_name(tool, os))).collect();
+    let files: Vec<PathBuf> = TOOLS
+        .iter()
+        .map(|tool| dir.join(exe_name(tool, os)))
+        .collect();
     let installed = files.iter().all(|f| f.is_file());
     let local_marker = fs::read_to_string(&version_file).unwrap_or_default();
     if installed {
-        tools::found(app, Tool::Ffmpeg, tools::version_of_marker(&local_marker), Source::App, &files);
+        tools::found(
+            app,
+            Tool::Ffmpeg,
+            tools::version_of_marker(&local_marker),
+            Source::App,
+            &files,
+        );
         if !force && !tools::check_due(Tool::Ffmpeg, &stamp) {
-            tools::ready(app, Tool::Ffmpeg, tools::version_of_marker(&local_marker), Source::App, &files);
+            tools::ready(
+                app,
+                Tool::Ffmpeg,
+                tools::version_of_marker(&local_marker),
+                Source::App,
+                &files,
+            );
             return Ok(());
         }
     }
@@ -152,16 +191,26 @@ pub async fn check_and_update(app: &AppHandle, force: bool) -> Result<(), String
                 .and_then(sha256_of_digest)
                 .ok_or_else(|| format!("no checksum for {name}"))?;
             let gz = target.with_extension("gz.download");
-            tools::download(app, Tool::Ffmpeg, &client, &asset.browser_download_url, DOWNLOAD_PREFIX, &expected, &gz)
-                .await?;
+            tools::download(
+                app,
+                Tool::Ffmpeg,
+                &client,
+                &asset.browser_download_url,
+                DOWNLOAD_PREFIX,
+                &expected,
+                &gz,
+            )
+            .await?;
 
             // unpacked beside the binary and swapped in whole, so a failed install never leaves half a file
             let partial = target.with_extension("download");
             let (gz_for_unpack, partial_for_unpack) = (gz.clone(), partial.clone());
-            let unpacked = tauri::async_runtime::spawn_blocking(move || gunzip_file(&gz_for_unpack, &partial_for_unpack))
-                .await
-                .map_err(|e| e.to_string())
-                .and_then(|r| r);
+            let unpacked = tauri::async_runtime::spawn_blocking(move || {
+                gunzip_file(&gz_for_unpack, &partial_for_unpack)
+            })
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|r| r);
             let _ = fs::remove_file(&gz);
             unpacked?;
             tools::swap_in(&partial, target)?;
@@ -170,7 +219,13 @@ pub async fn check_and_update(app: &AppHandle, force: bool) -> Result<(), String
         tracing::info!("ffmpeg install complete");
     }
     tools::mark_checked(&stamp);
-    tools::ready(app, Tool::Ffmpeg, tools::version_of_marker(&marker), Source::App, &files);
+    tools::ready(
+        app,
+        Tool::Ffmpeg,
+        tools::version_of_marker(&marker),
+        Source::App,
+        &files,
+    );
     Ok(())
 }
 
@@ -232,20 +287,38 @@ mod tests {
     #[test]
     fn digest_without_a_sha256_prefix_is_refused() {
         assert_eq!(sha256_of_digest(&"a".repeat(64)), None);
-        assert_eq!(sha256_of_digest(&format!("sha512:{}", "a".repeat(128))), None);
+        assert_eq!(
+            sha256_of_digest(&format!("sha512:{}", "a".repeat(128))),
+            None
+        );
     }
 
     #[test]
     fn sha256_digest_must_have_exactly_64_hex_digits() {
-        assert_eq!(sha256_of_digest(&format!("sha256:{}", "a".repeat(63))), None);
-        assert_eq!(sha256_of_digest(&format!("sha256:{}g", "a".repeat(63))), None);
+        assert_eq!(
+            sha256_of_digest(&format!("sha256:{}", "a".repeat(63))),
+            None
+        );
+        assert_eq!(
+            sha256_of_digest(&format!("sha256:{}g", "a".repeat(63))),
+            None
+        );
     }
 
     #[test]
     fn first_folder_holding_both_tools_is_chosen() {
-        let files = file_set(&["/a/ffmpeg", "/b/ffmpeg", "/b/ffprobe", "/c/ffmpeg", "/c/ffprobe"]);
+        let files = file_set(&[
+            "/a/ffmpeg",
+            "/b/ffmpeg",
+            "/b/ffprobe",
+            "/c/ffmpeg",
+            "/c/ffprobe",
+        ]);
         let dirs = ["/a", "/b", "/c"].map(PathBuf::from);
-        assert_eq!(dir_with_both(dirs, "linux", |p| files.contains(p)), Some(PathBuf::from("/b")));
+        assert_eq!(
+            dir_with_both(dirs, "linux", |p| files.contains(p)),
+            Some(PathBuf::from("/b"))
+        );
     }
 
     #[test]
@@ -259,8 +332,14 @@ mod tests {
     fn windows_folders_need_the_exe_names() {
         let files = file_set(&["/a/ffmpeg", "/a/ffprobe", "/b/ffmpeg.exe", "/b/ffprobe.exe"]);
         let dirs = ["/a", "/b"].map(PathBuf::from);
-        assert_eq!(dir_with_both(dirs.clone(), "windows", |p| files.contains(p)), Some(PathBuf::from("/b")));
-        assert_eq!(dir_with_both(["/a"].map(PathBuf::from), "windows", |p| files.contains(p)), None);
+        assert_eq!(
+            dir_with_both(dirs.clone(), "windows", |p| files.contains(p)),
+            Some(PathBuf::from("/b"))
+        );
+        assert_eq!(
+            dir_with_both(["/a"].map(PathBuf::from), "windows", |p| files.contains(p)),
+            None
+        );
     }
 
     #[test]

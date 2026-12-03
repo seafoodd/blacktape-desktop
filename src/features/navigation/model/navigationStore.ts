@@ -11,9 +11,15 @@ import {
   type SectionState,
 } from "@/features/search/model/searchPageStore.ts";
 import type { SearchKind } from "@/shared/lib/search/searchFull.ts";
-import type { SearchPageFilters, SearchPageSort } from "@/features/search/model/searchPageFilters.ts";
+import type {
+  SearchPageFilters,
+  SearchPageSort,
+} from "@/features/search/model/searchPageFilters.ts";
 import { useAlbumPreviewStore } from "@/features/album-preview/model/albumPreviewStore.ts";
-import type { AlbumPreview, MetadataSnapshot } from "@/shared/lib/remote/albumPreview.ts";
+import type {
+  AlbumPreview,
+  MetadataSnapshot,
+} from "@/shared/lib/remote/albumPreview.ts";
 import type { ReleaseEditionOption } from "@/shared/types/canonical.ts";
 import { saveNavEntry } from "@/features/player/model/playerPersistence.ts";
 import { createLatestGuard } from "@/shared/lib/search/searchGuard.ts";
@@ -173,14 +179,24 @@ interface NavigationStoreState {
   canGoBack: () => boolean;
   canGoForward: () => boolean;
   record: (entry: NavEntry) => void;
-  updateCurrentSnapshot: (patch: Partial<Pick<NavEntry, "previewSnapshot" | "searchSnapshot">>) => void;
-  syncAlbumSnapshotByItem: (itemUrlPath: string, snapshot: AlbumPreviewSnapshot) => void;
+  updateCurrentSnapshot: (
+    patch: Partial<Pick<NavEntry, "previewSnapshot" | "searchSnapshot">>,
+  ) => void;
+  syncAlbumSnapshotByItem: (
+    itemUrlPath: string,
+    snapshot: AlbumPreviewSnapshot,
+  ) => void;
   syncAlbumCandidates: (
     albumUrl: string,
-    updater: (preview: AlbumPreview) => { preview: AlbumPreview; resolvingCandidates: boolean } | null,
+    updater: (
+      preview: AlbumPreview,
+    ) => { preview: AlbumPreview; resolvingCandidates: boolean } | null,
   ) => void;
   syncAlbumCandidatesDone: (albumUrl: string) => void;
-  syncSearchSnapshotByQuery: (query: string, snapshot: SearchPageSnapshot) => void;
+  syncSearchSnapshotByQuery: (
+    query: string,
+    snapshot: SearchPageSnapshot,
+  ) => void;
   restoreSavedNav: (entry: NavEntry) => Promise<void>;
   goBack: () => Promise<void>;
   goForward: () => Promise<void>;
@@ -232,7 +248,10 @@ export const useNavigationStore = create<NavigationStoreState>((set, get) => ({
     set((state) => {
       let changed = false;
       const nextHistory = state.history.map((entry) => {
-        if (entry.view === "ALBUM_PREVIEW" && entry.previewItem?.item_url_path === itemUrlPath) {
+        if (
+          entry.view === "ALBUM_PREVIEW" &&
+          entry.previewItem?.item_url_path === itemUrlPath
+        ) {
           changed = true;
           return { ...entry, previewSnapshot: snapshot };
         }
@@ -465,46 +484,56 @@ export function initNavigationListener(): () => void {
     }
   });
 
-  const unsubAlbumPreview = useAlbumPreviewStore.subscribe((state, prevState) => {
-    const navStore = useNavigationStore.getState();
-    if (navStore.isApplyingHistory) return;
-    const activeView = useLibraryStore.getState().activeView;
+  const unsubAlbumPreview = useAlbumPreviewStore.subscribe(
+    (state, prevState) => {
+      const navStore = useNavigationStore.getState();
+      if (navStore.isApplyingHistory) return;
+      const activeView = useLibraryStore.getState().activeView;
 
-    if (
-      activeView === "ALBUM_PREVIEW" &&
-      state.item &&
-      state.item.item_url_path !== prevState.item?.item_url_path
-    ) {
-      navStore.record({
-        view: "ALBUM_PREVIEW",
-        previewItem: state.item,
-        previewSnapshot: captureCurrentAlbumSnapshot(),
-      });
-      return;
-    }
-
-    if (state.item?.item_url_path && state.status === "ready" && state.preview) {
-      const snap = captureCurrentAlbumSnapshot();
-      if (!snap) return;
-      const current = navStore.history[navStore.currentIndex];
       if (
         activeView === "ALBUM_PREVIEW" &&
-        current?.view === "ALBUM_PREVIEW" &&
-        current.previewItem?.item_url_path === state.item.item_url_path
+        state.item &&
+        state.item.item_url_path !== prevState.item?.item_url_path
       ) {
-        navStore.updateCurrentSnapshot({ previewSnapshot: snap });
-      } else {
-        navStore.syncAlbumSnapshotByItem(state.item.item_url_path, snap);
+        navStore.record({
+          view: "ALBUM_PREVIEW",
+          previewItem: state.item,
+          previewSnapshot: captureCurrentAlbumSnapshot(),
+        });
+        return;
       }
-    }
-  });
+
+      if (
+        state.item?.item_url_path &&
+        state.status === "ready" &&
+        state.preview
+      ) {
+        const snap = captureCurrentAlbumSnapshot();
+        if (!snap) return;
+        const current = navStore.history[navStore.currentIndex];
+        if (
+          activeView === "ALBUM_PREVIEW" &&
+          current?.view === "ALBUM_PREVIEW" &&
+          current.previewItem?.item_url_path === state.item.item_url_path
+        ) {
+          navStore.updateCurrentSnapshot({ previewSnapshot: snap });
+        } else {
+          navStore.syncAlbumSnapshotByItem(state.item.item_url_path, snap);
+        }
+      }
+    },
+  );
 
   const unsubSearchPage = useSearchPageStore.subscribe((state, prevState) => {
     const navStore = useNavigationStore.getState();
     if (navStore.isApplyingHistory) return;
     const activeView = useLibraryStore.getState().activeView;
 
-    if (activeView === "SEARCH_RESULTS" && state.query && state.query !== prevState.query) {
+    if (
+      activeView === "SEARCH_RESULTS" &&
+      state.query &&
+      state.query !== prevState.query
+    ) {
       navStore.record({
         view: "SEARCH_RESULTS",
         searchQuery: state.query,

@@ -243,5 +243,8 @@ fn cached_torrent_bytes_matches_magnet_hash_and_torrent_url() {
 
     let url = "https://archive.org/download/test/test_archive.torrent";
     cache_torrent_bytes(url, &payload);
-    assert_eq!(cached_torrent_bytes(url).as_deref(), Some(payload.as_slice()));
+    assert_eq!(
+        cached_torrent_bytes(url).as_deref(),
+        Some(payload.as_slice())
+    );
 }

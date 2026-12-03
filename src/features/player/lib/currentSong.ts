@@ -8,8 +8,7 @@ import type { Song } from "@/shared/types.ts";
 
 /** Where the album of the current song opens: the library's artist page, or the preview of the album page. */
 export type AlbumTarget =
-  | { kind: "library"; albumArtist: string }
-  | { kind: "preview"; url: string };
+  { kind: "library"; albumArtist: string } | { kind: "preview"; url: string };
 
 /**
  * A library song opens its artist's albums; a stream opens the album preview when the album page is known (it
@@ -21,13 +20,26 @@ export function albumTarget(
   albumUrl: string | undefined,
 ): AlbumTarget | null {
   if (song.album.trim() === "") return null;
-  if (!isStreaming) return song.album_artist.trim() === "" ? null : { kind: "library", albumArtist: song.album_artist };
+  if (!isStreaming)
+    return song.album_artist.trim() === ""
+      ? null
+      : { kind: "library", albumArtist: song.album_artist };
   return albumUrl ? { kind: "preview", url: albumUrl } : null;
 }
 
 /** The streamed song as a remote track (what the download and the library-state check take). */
 export function streamSongToRemoteTrack(
-  song: Pick<Song, "title" | "artists" | "album_artist" | "album" | "cover_url" | "duration_ms" | "source" | "source_url">,
+  song: Pick<
+    Song,
+    | "title"
+    | "artists"
+    | "album_artist"
+    | "album"
+    | "cover_url"
+    | "duration_ms"
+    | "source"
+    | "source_url"
+  >,
   albumUrl: string | undefined,
 ): RemoteTrack | null {
   if (!song.source_url) return null;

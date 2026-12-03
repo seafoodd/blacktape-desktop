@@ -1,12 +1,21 @@
-use super::{dropdown_deadline, page_deadline, with_deadline, Source, State, track};
-use std::{sync::{Arc, Mutex}, time::Duration};
+use super::{dropdown_deadline, page_deadline, track, with_deadline, Source, State};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 #[test]
 fn source_deadlines_match_dropdown_and_page_budgets() {
     assert_eq!(dropdown_deadline(Source::Youtube), Duration::from_secs(9));
     assert_eq!(dropdown_deadline(Source::Bandcamp), Duration::from_secs(6));
-    assert_eq!(dropdown_deadline(Source::Soundcloud), Duration::from_secs(10));
-    assert_eq!(dropdown_deadline(Source::Musicbrainz), Duration::from_secs(6));
+    assert_eq!(
+        dropdown_deadline(Source::Soundcloud),
+        Duration::from_secs(10)
+    );
+    assert_eq!(
+        dropdown_deadline(Source::Musicbrainz),
+        Duration::from_secs(6)
+    );
 
     assert_eq!(page_deadline(Source::Youtube), Duration::from_secs(12));
     assert_eq!(page_deadline(Source::Bandcamp), Duration::from_secs(6));
@@ -25,7 +34,10 @@ async fn deadline_failure_is_reported_as_running_then_failed() {
     let result = track(
         &report,
         Source::Youtube,
-        with_deadline(Duration::from_millis(5), std::future::pending::<Result<Vec<i32>, String>>()),
+        with_deadline(
+            Duration::from_millis(5),
+            std::future::pending::<Result<Vec<i32>, String>>(),
+        ),
         Vec::len,
     )
     .await;

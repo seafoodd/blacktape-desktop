@@ -18,7 +18,8 @@ const STARTUP_CHECK_DELAY_MS = 5000;
  * ones (the app can stay open for days), as often as Settings > About says.
  */
 export const UpdateButton = () => {
-  const { status, version, downloaded, total, checkForUpdate } = useUpdateStore();
+  const { status, version, downloaded, total, checkForUpdate } =
+    useUpdateStore();
   const openModal = useModalStore((s) => s.openModal);
   const [intervalHours, setIntervalHours] = useState(readCheckInterval);
 
@@ -34,8 +35,11 @@ export const UpdateButton = () => {
   // the choice is made in the settings window
   useEffect(() => {
     const channel = new BroadcastChannel(CHECK_INTERVAL_CHANNEL);
-    channel.onmessage = (e: MessageEvent<{ type?: string; hours?: number }>) => {
-      if (e.data?.type === "CHECK_INTERVAL_CHANGED") setIntervalHours(parseCheckInterval(String(e.data.hours)));
+    channel.onmessage = (
+      e: MessageEvent<{ type?: string; hours?: number }>,
+    ) => {
+      if (e.data?.type === "CHECK_INTERVAL_CHANGED")
+        setIntervalHours(parseCheckInterval(String(e.data.hours)));
     };
     return () => channel.close();
   }, []);
@@ -47,7 +51,11 @@ export const UpdateButton = () => {
     return () => clearInterval(interval);
   }, [checkForUpdate, intervalHours]);
 
-  if (status !== "available" && status !== "downloading" && status !== "installing") {
+  if (
+    status !== "available" &&
+    status !== "downloading" &&
+    status !== "installing"
+  ) {
     return null;
   }
 

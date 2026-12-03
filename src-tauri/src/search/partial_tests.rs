@@ -1,7 +1,11 @@
-use super::{collect_suggestions, ItemType, SearchSuggestion, SearchResult};
+use super::{collect_suggestions, ItemType, SearchResult, SearchSuggestion};
 use crate::types::Platform;
 use std::time::Duration;
-use tokio::{sync::{mpsc, oneshot}, task::JoinSet, time::timeout};
+use tokio::{
+    sync::{mpsc, oneshot},
+    task::JoinSet,
+    time::timeout,
+};
 
 fn suggestion(name: &str, platform: Platform) -> SearchSuggestion {
     SearchSuggestion {

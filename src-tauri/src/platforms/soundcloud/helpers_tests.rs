@@ -4,7 +4,11 @@ use super::*;
 
 macro_rules! fixture {
     ($name:literal) => {
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/platforms/soundcloud/fixtures/", $name))
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/src/platforms/soundcloud/fixtures/",
+            $name
+        ))
     };
 }
 
@@ -88,7 +92,10 @@ fn query_string_after_extension_is_kept() {
 
 #[test]
 fn year_skips_none_and_takes_first_date() {
-    assert_eq!(year_from_dates(&[None, Some("2012-07-28T17:51:00Z")]), Some(2012));
+    assert_eq!(
+        year_from_dates(&[None, Some("2012-07-28T17:51:00Z")]),
+        Some(2012)
+    );
 }
 
 #[test]
@@ -116,7 +123,10 @@ fn year_skips_empty_string() {
 
 #[test]
 fn year_skips_too_short_string() {
-    assert_eq!(year_from_dates(&[Some("20"), Some("2010-05-05")]), Some(2010));
+    assert_eq!(
+        year_from_dates(&[Some("20"), Some("2010-05-05")]),
+        Some(2010)
+    );
 }
 
 // --- next_offset_from_href -------------------------------------------------------------
@@ -157,7 +167,9 @@ fn next_offset_is_none_when_not_numeric() {
 
 #[test]
 fn soundcloud_track_url_is_recognised() {
-    assert!(is_soundcloud_url("https://soundcloud.com/forss/flickermood"));
+    assert!(is_soundcloud_url(
+        "https://soundcloud.com/forss/flickermood"
+    ));
 }
 
 #[test]

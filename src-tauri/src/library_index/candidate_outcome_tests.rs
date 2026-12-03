@@ -27,8 +27,14 @@ async fn all_failed_candidate_sources_return_an_error() {
     jobs.spawn(async { Err::<Vec<SearchSuggestion>, _>("SoundCloud failed".to_string()) });
 
     let error = collect_candidate_results(jobs).await.unwrap_err();
-    assert!(error.contains("YouTube failed"), "unexpected error: {error}");
-    assert!(error.contains("SoundCloud failed"), "unexpected error: {error}");
+    assert!(
+        error.contains("YouTube failed"),
+        "unexpected error: {error}"
+    );
+    assert!(
+        error.contains("SoundCloud failed"),
+        "unexpected error: {error}"
+    );
 }
 
 #[tokio::test]

@@ -22,7 +22,11 @@ const deferred = <T>() => {
   return { promise, resolve, reject };
 };
 
-const connectedStatus: AccountStatus = { provider: "youtube", state: "connected", message: null };
+const connectedStatus: AccountStatus = {
+  provider: "youtube",
+  state: "connected",
+  message: null,
+};
 
 beforeEach(() => {
   invokeMock.mockReset();
@@ -37,19 +41,25 @@ describe("account commands", () => {
   it("check calls account_status for the provider", async () => {
     invokeMock.mockResolvedValue(connectedStatus);
     await useAccountsStore.getState().check("youtube");
-    expect(invokeMock).toHaveBeenCalledWith("account_status", { provider: "youtube" });
+    expect(invokeMock).toHaveBeenCalledWith("account_status", {
+      provider: "youtube",
+    });
   });
 
   it("connect calls account_connect for the provider", async () => {
     invokeMock.mockResolvedValue(connectedStatus);
     await useAccountsStore.getState().connect("youtube");
-    expect(invokeMock).toHaveBeenCalledWith("account_connect", { provider: "youtube" });
+    expect(invokeMock).toHaveBeenCalledWith("account_connect", {
+      provider: "youtube",
+    });
   });
 
   it("disconnect calls account_disconnect for the provider", async () => {
     invokeMock.mockResolvedValue(connectedStatus);
     await useAccountsStore.getState().disconnect("youtube");
-    expect(invokeMock).toHaveBeenCalledWith("account_disconnect", { provider: "youtube" });
+    expect(invokeMock).toHaveBeenCalledWith("account_disconnect", {
+      provider: "youtube",
+    });
   });
 });
 
@@ -74,7 +84,11 @@ describe("in-flight action", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(1_700_000_000_000));
 
-    const status: AccountStatus = { provider: "youtube", state: "connected", message: null };
+    const status: AccountStatus = {
+      provider: "youtube",
+      state: "connected",
+      message: null,
+    };
     invokeMock.mockResolvedValue(status);
 
     await useAccountsStore.getState().check("youtube");
@@ -91,7 +105,11 @@ describe("in-flight action", () => {
     await useAccountsStore.getState().check("youtube");
 
     const account = useAccountsStore.getState().accounts.youtube;
-    expect(account?.status).toEqual({ provider: "youtube", state: "error", message: "boom" });
+    expect(account?.status).toEqual({
+      provider: "youtube",
+      state: "error",
+      message: "boom",
+    });
     expect(account?.action).toBeNull();
     expect(typeof account?.checkedAt).toBe("number");
   });
@@ -122,11 +140,17 @@ describe("in-flight action", () => {
     await Promise.all([first, second]);
 
     expect(invokeMock).toHaveBeenCalledTimes(1);
-    expect(invokeMock).toHaveBeenCalledWith("account_status", { provider: "youtube" });
+    expect(invokeMock).toHaveBeenCalledWith("account_status", {
+      provider: "youtube",
+    });
   });
 
   it("keeps the previous status while a new check is pending", async () => {
-    const previous: AccountStatus = { provider: "youtube", state: "disconnected", message: "Signed out." };
+    const previous: AccountStatus = {
+      provider: "youtube",
+      state: "disconnected",
+      message: "Signed out.",
+    };
     useAccountsStore.setState({
       accounts: { youtube: { ...EMPTY_ACCOUNT, status: previous } },
     });
@@ -156,16 +180,26 @@ describe("describeAccount", () => {
   });
 
   it("describes connecting", () => {
-    expect(describeAccount(account({ action: "connecting" }))).toBe("Waiting for sign-in…");
+    expect(describeAccount(account({ action: "connecting" }))).toBe(
+      "Waiting for sign-in…",
+    );
   });
 
   it("describes disconnecting", () => {
-    expect(describeAccount(account({ action: "disconnecting" }))).toBe("Signing out…");
+    expect(describeAccount(account({ action: "disconnecting" }))).toBe(
+      "Signing out…",
+    );
   });
 
   it("prefers the action over an existing status", () => {
-    const status: AccountStatus = { provider: "youtube", state: "connected", message: "x" };
-    expect(describeAccount(account({ action: "checking", status }))).toBe("Checking…");
+    const status: AccountStatus = {
+      provider: "youtube",
+      state: "connected",
+      message: "x",
+    };
+    expect(describeAccount(account({ action: "checking", status }))).toBe(
+      "Checking…",
+    );
   });
 
   it("says not checked yet when there is no status", () => {
@@ -173,32 +207,56 @@ describe("describeAccount", () => {
   });
 
   it("says Connected for a connected status without a message", () => {
-    const status: AccountStatus = { provider: "youtube", state: "connected", message: null };
+    const status: AccountStatus = {
+      provider: "youtube",
+      state: "connected",
+      message: null,
+    };
     expect(describeAccount(account({ status }))).toBe("Connected");
   });
 
   it("shows the message for a connected status with a message", () => {
-    const status: AccountStatus = { provider: "youtube", state: "connected", message: "x" };
+    const status: AccountStatus = {
+      provider: "youtube",
+      state: "connected",
+      message: "x",
+    };
     expect(describeAccount(account({ status }))).toBe("x");
   });
 
   it("says Not connected for a disconnected status without a message", () => {
-    const status: AccountStatus = { provider: "youtube", state: "disconnected", message: null };
+    const status: AccountStatus = {
+      provider: "youtube",
+      state: "disconnected",
+      message: null,
+    };
     expect(describeAccount(account({ status }))).toBe("Not connected");
   });
 
   it("shows the message for a disconnected status with a message", () => {
-    const status: AccountStatus = { provider: "youtube", state: "disconnected", message: "Signed out." };
+    const status: AccountStatus = {
+      provider: "youtube",
+      state: "disconnected",
+      message: "Signed out.",
+    };
     expect(describeAccount(account({ status }))).toBe("Signed out.");
   });
 
   it("says Something went wrong for an error status without a message", () => {
-    const status: AccountStatus = { provider: "youtube", state: "error", message: null };
+    const status: AccountStatus = {
+      provider: "youtube",
+      state: "error",
+      message: null,
+    };
     expect(describeAccount(account({ status }))).toBe("Something went wrong");
   });
 
   it("shows the message for an error status with a message", () => {
-    const status: AccountStatus = { provider: "youtube", state: "error", message: "No internet" };
+    const status: AccountStatus = {
+      provider: "youtube",
+      state: "error",
+      message: "No internet",
+    };
     expect(describeAccount(account({ status }))).toBe("No internet");
   });
 });

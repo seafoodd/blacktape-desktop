@@ -39,7 +39,9 @@ fn remove_youtube_sources(tracks: &mut Vec<super::TrackDownload>) -> usize {
         let mut others = std::iter::once(std::mem::take(&mut track.url))
             .chain(std::mem::take(&mut track.fallback_urls))
             .filter(|url| !url.is_empty() && !is_youtube(url));
-        let Some(first) = others.next() else { return false };
+        let Some(first) = others.next() else {
+            return false;
+        };
         track.fallback_urls = others.collect();
         track.url = first;
         true
@@ -53,8 +55,11 @@ pub(super) async fn leave_out_youtube_unless_signed_in(
     tracks: &mut Vec<super::TrackDownload>,
     signed_in: impl std::future::Future<Output = bool>,
 ) -> usize {
-    let uses_youtube = tracks.iter()
-        .any(|track| std::iter::once(&track.url).chain(&track.fallback_urls).any(|url| is_youtube(url)));
+    let uses_youtube = tracks.iter().any(|track| {
+        std::iter::once(&track.url)
+            .chain(&track.fallback_urls)
+            .any(|url| is_youtube(url))
+    });
     if !uses_youtube || signed_in.await {
         return 0;
     }
@@ -63,7 +68,9 @@ pub(super) async fn leave_out_youtube_unless_signed_in(
 
 /// The saved session only: nothing is shown to the user.
 pub(super) async fn has_session(app: &AppHandle) -> bool {
-    account::youtube_download_session_ready(app).await.unwrap_or(false)
+    account::youtube_download_session_ready(app)
+        .await
+        .unwrap_or(false)
 }
 
 #[derive(Deserialize)]
@@ -105,14 +112,27 @@ impl Drop for PendingPrompt {
 }
 
 async fn ask_to_sign_in(app: &AppHandle) -> Result<bool, String> {
-    let window = app.get_webview_window("main").ok_or("Could not show the YouTube sign-in prompt.")?;
+    let window = app
+        .get_webview_window("main")
+        .ok_or("Could not show the YouTube sign-in prompt.")?;
     let id = uuid::Uuid::new_v4();
     let (sender, receiver) = tokio::sync::oneshot::channel();
-    let response = SignInResponse { id, sender: Mutex::new(Some(sender)) };
+    let response = SignInResponse {
+        id,
+        sender: Mutex::new(Some(sender)),
+    };
     let listener = window.listen(RESPONSE, move |event| response.receive(event.payload()));
-    let pending = PendingPrompt { window, listener, id };
-    pending.window.emit_to("main", REQUEST, id).map_err(|_| "Could not show the YouTube sign-in prompt.")?;
-    tokio::time::timeout(PROMPT_TIMEOUT, receiver).await
+    let pending = PendingPrompt {
+        window,
+        listener,
+        id,
+    };
+    pending
+        .window
+        .emit_to("main", REQUEST, id)
+        .map_err(|_| "Could not show the YouTube sign-in prompt.")?;
+    tokio::time::timeout(PROMPT_TIMEOUT, receiver)
+        .await
         .map_err(|_| "Timed out waiting for the YouTube sign-in prompt.".to_string())?
         .map_err(|_| "The YouTube sign-in prompt was closed.".into())
 }
@@ -126,12 +146,23 @@ mod tests {
         for proceed in [false, true] {
             let id = uuid::Uuid::new_v4();
             let (sender, mut receiver) = tokio::sync::oneshot::channel();
-            let response = SignInResponse { id, sender: Mutex::new(Some(sender)) };
+            let response = SignInResponse {
+                id,
+                sender: Mutex::new(Some(sender)),
+            };
             response.receive("invalid");
-            response.receive(&serde_json::json!({"request_id": uuid::Uuid::new_v4(), "proceed": !proceed}).to_string());
-            assert!(matches!(receiver.try_recv(), Err(tokio::sync::oneshot::error::TryRecvError::Empty)));
-            response.receive(&serde_json::json!({"request_id": id, "proceed": proceed}).to_string());
-            response.receive(&serde_json::json!({"request_id": id, "proceed": !proceed}).to_string());
+            response.receive(
+                &serde_json::json!({"request_id": uuid::Uuid::new_v4(), "proceed": !proceed})
+                    .to_string(),
+            );
+            assert!(matches!(
+                receiver.try_recv(),
+                Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+            ));
+            response
+                .receive(&serde_json::json!({"request_id": id, "proceed": proceed}).to_string());
+            response
+                .receive(&serde_json::json!({"request_id": id, "proceed": !proceed}).to_string());
             assert_eq!(receiver.await.unwrap(), proceed);
         }
     }
@@ -153,7 +184,10 @@ mod tests {
     }
 
     fn sources(tracks: &[crate::download::types::TrackDownload]) -> Vec<(String, Vec<String>)> {
-        tracks.iter().map(|track| (track.url.clone(), track.fallback_urls.clone())).collect()
+        tracks
+            .iter()
+            .map(|track| (track.url.clone(), track.fallback_urls.clone()))
+            .collect()
     }
 
     #[test]
@@ -172,7 +206,10 @@ mod tests {
 
     #[test]
     fn other_formats_without_torrent_targets_are_not_torrent_downloads() {
-        let track = crate::download::types::TrackDownload { url: YT.into(), ..Default::default() };
+        let track = crate::download::types::TrackDownload {
+            url: YT.into(),
+            ..Default::default()
+        };
         for format in [Some("best"), None, Some("source:youtube:high")] {
             assert!(!is_torrent_download(format, std::slice::from_ref(&track)));
         }
@@ -181,8 +218,14 @@ mod tests {
     #[tokio::test]
     async fn not_signed_in_drops_youtube_only_tracks_and_counts_them() {
         let mut tracks = vec![
-            crate::download::types::TrackDownload { url: YT.into(), ..Default::default() },
-            crate::download::types::TrackDownload { url: BC.into(), ..Default::default() },
+            crate::download::types::TrackDownload {
+                url: YT.into(),
+                ..Default::default()
+            },
+            crate::download::types::TrackDownload {
+                url: BC.into(),
+                ..Default::default()
+            },
         ];
         let dropped = leave_out_youtube_unless_signed_in(&mut tracks, async { false }).await;
         assert_eq!(dropped, 1);
@@ -216,7 +259,10 @@ mod tests {
     #[tokio::test]
     async fn signed_in_leaves_youtube_tracks_unchanged() {
         let mut tracks = vec![
-            crate::download::types::TrackDownload { url: YT.into(), ..Default::default() },
+            crate::download::types::TrackDownload {
+                url: YT.into(),
+                ..Default::default()
+            },
             crate::download::types::TrackDownload {
                 url: BC.into(),
                 fallback_urls: vec![YT_MUSIC.into()],
@@ -231,8 +277,14 @@ mod tests {
 
     #[tokio::test]
     async fn without_youtube_addresses_the_session_is_never_checked() {
-        let mut tracks = vec![crate::download::types::TrackDownload { url: BC.into(), ..Default::default() }];
-        let dropped = leave_out_youtube_unless_signed_in(&mut tracks, async { panic!("session must not be checked") }).await;
+        let mut tracks = vec![crate::download::types::TrackDownload {
+            url: BC.into(),
+            ..Default::default()
+        }];
+        let dropped = leave_out_youtube_unless_signed_in(&mut tracks, async {
+            panic!("session must not be checked")
+        })
+        .await;
         assert_eq!(dropped, 0);
         assert_eq!(sources(&tracks), vec![(BC.to_string(), Vec::new())]);
     }
@@ -254,18 +306,28 @@ pub(super) async fn ensure_session(app: &AppHandle, task_id: &str) -> Result<(),
     let message = "Waiting for YouTube sign-in…";
     if let Some(registry) = app.try_state::<super::TaskRegistry>() {
         if let Some((current, total)) = registry.set_task_message(task_id, message).await {
-            let _ = app.emit("download-task-progress", super::ProgressEvent {
-                task_id: task_id.into(), current, total, track_title: message.into(),
-            });
+            let _ = app.emit(
+                "download-task-progress",
+                super::ProgressEvent {
+                    task_id: task_id.into(),
+                    current,
+                    total,
+                    track_title: message.into(),
+                },
+            );
         }
     }
     if !ask_to_sign_in(app).await? {
         return Err(CANCELLED.into());
     }
 
-    youtube::launch_youtube_login(app.clone(), false, app.state::<AuthLock>()).await
+    youtube::launch_youtube_login(app.clone(), false, app.state::<AuthLock>())
+        .await
         .map_err(|error| {
-            if error == "Authentication canceled by user." { CANCELLED.into() }
-            else { format!("Could not open YouTube sign-in: {error}") }
+            if error == "Authentication canceled by user." {
+                CANCELLED.into()
+            } else {
+                format!("Could not open YouTube sign-in: {error}")
+            }
         })
 }

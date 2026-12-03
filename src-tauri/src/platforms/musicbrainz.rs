@@ -10,7 +10,8 @@ use std::time::Duration;
 use tokio::sync::Mutex;
 use tokio::time::Instant;
 
-const MUSICBRAINZ_USER_AGENT: &str = "Blacktape/0.8.0 ( mail.seafood@proton.me; https://github.com/seafoodd/blacktape-desktop )";
+const MUSICBRAINZ_USER_AGENT: &str =
+    "Blacktape/0.8.0 ( mail.seafood@proton.me; https://github.com/seafoodd/blacktape-desktop )";
 const RATE_LIMIT_INTERVAL_MS: u64 = 1150;
 const MB_RETRY_BUDGET: Duration = Duration::from_millis(6500);
 const MB_MAX_ATTEMPTS: usize = 3;
@@ -41,7 +42,10 @@ pub struct MusicBrainzClient {
 
 impl MusicBrainzClient {
     pub fn new(cache_dir: Option<PathBuf>) -> Self {
-        Self { cache_dir, wanted: None }
+        Self {
+            cache_dir,
+            wanted: None,
+        }
     }
 
     /// Requests that are no longer wanted when their turn comes are not sent, so they do not delay newer ones.
@@ -191,8 +195,12 @@ impl MusicBrainzClient {
     /// The saved answer to this search however old it is, for when MusicBrainz cannot answer now.
     pub async fn saved_release_groups(&self, query: &str) -> Option<Vec<MbReleaseGroupSummary>> {
         let key = Self::release_group_cache_key(&build_mb_lucene_query(query.trim()));
-        let saved = tokio::fs::read_to_string(self.cache_path(&key)?).await.ok()?;
-        serde_json::from_str::<MbReleaseGroupSearchResponse>(&saved).ok().map(|parsed| parsed.release_groups)
+        let saved = tokio::fs::read_to_string(self.cache_path(&key)?)
+            .await
+            .ok()?;
+        serde_json::from_str::<MbReleaseGroupSearchResponse>(&saved)
+            .ok()
+            .map(|parsed| parsed.release_groups)
     }
 
     pub async fn write_cache(&self, key: &str, content: &str) {
@@ -222,8 +230,9 @@ impl MusicBrainzClient {
         }
 
         let encoded = urlencoding_simple(trimmed);
-        let url =
-            format!("https://musicbrainz.org/ws/2/release-group/?query={encoded}&fmt=json&limit=15");
+        let url = format!(
+            "https://musicbrainz.org/ws/2/release-group/?query={encoded}&fmt=json&limit=15"
+        );
 
         tracing::info!(url = %url, "Fetching release-groups from MusicBrainz");
         let body = self
@@ -283,9 +292,8 @@ impl MusicBrainzClient {
         let details: MbReleaseGroupDetails = serde_json::from_str(&body)
             .map_err(|e| format!("Failed to parse release-group details: {e}"))?;
 
-        let rel_id = pick_preferred_release_id(&details.title, &details.releases).ok_or_else(
-            || format!("Release-group '{rg_id}' has no releases on MusicBrainz"),
-        )?;
+        let rel_id = pick_preferred_release_id(&details.title, &details.releases)
+            .ok_or_else(|| format!("Release-group '{rg_id}' has no releases on MusicBrainz"))?;
         self.write_cache(&map_key, &rel_id).await;
         Ok(rel_id)
     }
@@ -318,11 +326,16 @@ impl MusicBrainzClient {
             }
         }
 
-        if mbid.starts_with("synth:") || mbid.starts_with("http://") || mbid.starts_with("https://") {
-            return Err(format!("Direct/synthesized URL '{mbid}' not found in cache"));
+        if mbid.starts_with("synth:") || mbid.starts_with("http://") || mbid.starts_with("https://")
+        {
+            return Err(format!(
+                "Direct/synthesized URL '{mbid}' not found in cache"
+            ));
         }
 
-        let (release_mbid, rg_cover_hint, canonical_id) = if let Some(rg_id) = mbid.strip_prefix("rg:") {
+        let (release_mbid, rg_cover_hint, canonical_id) = if let Some(rg_id) =
+            mbid.strip_prefix("rg:")
+        {
             let rel_id = self.resolve_release_id_for_group(rg_id).await?;
             let rg_cover = format!("https://coverartarchive.org/release-group/{rg_id}/front-500");
             (rel_id, Some(rg_cover), mbid.to_string())
@@ -333,9 +346,7 @@ impl MusicBrainzClient {
         let url = release_lookup_url(&release_mbid);
         tracing::info!(url = %url, "Fetching release details from MusicBrainz");
 
-        let body = self
-            .get_json_with_retry(&url, "release")
-            .await?;
+        let body = self.get_json_with_retry(&url, "release").await?;
 
         let raw: MbReleaseDetails = serde_json::from_str(&body)
             .map_err(|e| format!("Failed to parse MusicBrainz release details: {e}"))?;
@@ -344,8 +355,17 @@ impl MusicBrainzClient {
         let derived_cover = rg_cover_hint.or_else(|| {
             raw.release_group
                 .as_ref()
-                .map(|g| format!("https://coverartarchive.org/release-group/{}/front-500", g.id))
-                .or_else(|| Some(format!("https://coverartarchive.org/release/{release_mbid}/front-500")))
+                .map(|g| {
+                    format!(
+                        "https://coverartarchive.org/release-group/{}/front-500",
+                        g.id
+                    )
+                })
+                .or_else(|| {
+                    Some(format!(
+                        "https://coverartarchive.org/release/{release_mbid}/front-500"
+                    ))
+                })
         });
         let mut release = parse_mb_release_details(raw, derived_cover);
         if release.release_group_id.is_none() {
@@ -366,7 +386,10 @@ impl MusicBrainzClient {
         &self,
         rg_id: &str,
     ) -> Result<Vec<ReleaseEditionOption>, String> {
-        let clean_rg = rg_id.trim().trim_start_matches("canonical:").trim_start_matches("rg:");
+        let clean_rg = rg_id
+            .trim()
+            .trim_start_matches("canonical:")
+            .trim_start_matches("rg:");
         if clean_rg.is_empty() {
             return Ok(Vec::new());
         }
@@ -389,7 +412,11 @@ impl MusicBrainzClient {
         let rg_title = parsed
             .releases
             .iter()
-            .find(|r| r.status.as_deref().is_some_and(|s| s.eq_ignore_ascii_case("Official")))
+            .find(|r| {
+                r.status
+                    .as_deref()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("Official"))
+            })
             .or_else(|| parsed.releases.first())
             .map(|r| r.title.clone())
             .unwrap_or_default();
@@ -533,9 +560,11 @@ fn format_rank_from_media(media: &[MbReleaseStubMedium]) -> u8 {
     if has_cd {
         return 0;
     }
-    let has_digital = media
-        .iter()
-        .any(|m| m.format.as_deref().is_some_and(|f| f.to_ascii_lowercase().contains("digital")));
+    let has_digital = media.iter().any(|m| {
+        m.format
+            .as_deref()
+            .is_some_and(|f| f.to_ascii_lowercase().contains("digital"))
+    });
     if has_digital {
         return 1;
     }
@@ -543,9 +572,11 @@ fn format_rank_from_media(media: &[MbReleaseStubMedium]) -> u8 {
     if has_sacd {
         return 4;
     }
-    let has_vinyl = media
-        .iter()
-        .any(|m| m.format.as_deref().is_some_and(|f| f.to_ascii_lowercase().contains("vinyl")));
+    let has_vinyl = media.iter().any(|m| {
+        m.format
+            .as_deref()
+            .is_some_and(|f| f.to_ascii_lowercase().contains("vinyl"))
+    });
     if has_vinyl {
         return 3;
     }
@@ -608,20 +639,32 @@ fn is_variant_or_deluxe_release(clean_rg_title: &str, r: &MbReleaseStub) -> bool
     if is_sacd_or_dualdisc_media(&r.media) {
         return true;
     }
-    if !extract_variant_flags(&r.title, r.disambiguation.as_deref().unwrap_or(""), clean_rg_title)
-        .is_empty()
+    if !extract_variant_flags(
+        &r.title,
+        r.disambiguation.as_deref().unwrap_or(""),
+        clean_rg_title,
+    )
+    .is_empty()
     {
         return true;
     }
-    let combined = format!(
-        "{} {}",
-        r.title,
-        r.disambiguation.as_deref().unwrap_or("")
-    )
-    .to_ascii_lowercase();
+    let combined =
+        format!("{} {}", r.title, r.disambiguation.as_deref().unwrap_or("")).to_ascii_lowercase();
     const DELUXE_WORDS: &[&str] = &[
-        "deluxe", "expanded", "anniversary", "super deluxe", "collector", "box set",
-        "dolby atmos", "atmos", "surround", "5.1", "remaster", "remastered", "hdcd", "shm",
+        "deluxe",
+        "expanded",
+        "anniversary",
+        "super deluxe",
+        "collector",
+        "box set",
+        "dolby atmos",
+        "atmos",
+        "surround",
+        "5.1",
+        "remaster",
+        "remastered",
+        "hdcd",
+        "shm",
     ];
     let clean_rg_lower = clean_rg_title.to_ascii_lowercase();
     DELUXE_WORDS
@@ -698,12 +741,53 @@ fn parse_year_from_date(date: Option<&str>) -> Option<i32> {
 
 fn strip_trailing_bracketed_edition_noise(title: &str) -> String {
     const EDITION_BRACKET_WORDS: &[&str] = &[
-        "remaster", "remastered", "reissue", "anniversary", "deluxe", "expanded", "edition",
-        "version", "explicit", "clean", "edited", "censored", "bonus", "special", "limited",
-        "vinyl", "cd", "digital", "download", "stereo", "mono", "instrumental", "instrumentals",
-        "acapella", "acappella", "acoustic", "unplugged", "demo", "demos", "live", "remix",
-        "remixes", "commentary", "karaoke", "disc", "track", "tracks", "uk", "us", "japan",
-        "international", "standard", "collector", "collectors", "platinum", "super", "import",
+        "remaster",
+        "remastered",
+        "reissue",
+        "anniversary",
+        "deluxe",
+        "expanded",
+        "edition",
+        "version",
+        "explicit",
+        "clean",
+        "edited",
+        "censored",
+        "bonus",
+        "special",
+        "limited",
+        "vinyl",
+        "cd",
+        "digital",
+        "download",
+        "stereo",
+        "mono",
+        "instrumental",
+        "instrumentals",
+        "acapella",
+        "acappella",
+        "acoustic",
+        "unplugged",
+        "demo",
+        "demos",
+        "live",
+        "remix",
+        "remixes",
+        "commentary",
+        "karaoke",
+        "disc",
+        "track",
+        "tracks",
+        "uk",
+        "us",
+        "japan",
+        "international",
+        "standard",
+        "collector",
+        "collectors",
+        "platinum",
+        "super",
+        "import",
     ];
     let mut current = title.trim().to_string();
     loop {
@@ -754,13 +838,17 @@ fn extract_variant_flags(title: &str, disambiguation: &str, rg_title: &str) -> V
             "mono" if !rg_words.contains(w) => {
                 flags.insert("Mono");
             }
-            "instrumental" | "instrumentals" if !rg_words.contains(&"instrumental") && !rg_words.contains(&"instrumentals") => {
+            "instrumental" | "instrumentals"
+                if !rg_words.contains(&"instrumental") && !rg_words.contains(&"instrumentals") =>
+            {
                 flags.insert("Instrumental");
             }
             "acapella" | "acappella" if !rg_words.contains(w) => {
                 flags.insert("Acapella");
             }
-            "acoustic" | "unplugged" if !rg_words.contains(&"acoustic") && !rg_words.contains(&"unplugged") => {
+            "acoustic" | "unplugged"
+                if !rg_words.contains(&"acoustic") && !rg_words.contains(&"unplugged") =>
+            {
                 flags.insert("Acoustic");
             }
             "demo" | "demos" if !rg_words.contains(&"demo") && !rg_words.contains(&"demos") => {
@@ -782,7 +870,9 @@ fn extract_variant_flags(title: &str, disambiguation: &str, rg_title: &str) -> V
             "karaoke" if !rg_words.contains(&"karaoke") => {
                 flags.insert("Karaoke");
             }
-            "chopped" | "screwed" if !rg_words.contains(&"chopped") && !rg_words.contains(&"screwed") => {
+            "chopped" | "screwed"
+                if !rg_words.contains(&"chopped") && !rg_words.contains(&"screwed") =>
+            {
                 flags.insert("Chopped & Screwed");
             }
             _ => {}
@@ -797,14 +887,77 @@ fn extract_variant_flags(title: &str, disambiguation: &str, rg_title: &str) -> V
 
 fn is_pressing_or_reissue_noise_phrase(raw: &str) -> bool {
     const NOISE_WORDS: &[&str] = &[
-        "reissue", "remaster", "remastered", "anniversary", "limited", "edition", "numbered",
-        "pressing", "rti", "180g", "180", "gram", "vinyl", "cd", "cassette", "digital", "media",
-        "gatefold", "digipak", "jewel", "case", "cardboard", "sleeve", "slipcase", "box", "set",
-        "shm", "hqcd", "sacd", "uhqcd", "hdcd", "encoded", "blu", "spec", "promo", "promotional", "advance",
-        "white", "label", "test", "club", "bmg", "columbia", "house", "import", "export",
-        "colored", "coloured", "clear", "black", "red", "blue", "green", "gold", "silver",
-        "picture", "disc", "uk", "us", "eu", "europe", "japan", "japanese", "australian",
-        "explicit", "stereo", "original", "release", "track", "tracks", "remasters",
+        "reissue",
+        "remaster",
+        "remastered",
+        "anniversary",
+        "limited",
+        "edition",
+        "numbered",
+        "pressing",
+        "rti",
+        "180g",
+        "180",
+        "gram",
+        "vinyl",
+        "cd",
+        "cassette",
+        "digital",
+        "media",
+        "gatefold",
+        "digipak",
+        "jewel",
+        "case",
+        "cardboard",
+        "sleeve",
+        "slipcase",
+        "box",
+        "set",
+        "shm",
+        "hqcd",
+        "sacd",
+        "uhqcd",
+        "hdcd",
+        "encoded",
+        "blu",
+        "spec",
+        "promo",
+        "promotional",
+        "advance",
+        "white",
+        "label",
+        "test",
+        "club",
+        "bmg",
+        "columbia",
+        "house",
+        "import",
+        "export",
+        "colored",
+        "coloured",
+        "clear",
+        "black",
+        "red",
+        "blue",
+        "green",
+        "gold",
+        "silver",
+        "picture",
+        "disc",
+        "uk",
+        "us",
+        "eu",
+        "europe",
+        "japan",
+        "japanese",
+        "australian",
+        "explicit",
+        "stereo",
+        "original",
+        "release",
+        "track",
+        "tracks",
+        "remasters",
     ];
     let norm = crate::search::ranking::normalize(raw);
     let words: Vec<&str> = norm.split_whitespace().collect();
@@ -828,7 +981,10 @@ fn summarize_media_format(media: &[MbReleaseStubMedium]) -> Option<String> {
     if first.is_empty() {
         return None;
     }
-    if count > 1 && !first.contains('×') && !first.to_ascii_lowercase().starts_with(&format!("{count}x")) {
+    if count > 1
+        && !first.contains('×')
+        && !first.to_ascii_lowercase().starts_with(&format!("{count}x"))
+    {
         Some(format!("{count}×{first}"))
     } else {
         Some(first.to_string())
@@ -901,7 +1057,10 @@ fn pick_best_edition_label(
                 .collect::<String>();
     }
 
-    if is_default && !title_mismatched && extract_title_edition_suffix(&rep.title, rg_title).is_none() {
+    if is_default
+        && !title_mismatched
+        && extract_title_edition_suffix(&rep.title, rg_title).is_none()
+    {
         return "Original edition".to_string();
     }
 
@@ -974,9 +1133,11 @@ pub fn group_releases_for_picker(
         return Vec::new();
     }
 
-    let has_official = valid_base
-        .iter()
-        .any(|r| r.status.as_deref().is_some_and(|s| s.eq_ignore_ascii_case("Official")));
+    let has_official = valid_base.iter().any(|r| {
+        r.status
+            .as_deref()
+            .is_some_and(|s| s.eq_ignore_ascii_case("Official"))
+    });
     let after_status: Vec<&MbReleaseStub> = if has_official {
         valid_base
             .into_iter()
@@ -1042,7 +1203,11 @@ pub fn group_releases_for_picker(
         } else {
             members[0]
         };
-        let disc_count = if rep.media.is_empty() { 1 } else { rep.media.len() };
+        let disc_count = if rep.media.is_empty() {
+            1
+        } else {
+            rep.media.len()
+        };
         let title_mismatched =
             !clean_rg_title.is_empty() && !title_matches_rg_core(&rep.title, clean_rg_title);
         let edition_label = pick_best_edition_label(
@@ -1060,8 +1225,8 @@ pub fn group_releases_for_picker(
             .min()
             .or_else(|| parse_year_from_date(rep.date.as_deref()));
         let format = summarize_media_format(&rep.media);
-        let is_mono = variants.contains(&"Mono")
-            || edition_label.to_ascii_lowercase().contains("mono");
+        let is_mono =
+            variants.contains(&"Mono") || edition_label.to_ascii_lowercase().contains("mono");
         let is_alt_mix = variants.contains(&"Alt Mix");
         let is_vinyl = format
             .as_deref()
@@ -1070,7 +1235,8 @@ pub fn group_releases_for_picker(
             let l = f.to_ascii_lowercase();
             l.contains("sacd") || l.contains("dualdisc")
         });
-        let is_alternate = !has_default && (is_mono || is_alt_mix || is_vinyl || is_sacd || title_mismatched);
+        let is_alternate =
+            !has_default && (is_mono || is_alt_mix || is_vinyl || is_sacd || title_mismatched);
 
         out.push(ReleaseEditionOption {
             id: rep.id.clone(),
@@ -1269,7 +1435,9 @@ pub fn seed_candidates_from_preview(
                     .first()
                     .filter(|s| !s.trim().is_empty())
                     .cloned()
-                    .or_else(|| (!pt.album_artist.trim().is_empty()).then(|| pt.album_artist.clone()));
+                    .or_else(|| {
+                        (!pt.album_artist.trim().is_empty()).then(|| pt.album_artist.clone())
+                    });
                 track.candidates.push(AudioCandidate {
                     source: AudioSource::HttpStream {
                         platform: plat_str.to_string(),
@@ -1451,7 +1619,10 @@ pub struct MbRecording {
 
 pub fn format_artist_credit(credits: &[MbArtistCredit]) -> (String, Vec<String>) {
     if credits.is_empty() {
-        return ("Unknown Artist".to_string(), vec!["Unknown Artist".to_string()]);
+        return (
+            "Unknown Artist".to_string(),
+            vec!["Unknown Artist".to_string()],
+        );
     }
 
     let mut full = String::new();
@@ -1468,7 +1639,10 @@ pub fn format_artist_credit(credits: &[MbArtistCredit]) -> (String, Vec<String>)
     (full, names)
 }
 
-pub fn parse_mb_release_details(raw: MbReleaseDetails, cover_url: Option<String>) -> CanonicalRelease {
+pub fn parse_mb_release_details(
+    raw: MbReleaseDetails,
+    cover_url: Option<String>,
+) -> CanonicalRelease {
     let (album_artist, _) = format_artist_credit(&raw.artist_credit);
     let is_va = album_artist.eq_ignore_ascii_case("Various Artists");
 
@@ -1486,7 +1660,9 @@ pub fn parse_mb_release_details(raw: MbReleaseDetails, cover_url: Option<String>
 
         for track in medium.tracks {
             let (_track_artist_full, track_artists) = format_artist_credit(&track.artist_credit);
-            let artists = if track_artists.is_empty() || (track_artists.len() == 1 && track_artists[0] == "Unknown Artist") {
+            let artists = if track_artists.is_empty()
+                || (track_artists.len() == 1 && track_artists[0] == "Unknown Artist")
+            {
                 vec![album_artist.clone()]
             } else {
                 track_artists
@@ -1541,7 +1717,24 @@ fn sanitize_lucene_phrase(s: &str) -> String {
         .map(|c| {
             if matches!(
                 c,
-                '+' | '-' | '&' | '|' | '!' | '(' | ')' | '{' | '}' | '[' | ']' | '^' | '"' | '~' | '*' | '?' | ':' | '\\' | '/'
+                '+' | '-'
+                    | '&'
+                    | '|'
+                    | '!'
+                    | '('
+                    | ')'
+                    | '{'
+                    | '}'
+                    | '['
+                    | ']'
+                    | '^'
+                    | '"'
+                    | '~'
+                    | '*'
+                    | '?'
+                    | ':'
+                    | '\\'
+                    | '/'
             ) {
                 ' '
             } else {
@@ -1566,7 +1759,24 @@ pub fn build_mb_lucene_query(query: &str) -> String {
         .map(|c| {
             if matches!(
                 c,
-                '+' | '-' | '&' | '|' | '!' | '(' | ')' | '{' | '}' | '[' | ']' | '^' | '"' | '~' | '*' | '?' | ':' | '\\' | '/'
+                '+' | '-'
+                    | '&'
+                    | '|'
+                    | '!'
+                    | '('
+                    | ')'
+                    | '{'
+                    | '}'
+                    | '['
+                    | ']'
+                    | '^'
+                    | '"'
+                    | '~'
+                    | '*'
+                    | '?'
+                    | ':'
+                    | '\\'
+                    | '/'
             ) {
                 ' '
             } else {
@@ -1586,7 +1796,16 @@ pub fn build_mb_lucene_query(query: &str) -> String {
         .filter(|w| {
             !matches!(
                 w.to_ascii_lowercase().as_str(),
-                "album" | "albums" | "ep" | "lp" | "discography" | "song" | "songs" | "track" | "tracks" | "full"
+                "album"
+                    | "albums"
+                    | "ep"
+                    | "lp"
+                    | "discography"
+                    | "song"
+                    | "songs"
+                    | "track"
+                    | "tracks"
+                    | "full"
             )
         })
         .collect();
@@ -1602,12 +1821,19 @@ pub fn build_mb_lucene_query(query: &str) -> String {
     if (lower_joined.contains("beatle") || lower_joined.contains("beatles"))
         && query.to_ascii_lowercase().contains("white")
     {
-        return r#"(artist:"The Beatles" AND (release:"The Beatles" OR comment:"white album"))"#.to_string();
+        return r#"(artist:"The Beatles" AND (release:"The Beatles" OR comment:"white album"))"#
+            .to_string();
     }
 
     terms
         .into_iter()
-        .map(|w| if w.eq_ignore_ascii_case("beatle") { "beatles" } else { w })
+        .map(|w| {
+            if w.eq_ignore_ascii_case("beatle") {
+                "beatles"
+            } else {
+                w
+            }
+        })
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -1618,7 +1844,10 @@ mod tests {
 
     #[test]
     fn build_mb_lucene_query_strips_intent_and_escapes_operators() {
-        assert_eq!(build_mb_lucene_query("death grips no love deep web"), "death grips no love deep web");
+        assert_eq!(
+            build_mb_lucene_query("death grips no love deep web"),
+            "death grips no love deep web"
+        );
         assert_eq!(build_mb_lucene_query("the doors albums"), "the doors");
         assert_eq!(build_mb_lucene_query("A! (B): [C]?"), "A B C");
         assert!(build_mb_lucene_query("the beatle white album").contains("The Beatles"));
@@ -1651,7 +1880,8 @@ mod tests {
         }"#;
 
         let details: MbReleaseDetails = serde_json::from_str(json).unwrap();
-        let release = parse_mb_release_details(details, Some("https://cover.test/front.jpg".into()));
+        let release =
+            parse_mb_release_details(details, Some("https://cover.test/front.jpg".into()));
 
         assert_eq!(release.id, "mbid-1234");
         assert_eq!(release.mbid.as_deref(), Some("mbid-1234"));
@@ -1665,7 +1895,10 @@ mod tests {
         assert_eq!(release.discs[1].tracks.len(), 1);
         assert_eq!(release.discs[0].tracks[0].title, "Cliffs");
         assert_eq!(release.discs[0].tracks[0].duration_ms, 444000);
-        assert_eq!(release.cover_url.as_deref(), Some("https://cover.test/front.jpg"));
+        assert_eq!(
+            release.cover_url.as_deref(),
+            Some("https://cover.test/front.jpg")
+        );
     }
 
     #[test]
@@ -1693,7 +1926,10 @@ mod tests {
         assert!(release.is_various_artists);
         assert_eq!(release.album_artist, "Various Artists");
         assert_eq!(release.discs[0].tracks[0].artists, vec!["Eminem"]);
-        assert_eq!(release.discs[0].tracks[1].artists, vec!["Obie Trice", "50 Cent", "Eminem"]);
+        assert_eq!(
+            release.discs[0].tracks[1].artists,
+            vec!["Obie Trice", "50 Cent", "Eminem"]
+        );
     }
 
     #[test]
@@ -1813,36 +2049,233 @@ mod tests {
     #[test]
     fn pick_preferred_release_prefers_cd_over_digital_and_4x_vinyl_on_same_date() {
         let releases = vec![
-            stub("vinyl-4", "Drukqs", None, Some("Official"), Some("2001-10-22"), Some("GB"), vec![("12\" Vinyl", 6), ("12\" Vinyl", 5), ("12\" Vinyl", 12), ("12\" Vinyl", 7)]),
-            stub("digital-1", "Drukqs", None, Some("Official"), Some("2001-10-22"), Some("XW"), vec![("Digital Media", 30)]),
-            stub("cd-2", "Drukqs", None, Some("Official"), Some("2001-10-22"), Some("GB"), vec![("CD", 15), ("CD", 15)]),
+            stub(
+                "vinyl-4",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2001-10-22"),
+                Some("GB"),
+                vec![
+                    ("12\" Vinyl", 6),
+                    ("12\" Vinyl", 5),
+                    ("12\" Vinyl", 12),
+                    ("12\" Vinyl", 7),
+                ],
+            ),
+            stub(
+                "digital-1",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2001-10-22"),
+                Some("XW"),
+                vec![("Digital Media", 30)],
+            ),
+            stub(
+                "cd-2",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2001-10-22"),
+                Some("GB"),
+                vec![("CD", 15), ("CD", 15)],
+            ),
         ];
-        assert_eq!(pick_preferred_release_id("Drukqs", &releases).as_deref(), Some("cd-2"));
+        assert_eq!(
+            pick_preferred_release_id("Drukqs", &releases).as_deref(),
+            Some("cd-2")
+        );
     }
 
     #[test]
     fn group_releases_collapses_drukqs_20_pressings_into_6_distinct_versions() {
         let drukqs = vec![
-            stub("0c13023d", "Drukqs", None, Some("Official"), Some("2001-10-22"), Some("XW"), vec![("Digital Media", 30)]),
-            stub("23496fd1", "Drukqs", None, Some("Official"), Some("2001"), Some("AU"), vec![("CD", 15), ("CD", 15)]),
-            stub("3fd9698f", "Drukqs", Some("expanded edition"), Some("Official"), Some("2026-11-13"), Some("CA"), vec![("Digital Media", 35)]),
-            stub("4d35da90", "Drukqs", None, Some("Official"), Some("2001-10-22"), Some("GB"), vec![("12\" Vinyl", 6), ("12\" Vinyl", 5), ("12\" Vinyl", 12), ("12\" Vinyl", 7)]),
-            stub("50a4e953", "Drukqs", None, Some("Official"), Some("2017-07-20"), Some("XW"), vec![("Digital Media", 31)]),
-            stub("5fc41f19", "Drukqs", Some("35 track reissue"), Some("Official"), Some("2026-10-30"), Some("XW"), vec![("Digital Media", 35)]),
-            stub("60fa0e80", "Drukqs", Some("Bleep download"), Some("Official"), None, Some("XW"), vec![("Digital Media", 32)]),
-            stub("62729b63", "Drukqs", Some("25th anniversary reissue"), Some("Official"), Some("2026-11-13"), None, vec![("CD", 15), ("CD", 15)]),
-            stub("88224d97", "Drukqs", None, Some("Promotion"), Some("2001"), Some("JP"), vec![("CD", 15), ("CD", 15)]),
-            stub("98693ac9", "Drukqs", Some("Limited Edition, Numbered, RTI Pressing"), Some("Official"), Some("2002-09-09"), Some("GB"), vec![("12\" Vinyl", 30)]),
-            stub("9dd65019", "Drukqs", None, Some("Official"), Some("2018-12-09"), Some("XW"), vec![("Digital Media", 34)]),
-            stub("a3a96dde", "Drukqs", None, Some("Official"), Some("2001-10-23"), Some("US"), vec![("CD", 15), ("CD", 15)]),
-            stub("aab378a0", "Drukqs", None, None, Some("2001"), Some("RU"), vec![("CD", 15), ("CD", 15)]),
-            stub("cf08cadb", "Drukqs", None, Some("Official"), Some("2014"), Some("XE"), vec![("CD", 15), ("CD", 15)]),
-            stub("dbf15355", "Drukqs", None, Some("Official"), Some("2017-07-28"), Some("XE"), vec![("CD", 15), ("CD", 15)]),
-            stub("e46b74be", "Drukqs", Some("25th anniversary reissue"), Some("Official"), Some("2026-11-13"), None, vec![("Cassette", 15), ("Cassette", 15)]),
-            stub("e527b82a", "Drukqs", None, Some("Official"), Some("2018-12-03"), Some("XW"), vec![("Digital Media", 34)]),
-            stub("efc8db20", "Drukqs", Some("25th anniversary reissue"), Some("Official"), Some("2026-11-13"), None, vec![("12\" Vinyl", 30)]),
-            stub("f1e1e043", "Drukqs", None, Some("Official"), Some("2018-12-04"), Some("XW"), vec![("Digital Media", 33)]),
-            stub("facbe59c", "Drukqs", None, Some("Official"), Some("2001-10-22"), Some("GB"), vec![("CD", 15), ("CD", 15)]),
+            stub(
+                "0c13023d",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2001-10-22"),
+                Some("XW"),
+                vec![("Digital Media", 30)],
+            ),
+            stub(
+                "23496fd1",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2001"),
+                Some("AU"),
+                vec![("CD", 15), ("CD", 15)],
+            ),
+            stub(
+                "3fd9698f",
+                "Drukqs",
+                Some("expanded edition"),
+                Some("Official"),
+                Some("2026-11-13"),
+                Some("CA"),
+                vec![("Digital Media", 35)],
+            ),
+            stub(
+                "4d35da90",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2001-10-22"),
+                Some("GB"),
+                vec![
+                    ("12\" Vinyl", 6),
+                    ("12\" Vinyl", 5),
+                    ("12\" Vinyl", 12),
+                    ("12\" Vinyl", 7),
+                ],
+            ),
+            stub(
+                "50a4e953",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2017-07-20"),
+                Some("XW"),
+                vec![("Digital Media", 31)],
+            ),
+            stub(
+                "5fc41f19",
+                "Drukqs",
+                Some("35 track reissue"),
+                Some("Official"),
+                Some("2026-10-30"),
+                Some("XW"),
+                vec![("Digital Media", 35)],
+            ),
+            stub(
+                "60fa0e80",
+                "Drukqs",
+                Some("Bleep download"),
+                Some("Official"),
+                None,
+                Some("XW"),
+                vec![("Digital Media", 32)],
+            ),
+            stub(
+                "62729b63",
+                "Drukqs",
+                Some("25th anniversary reissue"),
+                Some("Official"),
+                Some("2026-11-13"),
+                None,
+                vec![("CD", 15), ("CD", 15)],
+            ),
+            stub(
+                "88224d97",
+                "Drukqs",
+                None,
+                Some("Promotion"),
+                Some("2001"),
+                Some("JP"),
+                vec![("CD", 15), ("CD", 15)],
+            ),
+            stub(
+                "98693ac9",
+                "Drukqs",
+                Some("Limited Edition, Numbered, RTI Pressing"),
+                Some("Official"),
+                Some("2002-09-09"),
+                Some("GB"),
+                vec![("12\" Vinyl", 30)],
+            ),
+            stub(
+                "9dd65019",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2018-12-09"),
+                Some("XW"),
+                vec![("Digital Media", 34)],
+            ),
+            stub(
+                "a3a96dde",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2001-10-23"),
+                Some("US"),
+                vec![("CD", 15), ("CD", 15)],
+            ),
+            stub(
+                "aab378a0",
+                "Drukqs",
+                None,
+                None,
+                Some("2001"),
+                Some("RU"),
+                vec![("CD", 15), ("CD", 15)],
+            ),
+            stub(
+                "cf08cadb",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2014"),
+                Some("XE"),
+                vec![("CD", 15), ("CD", 15)],
+            ),
+            stub(
+                "dbf15355",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2017-07-28"),
+                Some("XE"),
+                vec![("CD", 15), ("CD", 15)],
+            ),
+            stub(
+                "e46b74be",
+                "Drukqs",
+                Some("25th anniversary reissue"),
+                Some("Official"),
+                Some("2026-11-13"),
+                None,
+                vec![("Cassette", 15), ("Cassette", 15)],
+            ),
+            stub(
+                "e527b82a",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2018-12-03"),
+                Some("XW"),
+                vec![("Digital Media", 34)],
+            ),
+            stub(
+                "efc8db20",
+                "Drukqs",
+                Some("25th anniversary reissue"),
+                Some("Official"),
+                Some("2026-11-13"),
+                None,
+                vec![("12\" Vinyl", 30)],
+            ),
+            stub(
+                "f1e1e043",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2018-12-04"),
+                Some("XW"),
+                vec![("Digital Media", 33)],
+            ),
+            stub(
+                "facbe59c",
+                "Drukqs",
+                None,
+                Some("Official"),
+                Some("2001-10-22"),
+                Some("GB"),
+                vec![("CD", 15), ("CD", 15)],
+            ),
         ];
 
         let grouped = group_releases_for_picker("Drukqs", &drukqs);
@@ -1864,12 +2297,60 @@ mod tests {
     #[test]
     fn group_releases_keeps_content_variants_separate_at_identical_track_counts() {
         let releases = vec![
-            stub("explicit-us", "The Money Store", Some("explicit"), Some("Official"), Some("2012-04-21"), Some("US"), vec![("Digital Media", 13)]),
-            stub("explicit-uk", "The Money Store", None, Some("Official"), Some("2012-04-24"), Some("GB"), vec![("CD", 13)]),
-            stub("explicit-vinyl", "The Money Store", Some("180g gatefold reissue"), Some("Official"), Some("2022"), Some("US"), vec![("12\" Vinyl", 13)]),
-            stub("clean-us", "The Money Store", Some("clean"), Some("Official"), Some("2012-04-24"), Some("US"), vec![("Digital Media", 13)]),
-            stub("inst-digital", "The Money Store (Instrumentals)", None, Some("Official"), Some("2012"), Some("XW"), vec![("Digital Media", 13)]),
-            stub("bootleg-1", "The Money Store", Some("unofficial"), Some("Bootleg"), Some("2015"), Some("DE"), vec![("12\" Vinyl", 14)]),
+            stub(
+                "explicit-us",
+                "The Money Store",
+                Some("explicit"),
+                Some("Official"),
+                Some("2012-04-21"),
+                Some("US"),
+                vec![("Digital Media", 13)],
+            ),
+            stub(
+                "explicit-uk",
+                "The Money Store",
+                None,
+                Some("Official"),
+                Some("2012-04-24"),
+                Some("GB"),
+                vec![("CD", 13)],
+            ),
+            stub(
+                "explicit-vinyl",
+                "The Money Store",
+                Some("180g gatefold reissue"),
+                Some("Official"),
+                Some("2022"),
+                Some("US"),
+                vec![("12\" Vinyl", 13)],
+            ),
+            stub(
+                "clean-us",
+                "The Money Store",
+                Some("clean"),
+                Some("Official"),
+                Some("2012-04-24"),
+                Some("US"),
+                vec![("Digital Media", 13)],
+            ),
+            stub(
+                "inst-digital",
+                "The Money Store (Instrumentals)",
+                None,
+                Some("Official"),
+                Some("2012"),
+                Some("XW"),
+                vec![("Digital Media", 13)],
+            ),
+            stub(
+                "bootleg-1",
+                "The Money Store",
+                Some("unofficial"),
+                Some("Bootleg"),
+                Some("2015"),
+                Some("DE"),
+                vec![("12\" Vinyl", 14)],
+            ),
         ];
 
         let grouped = group_releases_for_picker("The Money Store", &releases);
@@ -1886,26 +2367,88 @@ mod tests {
     #[test]
     fn group_releases_keeps_mono_acoustic_and_title_editions_while_dropping_remaster_clones() {
         let releases = vec![
-            stub("orig-stereo", "In Utero", None, Some("Official"), Some("1993-09-21"), Some("US"), vec![("CD", 12)]),
-            stub("remaster-2013", "In Utero (20th Anniversary Remaster)", Some("2013 remaster"), Some("Official"), Some("2013"), Some("XW"), vec![("Digital Media", 12)]),
-            stub("mix-2013", "In Utero", Some("2013 mix"), Some("Official"), Some("2013"), Some("XW"), vec![("Digital Media", 12)]),
-            stub("mono-uk", "In Utero", Some("mono"), Some("Official"), Some("1994"), Some("GB"), vec![("CD", 12)]),
-            stub("acoustic", "In Utero (Unplugged)", None, Some("Official"), Some("1995"), Some("US"), vec![("CD", 12)]),
-            stub("deluxe", "In Utero (Super Deluxe)", None, Some("Official"), Some("2013"), Some("US"), vec![("CD", 12), ("CD", 18), ("CD", 13)]),
+            stub(
+                "orig-stereo",
+                "In Utero",
+                None,
+                Some("Official"),
+                Some("1993-09-21"),
+                Some("US"),
+                vec![("CD", 12)],
+            ),
+            stub(
+                "remaster-2013",
+                "In Utero (20th Anniversary Remaster)",
+                Some("2013 remaster"),
+                Some("Official"),
+                Some("2013"),
+                Some("XW"),
+                vec![("Digital Media", 12)],
+            ),
+            stub(
+                "mix-2013",
+                "In Utero",
+                Some("2013 mix"),
+                Some("Official"),
+                Some("2013"),
+                Some("XW"),
+                vec![("Digital Media", 12)],
+            ),
+            stub(
+                "mono-uk",
+                "In Utero",
+                Some("mono"),
+                Some("Official"),
+                Some("1994"),
+                Some("GB"),
+                vec![("CD", 12)],
+            ),
+            stub(
+                "acoustic",
+                "In Utero (Unplugged)",
+                None,
+                Some("Official"),
+                Some("1995"),
+                Some("US"),
+                vec![("CD", 12)],
+            ),
+            stub(
+                "deluxe",
+                "In Utero (Super Deluxe)",
+                None,
+                Some("Official"),
+                Some("2013"),
+                Some("US"),
+                vec![("CD", 12), ("CD", 18), ("CD", 13)],
+            ),
         ];
         let grouped = group_releases_for_picker("In Utero", &releases);
         // Expected: Original (collapses remaster-2013 into orig-stereo!), 2013 mix, Mono, Acoustic (12), Super Deluxe (43)
         assert_eq!(grouped.len(), 5, "got: {grouped:?}");
         assert_eq!(grouped[0].id, "orig-stereo");
         assert!(grouped.iter().any(|g| g.id == "mix-2013"));
-        assert!(grouped.iter().any(|g| g.id == "mono-uk" && g.edition_label == "Mono"));
-        assert!(grouped.iter().any(|g| g.id == "acoustic" && g.edition_label == "Acoustic"));
-        assert!(grouped.iter().any(|g| g.id == "deluxe" && g.track_count == 43));
+        assert!(grouped
+            .iter()
+            .any(|g| g.id == "mono-uk" && g.edition_label == "Mono"));
+        assert!(grouped
+            .iter()
+            .any(|g| g.id == "acoustic" && g.edition_label == "Acoustic"));
+        assert!(grouped
+            .iter()
+            .any(|g| g.id == "deluxe" && g.track_count == 43));
     }
 
     #[test]
     fn group_releases_falls_back_to_bootlegs_when_no_official_exists() {
-        let releases = vec![stub("boot-1", "Rare Tape", None, Some("Bootleg"), Some("1999"), Some("XW"), vec![("CD", 8)])];
+        let releases = vec![stub(
+            "boot-1",
+            "Rare Tape",
+            None,
+            Some("Bootleg"),
+            Some("1999"),
+            Some("XW"),
+            vec![("CD", 8)],
+        )];
         let grouped = group_releases_for_picker("Rare Tape", &releases);
         assert_eq!(grouped.len(), 1);
         assert!(grouped[0].is_default);
@@ -1921,7 +2464,10 @@ mod tests {
                 first_release_date: Some("2012".into()),
                 primary_type: Some("Single".into()),
                 secondary_types: vec![],
-                artist_credit: vec![MbArtistCredit { name: "Death Grips".into(), joinphrase: None }],
+                artist_credit: vec![MbArtistCredit {
+                    name: "Death Grips".into(),
+                    joinphrase: None,
+                }],
                 count: Some(2),
                 releases: vec![],
                 score: Some(100),
@@ -1932,7 +2478,10 @@ mod tests {
                 first_release_date: Some("2012-04-21".into()),
                 primary_type: Some("Album".into()),
                 secondary_types: vec![],
-                artist_credit: vec![MbArtistCredit { name: "Death Grips".into(), joinphrase: None }],
+                artist_credit: vec![MbArtistCredit {
+                    name: "Death Grips".into(),
+                    joinphrase: None,
+                }],
                 count: Some(24),
                 releases: vec![],
                 score: Some(100),
@@ -1943,7 +2492,10 @@ mod tests {
                 first_release_date: Some("2020".into()),
                 primary_type: Some("Album".into()),
                 secondary_types: vec![],
-                artist_credit: vec![MbArtistCredit { name: "Other Band".into(), joinphrase: None }],
+                artist_credit: vec![MbArtistCredit {
+                    name: "Other Band".into(),
+                    joinphrase: None,
+                }],
                 count: Some(1),
                 releases: vec![],
                 score: Some(100),
@@ -1951,7 +2503,8 @@ mod tests {
         ];
 
         assert_eq!(
-            pick_matching_release_group("Death Grips", "The Money Store (Explicit)", &groups).as_deref(),
+            pick_matching_release_group("Death Grips", "The Money Store (Explicit)", &groups)
+                .as_deref(),
             Some("rg-album")
         );
         assert_eq!(
@@ -2025,7 +2578,9 @@ mod tests {
         seed_candidates_from_preview(&mut release, &raw);
         assert_eq!(release.discs[0].tracks[0].candidates.len(), 1);
         assert_eq!(
-            release.discs[0].tracks[0].candidates[0].source.primary_url(),
+            release.discs[0].tracks[0].candidates[0]
+                .source
+                .primary_url(),
             "https://music.youtube.com/watch?v=getgot"
         );
         assert_eq!(release.discs[0].tracks[0].duration_ms, 172_000);
@@ -2040,15 +2595,91 @@ mod tests {
     #[test]
     fn group_releases_marks_vinyl_mono_sacd_alt_mix_and_alt_titles_as_alternate() {
         let releases = vec![
-            stub("doors-vinyl", "The Doors", None, Some("Official"), Some("1967-01-04"), Some("US"), vec![("12\" Vinyl", 11)]),
-            stub("doors-mono", "The Doors", Some("mono"), Some("Official"), Some("1967"), Some("US"), vec![("12\" Vinyl", 11)]),
-            stub("doors-hdcd", "The Doors", Some("HDCD encoded"), Some("Official"), Some("1999"), Some("US"), vec![("CD", 11)]),
-            stub("doors-cd", "The Doors", None, Some("Official"), None, Some("US"), vec![("CD", 11)]),
-            stub("doors-lmf", "Light My Fire", None, Some("Official"), Some("1988"), Some("DE"), vec![("CD", 11)]),
-            stub("doors-atmos", "The Doors", Some("Dolby Atmos mix"), Some("Official"), Some("2022"), Some("XW"), vec![("Digital Media", 11)]),
-            stub("doors-40th", "The Doors", Some("Expanded 40th anniversary mixes"), Some("Official"), Some("2007"), Some("US"), vec![("CD", 14)]),
-            stub("doors-sacd", "The Doors", Some("AP remaster"), Some("Official"), Some("2013"), Some("US"), vec![("Hybrid SACD (CD layer)", 11), ("Hybrid SACD (CD layer)", 11), ("Hybrid SACD (CD layer)", 11)]),
-            stub("doors-4cd", "The Doors", Some("50th anniversary deluxe edition"), Some("Official"), Some("2017"), Some("US"), vec![("CD", 11), ("CD", 11), ("CD", 11), ("CD", 8)]),
+            stub(
+                "doors-vinyl",
+                "The Doors",
+                None,
+                Some("Official"),
+                Some("1967-01-04"),
+                Some("US"),
+                vec![("12\" Vinyl", 11)],
+            ),
+            stub(
+                "doors-mono",
+                "The Doors",
+                Some("mono"),
+                Some("Official"),
+                Some("1967"),
+                Some("US"),
+                vec![("12\" Vinyl", 11)],
+            ),
+            stub(
+                "doors-hdcd",
+                "The Doors",
+                Some("HDCD encoded"),
+                Some("Official"),
+                Some("1999"),
+                Some("US"),
+                vec![("CD", 11)],
+            ),
+            stub(
+                "doors-cd",
+                "The Doors",
+                None,
+                Some("Official"),
+                None,
+                Some("US"),
+                vec![("CD", 11)],
+            ),
+            stub(
+                "doors-lmf",
+                "Light My Fire",
+                None,
+                Some("Official"),
+                Some("1988"),
+                Some("DE"),
+                vec![("CD", 11)],
+            ),
+            stub(
+                "doors-atmos",
+                "The Doors",
+                Some("Dolby Atmos mix"),
+                Some("Official"),
+                Some("2022"),
+                Some("XW"),
+                vec![("Digital Media", 11)],
+            ),
+            stub(
+                "doors-40th",
+                "The Doors",
+                Some("Expanded 40th anniversary mixes"),
+                Some("Official"),
+                Some("2007"),
+                Some("US"),
+                vec![("CD", 14)],
+            ),
+            stub(
+                "doors-sacd",
+                "The Doors",
+                Some("AP remaster"),
+                Some("Official"),
+                Some("2013"),
+                Some("US"),
+                vec![
+                    ("Hybrid SACD (CD layer)", 11),
+                    ("Hybrid SACD (CD layer)", 11),
+                    ("Hybrid SACD (CD layer)", 11),
+                ],
+            ),
+            stub(
+                "doors-4cd",
+                "The Doors",
+                Some("50th anniversary deluxe edition"),
+                Some("Official"),
+                Some("2017"),
+                Some("US"),
+                vec![("CD", 11), ("CD", 11), ("CD", 11), ("CD", 8)],
+            ),
         ];
 
         let grouped = group_releases_for_picker("The Doors", &releases);
@@ -2061,23 +2692,59 @@ mod tests {
         assert!(!def.is_alternate);
 
         // Mono, Dolby Atmos mix, Hybrid SACD layer clone, and alt-titled "Light My Fire" go under "Show all releases"
-        assert!(grouped.iter().find(|g| g.id == "doors-mono").unwrap().is_alternate);
-        assert!(grouped.iter().find(|g| g.id == "doors-atmos").unwrap().is_alternate);
-        assert!(grouped.iter().find(|g| g.id == "doors-sacd").unwrap().is_alternate);
+        assert!(
+            grouped
+                .iter()
+                .find(|g| g.id == "doors-mono")
+                .unwrap()
+                .is_alternate
+        );
+        assert!(
+            grouped
+                .iter()
+                .find(|g| g.id == "doors-atmos")
+                .unwrap()
+                .is_alternate
+        );
+        assert!(
+            grouped
+                .iter()
+                .find(|g| g.id == "doors-sacd")
+                .unwrap()
+                .is_alternate
+        );
         let lmf = grouped.iter().find(|g| g.id == "doors-lmf").unwrap();
         assert!(lmf.is_alternate);
         assert_eq!(lmf.edition_label, "Light My Fire");
 
         // 14-track unique CD and 4xCD deluxe stay visible
-        assert!(!grouped.iter().find(|g| g.id == "doors-40th").unwrap().is_alternate);
-        assert!(!grouped.iter().find(|g| g.id == "doors-4cd").unwrap().is_alternate);
+        assert!(
+            !grouped
+                .iter()
+                .find(|g| g.id == "doors-40th")
+                .unwrap()
+                .is_alternate
+        );
+        assert!(
+            !grouped
+                .iter()
+                .find(|g| g.id == "doors-4cd")
+                .unwrap()
+                .is_alternate
+        );
     }
 
     #[test]
     fn group_releases_keeps_vinyl_or_mono_visible_when_no_other_releases_exist() {
-        let vinyl_only = vec![
-            stub("lp-only", "Wax Only", Some("mono"), Some("Official"), Some("1968"), Some("US"), vec![("12\" Vinyl", 10)]),
-        ];
+        let vinyl_only = vec![stub(
+            "lp-only",
+            "Wax Only",
+            Some("mono"),
+            Some("Official"),
+            Some("1968"),
+            Some("US"),
+            vec![("12\" Vinyl", 10)],
+        )];
         let grouped = group_releases_for_picker("Wax Only", &vinyl_only);
         assert_eq!(grouped.len(), 1);
         assert!(!grouped[0].is_alternate);
@@ -2085,22 +2752,20 @@ mod tests {
 
     #[test]
     fn pick_matching_release_group_rejects_partial_artist_matches() {
-        let groups = vec![
-            MbReleaseGroupSummary {
-                id: "rg-tribute".into(),
-                title: "The Soft Parade".into(),
-                first_release_date: Some("2010".into()),
-                primary_type: Some("Album".into()),
-                secondary_types: vec![],
-                artist_credit: vec![MbArtistCredit {
-                    name: "The Doors Tribute Band".into(),
-                    joinphrase: None,
-                }],
-                count: Some(5),
-                releases: vec![],
-                score: Some(100),
-            },
-        ];
+        let groups = vec![MbReleaseGroupSummary {
+            id: "rg-tribute".into(),
+            title: "The Soft Parade".into(),
+            first_release_date: Some("2010".into()),
+            primary_type: Some("Album".into()),
+            secondary_types: vec![],
+            artist_credit: vec![MbArtistCredit {
+                name: "The Doors Tribute Band".into(),
+                joinphrase: None,
+            }],
+            count: Some(5),
+            releases: vec![],
+            score: Some(100),
+        }];
 
         assert_eq!(
             pick_matching_release_group("The Doors", "The Soft Parade", &groups),
@@ -2203,13 +2868,23 @@ mod tests {
         let client = MusicBrainzClient::new(None).only_while(|| false);
 
         let err = client
-            .get_json_with_retry(&format!("http://127.0.0.1:{port}/ws/2/release-group/?fmt=json"), "test")
+            .get_json_with_retry(
+                &format!("http://127.0.0.1:{port}/ws/2/release-group/?fmt=json"),
+                "test",
+            )
             .await
             .expect_err("a superseded request must not succeed");
 
-        assert!(err.contains("replaced by a newer one"), "unexpected error: {err}");
+        assert!(
+            err.contains("replaced by a newer one"),
+            "unexpected error: {err}"
+        );
         match listener.accept() {
-            Err(e) => assert_eq!(e.kind(), std::io::ErrorKind::WouldBlock, "no connection expected"),
+            Err(e) => assert_eq!(
+                e.kind(),
+                std::io::ErrorKind::WouldBlock,
+                "no connection expected"
+            ),
             Ok(_) => panic!("superseded request connected to the server"),
         }
     }
@@ -2266,7 +2941,10 @@ mod tests {
             .set_modified(thirty_days_ago)
             .unwrap();
 
-        assert!(client.read_cache(&key).await.is_none(), "read_cache must expire old entries");
+        assert!(
+            client.read_cache(&key).await.is_none(),
+            "read_cache must expire old entries"
+        );
         let groups = client
             .saved_release_groups("Death Grips")
             .await

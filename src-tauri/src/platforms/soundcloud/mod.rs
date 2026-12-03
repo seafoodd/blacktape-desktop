@@ -10,8 +10,8 @@
 //! other platform.
 
 use regex::Regex;
-pub mod search;
 pub mod download;
+pub mod search;
 use reqwest::{Client, StatusCode};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
@@ -25,7 +25,8 @@ const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/
 /// `/tracks?ids=` accepts at most 50 ids per request.
 const TRACK_IDS_CHUNK: usize = 50;
 
-static CLIENT_ID: LazyLock<tokio::sync::Mutex<Option<String>>> = LazyLock::new(|| tokio::sync::Mutex::new(None));
+static CLIENT_ID: LazyLock<tokio::sync::Mutex<Option<String>>> =
+    LazyLock::new(|| tokio::sync::Mutex::new(None));
 
 #[cfg(test)]
 mod security_tests;
@@ -414,10 +415,12 @@ fn strip_artist_prefix(title: &str, artist: &str) -> Option<String> {
 /// URL yt-dlp should download. Private ("secret link") tracks need the token appended.
 pub fn track_download_url(track: &ScTrack) -> Option<String> {
     let base = track.permalink_url.as_deref()?.trim_end_matches('/');
-    Some(match track.secret_token.as_deref().filter(|s| !s.is_empty()) {
-        Some(token) if !base.ends_with(token) => format!("{base}/{token}"),
-        _ => base.to_string(),
-    })
+    Some(
+        match track.secret_token.as_deref().filter(|s| !s.is_empty()) {
+            Some(token) if !base.ends_with(token) => format!("{base}/{token}"),
+            _ => base.to_string(),
+        },
+    )
 }
 
 /// `client_id` from the page's `__sc_hydration` block (`{"hydratable":"apiClient",...}`).
@@ -452,8 +455,10 @@ pub fn extract_bundle_urls(html: &str) -> Vec<String> {
 pub fn extract_client_id_from_bundle(js: &str) -> Option<String> {
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
-        Regex::new(r#"client_id\s*[:=]\s*"([A-Za-z0-9_-]{16,64})"|[?&]client_id=([A-Za-z0-9_-]{16,64})"#)
-            .unwrap()
+        Regex::new(
+            r#"client_id\s*[:=]\s*"([A-Za-z0-9_-]{16,64})"|[?&]client_id=([A-Za-z0-9_-]{16,64})"#,
+        )
+        .unwrap()
     });
     re.captures(js)
         .and_then(|c| c.get(1).or_else(|| c.get(2)))
@@ -466,45 +471,58 @@ pub fn extract_client_id_from_bundle(js: &str) -> Option<String> {
 
 fn http() -> Result<&'static Client, String> {
     static CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
-    CLIENT.get_or_init(|| {
-        Client::builder()
-            .user_agent(USER_AGENT)
-            .timeout(Duration::from_secs(20))
-            .redirect(reqwest::redirect::Policy::custom(|attempt| {
-                let from_api = attempt.previous().first()
-                    .is_some_and(|url| url.host_str() == Some("api-v2.soundcloud.com"));
-                let permitted = if from_api {
-                    checked_api_url(attempt.url().as_str()).is_ok()
-                } else {
-                    crate::platforms::http::checked_public_url(attempt.url().as_str()).is_ok()
-                };
-                if permitted && attempt.previous().len() < 5 {
-                    attempt.follow()
-                } else {
-                    attempt.error("SoundCloud redirect is not allowed")
-                }
-            }))
-            .build()
-            .map_err(|error| error.without_url().to_string())
-    }).as_ref().map_err(Clone::clone)
+    CLIENT
+        .get_or_init(|| {
+            Client::builder()
+                .user_agent(USER_AGENT)
+                .timeout(Duration::from_secs(20))
+                .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                    let from_api = attempt
+                        .previous()
+                        .first()
+                        .is_some_and(|url| url.host_str() == Some("api-v2.soundcloud.com"));
+                    let permitted = if from_api {
+                        checked_api_url(attempt.url().as_str()).is_ok()
+                    } else {
+                        crate::platforms::http::checked_public_url(attempt.url().as_str()).is_ok()
+                    };
+                    if permitted && attempt.previous().len() < 5 {
+                        attempt.follow()
+                    } else {
+                        attempt.error("SoundCloud redirect is not allowed")
+                    }
+                }))
+                .build()
+                .map_err(|error| error.without_url().to_string())
+        })
+        .as_ref()
+        .map_err(Clone::clone)
 }
 
 async fn fetch_text(url: &str) -> Result<String, String> {
     use crate::platforms::http::{backoff, retrying_for, Failure};
     let url = crate::platforms::http::checked_public_url(url)?;
     retrying_for(Duration::from_secs(10), 2, backoff, || async {
-        let response = http().map_err(Failure::fatal)?.get(url.clone()).send().await?;
+        let response = http()
+            .map_err(Failure::fatal)?
+            .get(url.clone())
+            .send()
+            .await?;
         if !response.status().is_success() {
             return Err(Failure::from_response(&response));
         }
         read_text_response(response).await
-    }).await
+    })
+    .await
 }
 
 /// Reads a fresh `client_id` from soundcloud.com: hydration block first, then the app
 /// bundles (the id usually sits in one of the last ones, so they're scanned from the end).
-async fn read_text_response(response: reqwest::Response) -> Result<String, crate::platforms::http::Failure> {
-    let body = crate::platforms::http::read_bytes(response, crate::platforms::http::PAGE_LIMIT).await?;
+async fn read_text_response(
+    response: reqwest::Response,
+) -> Result<String, crate::platforms::http::Failure> {
+    let body =
+        crate::platforms::http::read_bytes(response, crate::platforms::http::PAGE_LIMIT).await?;
     Ok(String::from_utf8_lossy(&body).into_owned())
 }
 
@@ -531,7 +549,10 @@ async fn shared_client_id<F, Fut>(
     rejected: Option<&str>,
     fetch: F,
 ) -> Result<String, String>
-where F: FnOnce() -> Fut, Fut: std::future::Future<Output = Result<String, String>> {
+where
+    F: FnOnce() -> Fut,
+    Fut: std::future::Future<Output = Result<String, String>>,
+{
     let mut guard = cache.lock().await;
     if let Some(id) = guard.as_ref() {
         if rejected != Some(id.as_str()) {
@@ -552,7 +573,10 @@ mod client_id_tests;
 
 /// GET an api-v2 endpoint (`path` may be relative to [`API_BASE`] or a full api-v2 URL,
 /// e.g. a `next_href`). Retries once with a fresh client id on 401/403.
-pub async fn api_get<T: DeserializeOwned>(path: &str, params: &[(&str, String)]) -> Result<T, String> {
+pub async fn api_get<T: DeserializeOwned>(
+    path: &str,
+    params: &[(&str, String)],
+) -> Result<T, String> {
     let base = if path.starts_with('/') {
         format!("{API_BASE}{path}")
     } else {
@@ -567,8 +591,12 @@ pub async fn api_get<T: DeserializeOwned>(path: &str, params: &[(&str, String)])
         loop {
             let (status, value) = retrying_for(Duration::from_secs(10), 2, backoff, || async {
                 let url = build_api_url(&base, params, &id).map_err(Failure::fatal)?;
-                let response = http().map_err(Failure::fatal)?.get(url)
-                    .header("Accept", "application/json").send().await?;
+                let response = http()
+                    .map_err(Failure::fatal)?
+                    .get(url)
+                    .header("Accept", "application/json")
+                    .send()
+                    .await?;
                 let status = response.status();
                 if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
                     return Ok((status, None));
@@ -582,8 +610,11 @@ pub async fn api_get<T: DeserializeOwned>(path: &str, params: &[(&str, String)])
                 let value = serde_json::from_str::<T>(&body)
                     .map_err(|_| Failure::fatal("Unexpected SoundCloud response"))?;
                 Ok((status, Some(value)))
-            }).await?;
-            if let Some(value) = value { return Ok(value); }
+            })
+            .await?;
+            if let Some(value) = value {
+                return Ok(value);
+            }
             if !refreshed {
                 id = client_id(Some(&id)).await?;
                 refreshed = true;
@@ -591,21 +622,31 @@ pub async fn api_get<T: DeserializeOwned>(path: &str, params: &[(&str, String)])
                 return Err(describe_status(status));
             }
         }
-    }).await.map_err(|_| "SoundCloud request timed out".to_string())?
+    })
+    .await
+    .map_err(|_| "SoundCloud request timed out".to_string())?
 }
 
 /// Adds `params` and `client_id` to `base`. Parameters already in `base` (a `next_href`
 /// carries `q`, `offset`, …) are replaced, and any stale `client_id` is dropped.
 fn checked_api_url(raw: &str) -> Result<url::Url, String> {
     let url = url::Url::parse(raw).map_err(|_| "Invalid SoundCloud API URL".to_string())?;
-    if url.scheme() != "https" || url.host_str() != Some("api-v2.soundcloud.com")
-        || !url.username().is_empty() || url.password().is_some() || url.port().is_some() {
+    if url.scheme() != "https"
+        || url.host_str() != Some("api-v2.soundcloud.com")
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.port().is_some()
+    {
         return Err("SoundCloud API URL is not allowed".into());
     }
     Ok(url)
 }
 
-pub fn build_api_url(base: &str, params: &[(&str, String)], client_id: &str) -> Result<url::Url, String> {
+pub fn build_api_url(
+    base: &str,
+    params: &[(&str, String)],
+    client_id: &str,
+) -> Result<url::Url, String> {
     let mut url = checked_api_url(base)?;
     let kept: Vec<(String, String)> = url
         .query_pairs()
@@ -691,6 +732,6 @@ pub fn merge_hydrated_tracks(tracks: &mut [ScTrack], fetched: Vec<ScTrack>) {
 }
 
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod helpers_tests;
+#[cfg(test)]
+mod tests;

@@ -231,10 +231,7 @@ pub async fn launch_youtube_login(
 }
 
 async fn write_netscape_cookies(app: &AppHandle, cookies_str: &str) -> Result<(), String> {
-    tracing::debug!(
-        length = cookies_str.len(),
-        "write_netscape_cookies invoked"
-    );
+    tracing::debug!(length = cookies_str.len(), "write_netscape_cookies invoked");
 
     let cookie_file_path = cookie_file(app)?;
 

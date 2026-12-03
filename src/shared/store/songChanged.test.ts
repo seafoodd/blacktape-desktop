@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { keepPlaybackError, songChanged } from "./audioStore.ts";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(() => Promise.resolve(() => {})),
+}));
 
 describe("songChanged", () => {
   it("is false when both sides are null", () => {
@@ -18,8 +20,14 @@ describe("songChanged", () => {
   });
 
   it("is false for a stream swapped for its file when the page url matches (different host forms)", () => {
-    const stream = { id: null, source_url: "https://www.youtube.com/watch?v=a" };
-    const file = { id: 42, source_url: "https://music.youtube.com/watch?v=a&list=x" };
+    const stream = {
+      id: null,
+      source_url: "https://www.youtube.com/watch?v=a",
+    };
+    const file = {
+      id: 42,
+      source_url: "https://music.youtube.com/watch?v=a&list=x",
+    };
     expect(songChanged(stream, file)).toBe(false);
     expect(songChanged(file, stream)).toBe(false);
   });
@@ -34,11 +42,21 @@ describe("songChanged", () => {
   });
 
   it("falls back to ids when only the previous song has no source_url: same id is not a change", () => {
-    expect(songChanged({ id: 7, source_url: null }, { id: 7, source_url: "https://example.com/a" })).toBe(false);
+    expect(
+      songChanged(
+        { id: 7, source_url: null },
+        { id: 7, source_url: "https://example.com/a" },
+      ),
+    ).toBe(false);
   });
 
   it("falls back to ids when only the next song has no source_url: different id is a change", () => {
-    expect(songChanged({ id: 7, source_url: "https://example.com/a" }, { id: 8, source_url: null })).toBe(true);
+    expect(
+      songChanged(
+        { id: 7, source_url: "https://example.com/a" },
+        { id: 8, source_url: null },
+      ),
+    ).toBe(true);
   });
 
   it("falls back to ids when neither side has a source_url", () => {
@@ -48,7 +66,10 @@ describe("songChanged", () => {
 });
 
 describe("keepPlaybackError", () => {
-  const error = { title: "Playback failed", message: "The stream could not be opened" };
+  const error = {
+    title: "Playback failed",
+    message: "The stream could not be opened",
+  };
 
   it("keeps the error when the same song is paused or stopped", () => {
     expect(keepPlaybackError(error, false, false)).toBe(error);

@@ -25,11 +25,7 @@ export const playlistApi = {
     invoke<Song[]>("get_playlist_songs", { playlistId }),
   addSongs: (playlistId: number, songIds: number[]) =>
     invoke<void>("add_songs_to_playlist", { playlistId, songIds }),
-  moveSongs: (
-    playlistId: number,
-    positions: number[],
-    insertBefore: number,
-  ) =>
+  moveSongs: (playlistId: number, positions: number[], insertBefore: number) =>
     invoke<void>("move_playlist_songs", {
       playlistId,
       positions,

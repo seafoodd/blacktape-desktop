@@ -12,11 +12,16 @@ export interface FailureExplanation {
 
 /** The failure of a song that the platform lists but gives no audio for (it can never be downloaded from there). */
 export function isNoStreamFailure(message: string): boolean {
-  return /no video formats found|no output file|produced no audio file/i.test(message);
+  return /no video formats found|no output file|produced no audio file/i.test(
+    message,
+  );
 }
 
 /** Classifies a yt-dlp / download error message. `platform` is the display name of the song's platform. */
-export function explainFailure(message: string, platform: string): FailureExplanation {
+export function explainFailure(
+  message: string,
+  platform: string,
+): FailureExplanation {
   const text = message.replace(/^download failed:\s*/i, "").trim();
   if (isNoStreamFailure(text)) {
     return {
@@ -25,14 +30,22 @@ export function explainFailure(message: string, platform: string): FailureExplan
       hint: "Pick another version of the album, or download just this song from YouTube or SoundCloud.",
     };
   }
-  if (/age-restricted|sign in to confirm|requested format is not available|private video|members-only|login required/i.test(text)) {
+  if (
+    /age-restricted|sign in to confirm|requested format is not available|private video|members-only|login required/i.test(
+      text,
+    )
+  ) {
     return {
       kind: "restricted",
       reason: `${platform} does not give out the audio of this song (age-restricted, private or blocked).`,
       hint: "Try another version of the album or another source for this song.",
     };
   }
-  if (/http error 4(03|29)|timed out|timeout|unreachable|connection|network|name or service|temporary failure|resolve/i.test(text)) {
+  if (
+    /http error 4(03|29)|timed out|timeout|unreachable|connection|network|name or service|temporary failure|resolve/i.test(
+      text,
+    )
+  ) {
     return {
       kind: "network",
       reason: "The download failed because of a network or rate limit problem.",
@@ -42,7 +55,12 @@ export function explainFailure(message: string, platform: string): FailureExplan
   const reason = text.slice(0, 239);
   return {
     kind: "other",
-    reason: reason.length > 0 ? (/[.!?…]$/.test(reason) ? reason : `${reason}.`) : "The download failed.",
+    reason:
+      reason.length > 0
+        ? /[.!?…]$/.test(reason)
+          ? reason
+          : `${reason}.`
+        : "The download failed.",
     hint: "Try again, or pick another version or source for this song.",
   };
 }

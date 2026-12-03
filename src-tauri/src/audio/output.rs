@@ -73,7 +73,11 @@ impl NullOutput {
             .spawn(move || drain_in_real_time(source, &flag))
             .map_err(|e| tracing::error!("Cannot start the silent output thread: {e}"))
             .ok();
-        Self { mixer, running, thread }
+        Self {
+            mixer,
+            running,
+            thread,
+        }
     }
 }
 
@@ -97,7 +101,11 @@ fn drain_in_real_time(mut source: MixerSource, running: &AtomicBool) {
     let mut consumed: u64 = 0;
     while running.load(Ordering::Acquire) {
         std::thread::sleep(NULL_TICK);
-        let due = samples_for(started.elapsed(), source.sample_rate().get(), source.channels().get());
+        let due = samples_for(
+            started.elapsed(),
+            source.sample_rate().get(),
+            source.channels().get(),
+        );
         while consumed < due {
             // the mixer source never ends on its own; `None` would only mean it was torn down
             if source.next().is_none() {
@@ -135,7 +143,10 @@ mod tests {
         while !player.empty() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(10));
         }
-        assert!(player.empty(), "the silent output consumes the source in real time");
+        assert!(
+            player.empty(),
+            "the silent output consumes the source in real time"
+        );
     }
 
     #[test]
@@ -145,7 +156,10 @@ mod tests {
         player.append(rodio::source::SineWave::new(440.0).take_duration(Duration::from_secs(30)));
         let started = Instant::now();
         player.clear();
-        assert!(started.elapsed() < Duration::from_secs(2), "clear waits for the mixer, which keeps running");
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "clear waits for the mixer, which keeps running"
+        );
         assert!(output.is_null());
     }
 }

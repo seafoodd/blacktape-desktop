@@ -33,7 +33,13 @@ pub(crate) enum Provider {
 }
 
 impl Provider {
-    pub(in crate::torrent) const ALL: [Self; 5] = [Self::Archive, Self::Knaben, Self::ApiBay, Self::SolidTorrents, Self::Rutor];
+    pub(in crate::torrent) const ALL: [Self; 5] = [
+        Self::Archive,
+        Self::Knaben,
+        Self::ApiBay,
+        Self::SolidTorrents,
+        Self::Rutor,
+    ];
 
     pub(in crate::torrent) fn name(self) -> &'static str {
         match self {
@@ -59,8 +65,10 @@ impl Provider {
             Self::ApiBay => &APIBAY,
             Self::SolidTorrents => &SOLID_TORRENTS,
             Self::Rutor => &RUTOR,
-            Self::RuTracker => return ProviderReport::from_hits(self.name().into(), Vec::new())
-                .with_error(ProviderError::Unavailable),
+            Self::RuTracker => {
+                return ProviderReport::from_hits(self.name().into(), Vec::new())
+                    .with_error(ProviderError::Unavailable)
+            }
         };
         let deadline = Instant::now() + PROVIDER_BUDGET;
         let request = |title_only| match self {
@@ -85,7 +93,9 @@ impl Provider {
                 let html = std::str::from_utf8(&bytes).map_err(|_| ProviderError::Malformed)?;
                 return rutor::parse(html, query);
             }
-            gate.json(request(title_only), deadline).await.and_then(parse)
+            gate.json(request(title_only), deadline)
+                .await
+                .and_then(parse)
         };
         let first = fetch(false).await;
         let (mut hits, mut error) = match first {
@@ -102,7 +112,8 @@ impl Provider {
             }
         }
         if matches!(self, Self::Archive) && !hits.is_empty() {
-            let (verified, verification_error) = archive::check_hits(client, gate, deadline, hits).await;
+            let (verified, verification_error) =
+                archive::check_hits(client, gate, deadline, hits).await;
             hits = verified;
             error = error.or(verification_error);
         }
@@ -114,10 +125,17 @@ impl Provider {
     }
 }
 
-fn should_search_title_only(query: &Query, hits: &[SearchHit], error: Option<ProviderError>) -> bool {
-    query.can_search_title_only() && error.is_none() && !hits.iter().any(|hit| {
-        hit.rank >= 2 && (hit.provider == "Archive.org" || hit.seeders.is_some_and(|count| count > 0))
-    })
+fn should_search_title_only(
+    query: &Query,
+    hits: &[SearchHit],
+    error: Option<ProviderError>,
+) -> bool {
+    query.can_search_title_only()
+        && error.is_none()
+        && !hits.iter().any(|hit| {
+            hit.rank >= 2
+                && (hit.provider == "Archive.org" || hit.seeders.is_some_and(|count| count > 0))
+        })
 }
 
 pub(super) struct Gate(Mutex<Option<(Instant, Option<ProviderError>)>>);

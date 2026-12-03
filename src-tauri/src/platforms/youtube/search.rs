@@ -12,11 +12,16 @@ use tokio::try_join;
 static RUSTYPIPE: OnceLock<Result<RustyPipe, String>> = OnceLock::new();
 
 fn rustypipe() -> Result<&'static RustyPipe, Box<dyn Error + Send + Sync>> {
-    RUSTYPIPE.get_or_init(|| RustyPipe::builder()
-        .timeout(std::time::Duration::from_secs(5))
-        .n_http_retries(1)
-        .build().map_err(|error| error.to_string()))
-        .as_ref().map_err(|error| error.clone().into())
+    RUSTYPIPE
+        .get_or_init(|| {
+            RustyPipe::builder()
+                .timeout(std::time::Duration::from_secs(5))
+                .n_http_retries(1)
+                .build()
+                .map_err(|error| error.to_string())
+        })
+        .as_ref()
+        .map_err(|error| error.clone().into())
 }
 
 impl From<MusicItem> for SearchSuggestion {

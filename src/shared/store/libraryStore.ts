@@ -1,7 +1,10 @@
 import { create } from "zustand";
 import { getArtistAlbums, getArtists } from "@/shared/lib/audio.ts";
 import { searchPlatforms } from "@/shared/lib/search/search.ts";
-import { type PlatformFilter, SEARCH_PLATFORMS } from "@/shared/lib/remote/platforms.ts";
+import {
+  type PlatformFilter,
+  SEARCH_PLATFORMS,
+} from "@/shared/lib/remote/platforms.ts";
 import { createLatestGuard } from "@/shared/lib/search/searchGuard.ts";
 import {
   applyProgress,
@@ -15,7 +18,13 @@ import { Album, ArtistSummary, Platform } from "@/shared/types.ts";
 import { captureFrontendError } from "@/shared/lib/telemetry.ts";
 import { loadSavedNavEntry } from "@/features/player/model/playerPersistence.ts";
 
-export type { DownloadStatus, DownloadProgress, DownloadOverrides, StartDownloadParams, TrackPlacement } from "@/shared/store/downloadStore.ts";
+export type {
+  DownloadStatus,
+  DownloadProgress,
+  DownloadOverrides,
+  StartDownloadParams,
+  TrackPlacement,
+} from "@/shared/store/downloadStore.ts";
 
 export type ActiveView =
   | "ARTIST_ALBUMS"
@@ -85,7 +94,11 @@ interface LibraryState {
   /** What the current or last dropdown search asked for and how its sources did. */
   searchRun: SearchRun | null;
   setSearchQuery: (query: string) => void;
-  executeSearch: (query: string, force?: boolean, sources?: SearchSource[]) => Promise<void>;
+  executeSearch: (
+    query: string,
+    force?: boolean,
+    sources?: SearchSource[],
+  ) => Promise<void>;
   retrySearchSource: (source: SearchSource) => Promise<void>;
 
   // Global Filters
@@ -136,19 +149,41 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   setSearchQuery: (query) => set({ searchQuery: query }),
   retrySearchSource: async (source) => {
     const run = get().searchRun;
-    if (!run || run.finishedAt === null || !run.sources.some((s) => s.source === source && (s.state === "failed" || s.state === "unknown"))) return;
+    if (
+      !run ||
+      run.finishedAt === null ||
+      !run.sources.some(
+        (s) =>
+          s.source === source &&
+          (s.state === "failed" || s.state === "unknown"),
+      )
+    )
+      return;
     await get().executeSearch(run.query, true, [source]);
   },
   executeSearch: async (query, force = false, sources) => {
     const previousRun = get().searchRun;
     const previousResults = sources ? get().searchResults : [];
-    const mergeResults = (items: SearchSuggestion[]) => sources
-      ? [...new Map([...previousResults, ...items].map((item) => [item.item_url_path, item])).values()]
-      : items;
+    const mergeResults = (items: SearchSuggestion[]) =>
+      sources
+        ? [
+            ...new Map(
+              [...previousResults, ...items].map((item) => [
+                item.item_url_path,
+                item,
+              ]),
+            ).values(),
+          ]
+        : items;
     const token = searchGuard.begin();
     const trimmedQuery = query.trim().toLowerCase();
     if (!trimmedQuery) {
-      set({ searchResults: [], searchWarning: null, partialResultsFor: null, searchRun: null });
+      set({
+        searchResults: [],
+        searchWarning: null,
+        partialResultsFor: null,
+        searchRun: null,
+      });
       return;
     }
 
@@ -160,9 +195,25 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       startedAt: Date.now(),
       finishedAt: null,
       cached: false,
-      sources: sources ? (previousRun?.sources ?? []).map((entry) => sources.includes(entry.source) ? { ...entry, state: "waiting", elapsedMs: null, count: null, startedAt: null } : entry) : [],
+      sources: sources
+        ? (previousRun?.sources ?? []).map((entry) =>
+            sources.includes(entry.source)
+              ? {
+                  ...entry,
+                  state: "waiting",
+                  elapsedMs: null,
+                  count: null,
+                  startedAt: null,
+                }
+              : entry,
+          )
+        : [],
     };
-    if (!force && searchCache[trimmedQuery] && searchCacheExpires[trimmedQuery] > Date.now()) {
+    if (
+      !force &&
+      searchCache[trimmedQuery] &&
+      searchCacheExpires[trimmedQuery] > Date.now()
+    ) {
       // The same query again, such as after a typed space, keeps the timings of its search.
       const previous = get().searchRun;
       const searchedJustNow =
@@ -171,7 +222,9 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         previous.query.toLowerCase() === trimmedQuery;
       set({
         searchResults: searchCache[trimmedQuery],
-        searchRun: searchedJustNow ? previous : { ...run, finishedAt: run.startedAt, cached: true },
+        searchRun: searchedJustNow
+          ? previous
+          : { ...run, finishedAt: run.startedAt, cached: true },
       });
       return;
     }
@@ -182,38 +235,51 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     const unlisten: (() => void)[] = [];
     try {
       if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-        unlisten.push(await listen<{ requestId: number; message: string }>(
-          "search-mb-warning",
-          (ev) => {
-            if (ev.payload.requestId === token) {
-              warning = ev.payload.message;
-            }
-          },
-        ));
-        unlisten.push(await listen<{ requestId: number; progress: SourceProgressEvent }>(
-          "search-progress",
-          (ev) => {
-            if (finished) return;
-            if (ev.payload.requestId !== token) return;
-            run.sources = applyProgress(run.sources, ev.payload.progress, Date.now());
-            if (searchGuard.isLatest(token)) set({ searchRun: { ...run } });
-          },
-        ));
-        unlisten.push(await listen<{ requestId: number; results: SearchSuggestion[] }>(
-          "search-partial",
-          (ev) => {
-            // An event that arrives late must not replace the complete results.
-            if (finished || !searchGuard.isLatest(token)) return;
-            if (ev.payload.requestId !== token) return;
-            set({ searchResults: mergeResults(ev.payload.results), partialResultsFor: trimmedQuery });
-          },
-        ));
+        unlisten.push(
+          await listen<{ requestId: number; message: string }>(
+            "search-mb-warning",
+            (ev) => {
+              if (ev.payload.requestId === token) {
+                warning = ev.payload.message;
+              }
+            },
+          ),
+        );
+        unlisten.push(
+          await listen<{ requestId: number; progress: SourceProgressEvent }>(
+            "search-progress",
+            (ev) => {
+              if (finished) return;
+              if (ev.payload.requestId !== token) return;
+              run.sources = applyProgress(
+                run.sources,
+                ev.payload.progress,
+                Date.now(),
+              );
+              if (searchGuard.isLatest(token)) set({ searchRun: { ...run } });
+            },
+          ),
+        );
+        unlisten.push(
+          await listen<{ requestId: number; results: SearchSuggestion[] }>(
+            "search-partial",
+            (ev) => {
+              // An event that arrives late must not replace the complete results.
+              if (finished || !searchGuard.isLatest(token)) return;
+              if (ev.payload.requestId !== token) return;
+              set({
+                searchResults: mergeResults(ev.payload.results),
+                partialResultsFor: trimmedQuery,
+              });
+            },
+          ),
+        );
       }
       const found: SearchSuggestion[] = await searchPlatforms(
         trimmedQuery,
         SEARCH_PLATFORMS,
         token,
-        ...(sources ? [sources] as [SearchSource[]] : []),
+        ...(sources ? ([sources] as [SearchSource[]]) : []),
       );
       const results = mergeResults(found);
       finished = true;
@@ -229,13 +295,20 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
             delete nextExpires[key];
           }
         }
-        const complete = !warning && run.sources.every((source) => source.state === "done");
+        const complete =
+          !warning && run.sources.every((source) => source.state === "done");
         if (complete) {
           nextCache[trimmedQuery] = results;
           nextExpires[trimmedQuery] = now + 5 * 60 * 1000;
         }
         return {
-          ...(isLatest ? { searchResults: results, searchWarning: warning, partialResultsFor: null } : {}),
+          ...(isLatest
+            ? {
+                searchResults: results,
+                searchWarning: warning,
+                partialResultsFor: null,
+              }
+            : {}),
           searchCache: nextCache,
           searchCacheExpires: nextExpires,
         };
@@ -247,7 +320,13 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       finished = true;
       unlisten.forEach((stop) => stop());
       if (searchGuard.isLatest(token)) {
-        set({ searchRun: { ...run, finishedAt: Date.now(), sources: closeProgress(run.sources) } });
+        set({
+          searchRun: {
+            ...run,
+            finishedAt: Date.now(),
+            sources: closeProgress(run.sources),
+          },
+        });
       }
     }
   },
@@ -293,5 +372,4 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
 
     set({ tabs: results });
   },
-
 }));

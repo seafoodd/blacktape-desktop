@@ -38,7 +38,13 @@ export const DownloadSplitButton = ({
   className,
 }: DownloadSplitButtonProps) => (
   <div
-    className={clsx(styles.split, tone === "solid" && styles.solid, revealGear && styles.reveal, disabled && styles.disabled, className)}
+    className={clsx(
+      styles.split,
+      tone === "solid" && styles.solid,
+      revealGear && styles.reveal,
+      disabled && styles.disabled,
+      className,
+    )}
     style={{ "--split-size": `${size}px` } as CSSProperties}
     role="group"
     aria-label={title}

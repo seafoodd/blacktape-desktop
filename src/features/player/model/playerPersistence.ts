@@ -96,9 +96,7 @@ export function parseSavedNavEntry(raw: string | null): NavEntry | null {
       artistName:
         typeof parsed.artistName === "string" ? parsed.artistName : undefined,
       searchQuery:
-        typeof parsed.searchQuery === "string"
-          ? parsed.searchQuery
-          : undefined,
+        typeof parsed.searchQuery === "string" ? parsed.searchQuery : undefined,
       playlistId:
         typeof parsed.playlistId === "number" ? parsed.playlistId : undefined,
       previewItem:

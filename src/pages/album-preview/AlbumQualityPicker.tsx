@@ -5,7 +5,9 @@ import type { AlbumSourceOption } from "@/pages/album-preview/albumSourceSelecti
 import styles from "./album-preview.module.css";
 
 export function AlbumQualityPicker({
-  options, trackCount, onSelect,
+  options,
+  trackCount,
+  onSelect,
 }: {
   options: AlbumSourceOption[];
   trackCount: number;
@@ -19,7 +21,8 @@ export function AlbumQualityPicker({
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !ref.current?.contains(event.target)) setOpen(false);
+      if (event.target instanceof Node && !ref.current?.contains(event.target))
+        setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -47,10 +50,18 @@ export function AlbumQualityPicker({
         onClick={() => setOpen((value) => !value)}
       >
         Select quality
-        <MdKeyboardArrowDown className={clsx(styles.arrowIcon, open && styles.arrowOpen)} aria-hidden="true" />
+        <MdKeyboardArrowDown
+          className={clsx(styles.arrowIcon, open && styles.arrowOpen)}
+          aria-hidden="true"
+        />
       </button>
       {open && (
-        <div id={menuId} className={clsx(styles.candidateMenu, styles.albumQualityMenu)} role="group" aria-label="Album audio sources">
+        <div
+          id={menuId}
+          className={clsx(styles.candidateMenu, styles.albumQualityMenu)}
+          role="group"
+          aria-label="Album audio sources"
+        >
           <div className={styles.candidateMenuHeader}>Apply to all tracks</div>
           {options.map((option) => (
             <button
@@ -64,11 +75,15 @@ export function AlbumQualityPicker({
               }}
             >
               <span>{option.label}</span>
-              <span className={styles.albumQualityCoverage}>{option.trackCount}/{trackCount} tracks</span>
+              <span className={styles.albumQualityCoverage}>
+                {option.trackCount}/{trackCount} tracks
+              </span>
             </button>
           ))}
           {options.some((option) => option.trackCount < trackCount) && (
-            <div className={styles.albumQualityNote}>Other tracks use the closest available quality.</div>
+            <div className={styles.albumQualityNote}>
+              Other tracks use the closest available quality.
+            </div>
           )}
         </div>
       )}

@@ -73,7 +73,10 @@ impl From<BandcampResult> for SearchSuggestion {
 fn parse_response(body: &str) -> Result<Vec<SearchSuggestion>, String> {
     let parsed: BandcampSearchResponse = serde_json::from_str(body)
         .map_err(|_| "Bandcamp returned an invalid search response".to_string())?;
-    Ok(parsed.auto.results.into_iter()
+    Ok(parsed
+        .auto
+        .results
+        .into_iter()
         .filter_map(|row| serde_json::from_value::<BandcampResult>(row).ok())
         .map(SearchSuggestion::from)
         .collect())

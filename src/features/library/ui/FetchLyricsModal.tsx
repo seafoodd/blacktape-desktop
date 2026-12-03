@@ -45,7 +45,9 @@ const FetchLyricsModal = ({ song }: FetchLyricsModalProps) => {
         <span className={styles.options}>Searching providers...</span>
       )}
       {state.kind === "done" && (
-        <span className={styles.options}>Saved lyrics from {state.source}.</span>
+        <span className={styles.options}>
+          Saved lyrics from {state.source}.
+        </span>
       )}
       {state.kind === "error" && (
         <span className={styles.error}>{state.message}</span>

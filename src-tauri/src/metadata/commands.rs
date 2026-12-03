@@ -1,5 +1,7 @@
+use crate::metadata::types::{
+    CanonicalRelease, CanonicalReleaseSummary, CanonicalTrack, ReleaseEditionOption,
+};
 use crate::platforms::musicbrainz::MusicBrainzClient;
-use crate::metadata::types::{CanonicalRelease, CanonicalReleaseSummary, CanonicalTrack, ReleaseEditionOption};
 use crate::types::Platform;
 use tauri::{command, AppHandle, Manager};
 
@@ -20,10 +22,7 @@ pub async fn search_canonical_releases(
 
 /// Fetches a full canonical release with complete tracklist and disc layout.
 #[command]
-pub async fn get_canonical_release(
-    app: AppHandle,
-    id: String,
-) -> Result<CanonicalRelease, String> {
+pub async fn get_canonical_release(app: AppHandle, id: String) -> Result<CanonicalRelease, String> {
     let cache_dir = app.path().app_cache_dir().ok();
     let client = MusicBrainzClient::new(cache_dir);
     client.fetch_canonical_release(&id).await

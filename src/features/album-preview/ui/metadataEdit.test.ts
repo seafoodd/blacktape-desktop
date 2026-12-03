@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { applyMetadataPatch, hasMetadataChanges, snapshotMetadata } from "@/shared/lib/remote/albumPreview.ts";
+import {
+  applyMetadataPatch,
+  hasMetadataChanges,
+  snapshotMetadata,
+} from "@/shared/lib/remote/albumPreview.ts";
 import type { AlbumPreview } from "@/shared/lib/remote/albumPreview";
 
 describe("applyMetadataPatch", () => {
@@ -65,7 +69,9 @@ describe("applyMetadataPatch", () => {
     const snap = snapshotMetadata(basePreview);
     expect(hasMetadataChanges(basePreview, snap)).toBe(false);
 
-    const editedTitle = applyMetadataPatch(basePreview, { title: "Edited Album" });
+    const editedTitle = applyMetadataPatch(basePreview, {
+      title: "Edited Album",
+    });
     expect(hasMetadataChanges(editedTitle, snap)).toBe(true);
 
     const editedTrack = applyMetadataPatch(basePreview, {

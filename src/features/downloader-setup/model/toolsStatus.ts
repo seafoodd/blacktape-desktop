@@ -24,7 +24,9 @@ export function formatMb(bytes: number): string {
 
 /** Whether a tool is still being installed for the first time (jobs that need it wait). */
 export function isSettingUp(tool: ToolStatus): boolean {
-  return !tool.usable && tool.phase !== "failed" && tool.phase !== "unsupported";
+  return (
+    !tool.usable && tool.phase !== "failed" && tool.phase !== "unsupported"
+  );
 }
 
 export type BannerState =
@@ -93,7 +95,12 @@ export function toolDetails(tool: ToolStatus): string {
 
 /** Whether a check is running, so the buttons wait. */
 export function anyBusy(status: ToolsStatus | null): boolean {
-  return !!status && TOOL_NAMES.some((n) => ["checking", "downloading"].includes(status[n].phase));
+  return (
+    !!status &&
+    TOOL_NAMES.some((n) =>
+      ["checking", "downloading"].includes(status[n].phase),
+    )
+  );
 }
 
 export function anyFailed(status: ToolsStatus | null): boolean {

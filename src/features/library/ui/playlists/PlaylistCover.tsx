@@ -20,8 +20,8 @@ export const PlaylistCover = ({
   if (coverUrl) {
     return (
       <img
- loading="lazy"
- decoding="async"
+        loading="lazy"
+        decoding="async"
         src={coverSrc(coverUrl, 200)}
         className={clsx(styles.playlistImage, className)}
         alt=""
@@ -42,7 +42,13 @@ export const PlaylistCover = ({
     return (
       <div className={clsx(styles.playlistImageGrid, className)}>
         {uniqueCovers.map((url, index) => (
-          <img loading="lazy" decoding="async" key={index} src={coverSrc(url!, 100)} alt="" />
+          <img
+            loading="lazy"
+            decoding="async"
+            key={index}
+            src={coverSrc(url!, 100)}
+            alt=""
+          />
         ))}
       </div>
     );
@@ -51,8 +57,8 @@ export const PlaylistCover = ({
   const singleCover = uniqueCovers[0];
   return (
     <img
- loading="lazy"
- decoding="async"
+      loading="lazy"
+      decoding="async"
       src={singleCover ? coverSrc(singleCover, 200) : placeholderPlaylistImage}
       className={clsx(styles.playlistImage, className)}
       alt=""

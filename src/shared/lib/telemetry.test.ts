@@ -16,7 +16,9 @@ describe("isCancellationError", () => {
 
   it("returns false for regular errors and empty values", () => {
     expect(isCancellationError("network timeout")).toBe(false);
-    expect(isCancellationError(new Error("Database connection failed"))).toBe(false);
+    expect(isCancellationError(new Error("Database connection failed"))).toBe(
+      false,
+    );
     expect(isCancellationError(null)).toBe(false);
     expect(isCancellationError(undefined)).toBe(false);
   });

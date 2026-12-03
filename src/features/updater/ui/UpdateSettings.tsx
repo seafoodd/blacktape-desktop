@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
-import { installLabel, useUpdateStore, type UpdateStatus } from "../model/updateStore";
-import { CHECK_INTERVAL_OPTIONS, readCheckInterval, writeCheckInterval } from "../model/checkInterval";
+import {
+  installLabel,
+  useUpdateStore,
+  type UpdateStatus,
+} from "../model/updateStore";
+import {
+  CHECK_INTERVAL_OPTIONS,
+  readCheckInterval,
+  writeCheckInterval,
+} from "../model/checkInterval";
 
 interface Props {
   rowClassName: string;
@@ -10,7 +18,11 @@ interface Props {
   selectClassName: string;
 }
 
-function statusText(status: UpdateStatus, version: string | null, error: string | null): string {
+function statusText(
+  status: UpdateStatus,
+  version: string | null,
+  error: string | null,
+): string {
   switch (status) {
     case "checking":
       return "Checking…";
@@ -28,18 +40,38 @@ function statusText(status: UpdateStatus, version: string | null, error: string 
 }
 
 /** Rows for the settings window: current version, manual check, install, how often to check. */
-export const UpdateSettings = ({ rowClassName, buttonClassName, mutedClassName, selectClassName }: Props) => {
-  const { status, version, downloaded, total, error, checkForUpdate, installUpdate } =
-    useUpdateStore();
+export const UpdateSettings = ({
+  rowClassName,
+  buttonClassName,
+  mutedClassName,
+  selectClassName,
+}: Props) => {
+  const {
+    status,
+    version,
+    downloaded,
+    total,
+    error,
+    checkForUpdate,
+    installUpdate,
+  } = useUpdateStore();
   const [current, setCurrent] = useState<string>("");
   const [intervalHours, setIntervalHours] = useState(readCheckInterval);
 
   useEffect(() => {
-    getVersion().then(setCurrent).catch(() => setCurrent("unknown"));
+    getVersion()
+      .then(setCurrent)
+      .catch(() => setCurrent("unknown"));
   }, []);
 
-  const busy = status === "checking" || status === "downloading" || status === "installing";
-  const canInstall = status === "available" || status === "downloading" || status === "installing";
+  const busy =
+    status === "checking" ||
+    status === "downloading" ||
+    status === "installing";
+  const canInstall =
+    status === "available" ||
+    status === "downloading" ||
+    status === "installing";
 
   return (
     <>
@@ -49,10 +81,17 @@ export const UpdateSettings = ({ rowClassName, buttonClassName, mutedClassName, 
       </div>
       <div className={rowClassName}>
         <span>
-          Updates <span className={mutedClassName}>{statusText(status, version, error)}</span>
+          Updates{" "}
+          <span className={mutedClassName}>
+            {statusText(status, version, error)}
+          </span>
         </span>
         {canInstall ? (
-          <button className={buttonClassName} onClick={installUpdate} disabled={busy}>
+          <button
+            className={buttonClassName}
+            onClick={installUpdate}
+            disabled={busy}
+          >
             {installLabel(status, version, downloaded, total)}
           </button>
         ) : (

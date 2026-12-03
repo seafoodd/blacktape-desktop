@@ -65,15 +65,21 @@ describe("matchesPlatformFilter", () => {
 
 describe("canRedownload", () => {
   it("allows soundcloud with a url", () => {
-    expect(canRedownload("soundcloud", "https://soundcloud.com/forss/flickermood")).toBe(true);
+    expect(
+      canRedownload("soundcloud", "https://soundcloud.com/forss/flickermood"),
+    ).toBe(true);
   });
 
   it("allows youtube with a url", () => {
-    expect(canRedownload("youtube", "https://youtube.com/watch?v=1")).toBe(true);
+    expect(canRedownload("youtube", "https://youtube.com/watch?v=1")).toBe(
+      true,
+    );
   });
 
   it("allows bandcamp with a url", () => {
-    expect(canRedownload("bandcamp", "https://artist.bandcamp.com/track/x")).toBe(true);
+    expect(
+      canRedownload("bandcamp", "https://artist.bandcamp.com/track/x"),
+    ).toBe(true);
   });
 
   it("rejects local files even with a url", () => {
@@ -93,7 +99,9 @@ describe("canRedownload", () => {
   });
 
   it("rejects an undefined source", () => {
-    expect(canRedownload(undefined, "https://soundcloud.com/forss/flickermood")).toBe(false);
+    expect(
+      canRedownload(undefined, "https://soundcloud.com/forss/flickermood"),
+    ).toBe(false);
   });
 });
 
@@ -103,7 +111,9 @@ describe("constants", () => {
   });
 
   it("SEARCH_PLATFORMS includes soundcloud, youtube and bandcamp", () => {
-    expect(SEARCH_PLATFORMS).toEqual(expect.arrayContaining(["soundcloud", "youtube", "bandcamp"]));
+    expect(SEARCH_PLATFORMS).toEqual(
+      expect.arrayContaining(["soundcloud", "youtube", "bandcamp"]),
+    );
   });
 });
 

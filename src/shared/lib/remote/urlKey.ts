@@ -20,7 +20,11 @@ export function urlKey(url: string | null | undefined): string | null {
   }
   let parsed: URL;
   try {
-    parsed = new URL(trimmed.includes("://") ? trimmed : `https://${trimmed.replace(/^\/\//, "")}`);
+    parsed = new URL(
+      trimmed.includes("://")
+        ? trimmed
+        : `https://${trimmed.replace(/^\/\//, "")}`,
+    );
   } catch {
     return null;
   }
@@ -45,7 +49,10 @@ export function urlKey(url: string | null | undefined): string | null {
 }
 
 /** True when both urls point at the same page. */
-export function sameUrl(a: string | null | undefined, b: string | null | undefined): boolean {
+export function sameUrl(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean {
   const ka = urlKey(a);
   return ka !== null && ka === urlKey(b);
 }

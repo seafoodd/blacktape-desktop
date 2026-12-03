@@ -130,11 +130,8 @@ impl TaskRegistry {
                     for (_, tpids) in info.track_pids.drain() {
                         all_pids.extend(tpids);
                     }
-                    let thandles: Vec<AbortHandle> = info
-                        .track_abort_handles
-                        .drain()
-                        .map(|(_, h)| h)
-                        .collect();
+                    let thandles: Vec<AbortHandle> =
+                        info.track_abort_handles.drain().map(|(_, h)| h).collect();
                     (
                         all_pids,
                         info.abort_handle.clone(),
@@ -177,7 +174,13 @@ impl TaskRegistry {
         &self,
         task_id: &str,
         track_index: usize,
-    ) -> Result<(Option<tokio::sync::OwnedMutexGuard<()>>, Option<tokio::sync::OwnedMutexGuard<()>>), String> {
+    ) -> Result<
+        (
+            Option<tokio::sync::OwnedMutexGuard<()>>,
+            Option<tokio::sync::OwnedMutexGuard<()>>,
+        ),
+        String,
+    > {
         let (task_lock, track_lock) = {
             let mut tasks = self.tasks.lock().await;
             let Some(info) = tasks.get_mut(task_id) else {
@@ -383,7 +386,9 @@ impl TaskRegistry {
     async fn sync_torrent_selections(&self, task_id: &str) {
         let sync = {
             let tasks = self.tasks.lock().await;
-            let Some(info) = tasks.get(task_id) else { return };
+            let Some(info) = tasks.get(task_id) else {
+                return;
+            };
             Arc::clone(&info.torrent_selection_sync)
         };
         // Serialize updates, then read the latest cancellations so an older update cannot
@@ -391,17 +396,34 @@ impl TaskRegistry {
         let _guard = sync.lock().await;
         let updates: Vec<_> = {
             let tasks = self.tasks.lock().await;
-            let Some(info) = tasks.get(task_id) else { return };
-            info.torrent_selections.iter().map(|selection| {
-                let remaining: HashSet<usize> = selection.track_to_file.iter()
-                    .filter(|(index, _)| !info.is_cancelled && !info.cancelled_tracks.contains(index))
-                    .map(|(_, file)| *file)
-                    .collect();
-                (Arc::clone(&selection.session), Arc::clone(&selection.handle), remaining)
-            }).collect()
+            let Some(info) = tasks.get(task_id) else {
+                return;
+            };
+            info.torrent_selections
+                .iter()
+                .map(|selection| {
+                    let remaining: HashSet<usize> = selection
+                        .track_to_file
+                        .iter()
+                        .filter(|(index, _)| {
+                            !info.is_cancelled && !info.cancelled_tracks.contains(index)
+                        })
+                        .map(|(_, file)| *file)
+                        .collect();
+                    (
+                        Arc::clone(&selection.session),
+                        Arc::clone(&selection.handle),
+                        remaining,
+                    )
+                })
+                .collect()
         };
         for (session, handle, remaining) in updates {
-            if session.update_only_files(&handle, &remaining).await.is_err() {
+            if session
+                .update_only_files(&handle, &remaining)
+                .await
+                .is_err()
+            {
                 tracing::warn!(task_id, "Could not update cancelled torrent file selection");
             }
         }
@@ -473,7 +495,11 @@ impl TaskRegistry {
     }
 
     pub async fn format(&self, task_id: &str) -> Option<String> {
-        self.tasks.lock().await.get(task_id).and_then(|t| t.format.clone())
+        self.tasks
+            .lock()
+            .await
+            .get(task_id)
+            .and_then(|t| t.format.clone())
     }
 
     pub async fn set_automatic_quality(&self, task_id: &str, enabled: bool) {
@@ -483,7 +509,11 @@ impl TaskRegistry {
     }
 
     pub async fn uses_automatic_quality(&self, task_id: &str) -> bool {
-        self.tasks.lock().await.get(task_id).is_some_and(|task| task.automatic_quality)
+        self.tasks
+            .lock()
+            .await
+            .get(task_id)
+            .is_some_and(|task| task.automatic_quality)
     }
 
     pub async fn set_overrides(&self, task_id: &str, overrides: Option<DownloadOverrides>) {
@@ -493,7 +523,11 @@ impl TaskRegistry {
     }
 
     pub async fn overrides(&self, task_id: &str) -> Option<DownloadOverrides> {
-        self.tasks.lock().await.get(task_id).and_then(|t| t.overrides.clone())
+        self.tasks
+            .lock()
+            .await
+            .get(task_id)
+            .and_then(|t| t.overrides.clone())
     }
 
     pub async fn set_replace_song_id(&self, task_id: &str, replace_song_id: Option<i64>) {
@@ -503,7 +537,11 @@ impl TaskRegistry {
     }
 
     pub async fn replace_song_id(&self, task_id: &str) -> Option<i64> {
-        self.tasks.lock().await.get(task_id).and_then(|t| t.replace_song_id)
+        self.tasks
+            .lock()
+            .await
+            .get(task_id)
+            .and_then(|t| t.replace_song_id)
     }
 
     pub async fn set_replace_song_ids(&self, task_id: &str, ids: HashMap<usize, i64>) {
@@ -514,9 +552,12 @@ impl TaskRegistry {
 
     pub async fn replace_song_id_for(&self, task_id: &str, track_index: usize) -> Option<i64> {
         let tasks = self.tasks.lock().await;
-        tasks
-            .get(task_id)
-            .and_then(|t| t.replace_song_ids.get(&track_index).copied().or(t.replace_song_id))
+        tasks.get(task_id).and_then(|t| {
+            t.replace_song_ids
+                .get(&track_index)
+                .copied()
+                .or(t.replace_song_id)
+        })
     }
 
     pub async fn set_temp_dir(&self, task_id: &str, temp_dir: PathBuf) {
@@ -675,7 +716,11 @@ impl TaskRegistry {
     }
 
     /// Only committed library tracks count as successful, including streaming saves.
-    pub async fn finish_download(&self, task_id: &str, error: Option<&str>) -> Option<ActiveDownloadState> {
+    pub async fn finish_download(
+        &self,
+        task_id: &str,
+        error: Option<&str>,
+    ) -> Option<ActiveDownloadState> {
         let mut tasks = self.tasks.lock().await;
         let info = tasks.get_mut(task_id)?;
         let total = info.state.total.max(info.state.tracks.len());
@@ -727,7 +772,11 @@ impl TaskRegistry {
         Some(info.state.clone())
     }
 
-    pub(super) async fn set_task_message(&self, task_id: &str, message: &str) -> Option<(usize, usize)> {
+    pub(super) async fn set_task_message(
+        &self,
+        task_id: &str,
+        message: &str,
+    ) -> Option<(usize, usize)> {
         let mut tasks = self.tasks.lock().await;
         let task = tasks.get_mut(task_id)?;
         task.state.message = message.to_string();
@@ -825,25 +874,56 @@ mod tests {
         for saved_indices in [vec![], vec![0], vec![0, 1]] {
             let registry = TaskRegistry::default();
             registry.register_task(make_state("outcome")).await;
-            registry.update_metadata("outcome", "Album", "Artist", None, None,
-                vec![("First".into(), Some(1), None), ("Second".into(), Some(2), None)]).await;
+            registry
+                .update_metadata(
+                    "outcome",
+                    "Album",
+                    "Artist",
+                    None,
+                    None,
+                    vec![
+                        ("First".into(), Some(1), None),
+                        ("Second".into(), Some(2), None),
+                    ],
+                )
+                .await;
             for index in 0..2 {
-                registry.update_track_progress("outcome", index, "", 100).await;
+                registry
+                    .update_track_progress("outcome", index, "", 100)
+                    .await;
             }
             for &index in &saved_indices {
                 registry.record_saved_track("outcome", index, "Saved").await;
                 // Duplicate saves and delayed transfer progress must preserve the outcome.
                 registry.record_saved_track("outcome", index, "Saved").await;
-                registry.update_track_progress("outcome", index, "", 100).await;
+                registry
+                    .update_track_progress("outcome", index, "", 100)
+                    .await;
             }
             let state = registry.finish_download("outcome", None).await.unwrap();
             assert_eq!(state.current, saved_indices.len());
-            assert_eq!(state.status, if saved_indices.len() == 2 { "completed" } else { "failed" });
+            assert_eq!(
+                state.status,
+                if saved_indices.len() == 2 {
+                    "completed"
+                } else {
+                    "failed"
+                }
+            );
             for (index, track) in state.tracks.iter().enumerate() {
-                assert_eq!(track.status, if saved_indices.contains(&index) { "completed" } else { "failed" });
+                assert_eq!(
+                    track.status,
+                    if saved_indices.contains(&index) {
+                        "completed"
+                    } else {
+                        "failed"
+                    }
+                );
             }
             if saved_indices.len() < 2 {
-                assert!(state.message.contains(&format!("Saved {} of 2", saved_indices.len())));
+                assert!(state
+                    .message
+                    .contains(&format!("Saved {} of 2", saved_indices.len())));
             }
         }
     }
@@ -854,7 +934,14 @@ mod tests {
         registry.register_task(make_state("task-1")).await;
         registry.register_pid("task-1", FAKE_PID).await;
 
-        let pids_before = registry.tasks.lock().await.get("task-1").unwrap().child_pids.clone();
+        let pids_before = registry
+            .tasks
+            .lock()
+            .await
+            .get("task-1")
+            .unwrap()
+            .child_pids
+            .clone();
         assert_eq!(pids_before, vec![FAKE_PID]);
 
         registry.mark_cancelled("task-1").await;
@@ -891,9 +978,16 @@ mod tests {
         registry.mark_cancelled("cancelled-queued").await;
         registry.remove_task("cancelled-queued").await;
         let worker = tokio::spawn(std::future::pending::<()>());
-        registry.set_abort_handle("cancelled-queued", worker.abort_handle()).await;
-        assert!(tokio::time::timeout(std::time::Duration::from_secs(1), worker)
-            .await.unwrap().unwrap_err().is_cancelled());
+        registry
+            .set_abort_handle("cancelled-queued", worker.abort_handle())
+            .await;
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_secs(1), worker)
+                .await
+                .unwrap()
+                .unwrap_err()
+                .is_cancelled()
+        );
     }
 
     #[tokio::test]
@@ -930,9 +1024,7 @@ mod tests {
         registry.register_task(make_state("task-4")).await;
         registry.mark_cancelled("task-4").await;
 
-        registry
-            .register_pid("task-4", FAKE_PID_AFTER_CANCEL)
-            .await;
+        registry.register_pid("task-4", FAKE_PID_AFTER_CANCEL).await;
 
         let tasks = registry.tasks.lock().await;
         assert!(tasks.get("task-4").unwrap().child_pids.is_empty());
@@ -963,7 +1055,9 @@ mod tests {
         registry.register_task(make_state("task-8")).await;
 
         registry.set_format("task-8", Some("251".to_string())).await;
-        registry.set_format("task-8", Some("mp3-320".to_string())).await;
+        registry
+            .set_format("task-8", Some("mp3-320".to_string()))
+            .await;
         assert_eq!(registry.format("task-8").await.as_deref(), Some("mp3-320"));
 
         registry.set_format("task-8", None).await;
@@ -973,7 +1067,9 @@ mod tests {
     #[tokio::test]
     async fn unknown_task_has_no_format_and_setting_one_is_a_no_op() {
         let registry = TaskRegistry::default();
-        registry.set_format("missing", Some("251".to_string())).await;
+        registry
+            .set_format("missing", Some("251".to_string()))
+            .await;
 
         assert_eq!(registry.format("missing").await, None);
         assert!(registry.tasks.lock().await.is_empty());
@@ -998,8 +1094,14 @@ mod tests {
             )
             .await;
 
-        assert_eq!(registry.cancel_track("album-1", 1).await, CancelTrackOutcome::Cancelled);
-        assert_eq!(registry.cancel_track("album-1", 1).await, CancelTrackOutcome::AlreadyCancelled);
+        assert_eq!(
+            registry.cancel_track("album-1", 1).await,
+            CancelTrackOutcome::Cancelled
+        );
+        assert_eq!(
+            registry.cancel_track("album-1", 1).await,
+            CancelTrackOutcome::AlreadyCancelled
+        );
         assert!(!registry.is_cancelled("album-1").await);
         assert!(registry.is_track_cancelled("album-1", 1).await);
 
@@ -1034,19 +1136,34 @@ mod tests {
             .await;
 
         // Invalid targets never cancel the whole task.
-        assert_eq!(registry.cancel_track("album-2", 99).await, CancelTrackOutcome::NotFound);
-        assert_eq!(registry.cancel_track("missing", 0).await, CancelTrackOutcome::NotFound);
+        assert_eq!(
+            registry.cancel_track("album-2", 99).await,
+            CancelTrackOutcome::NotFound
+        );
+        assert_eq!(
+            registry.cancel_track("missing", 0).await,
+            CancelTrackOutcome::NotFound
+        );
         assert!(!registry.is_cancelled("album-2").await);
 
         // Hold save lock on track 0 -> cancel_track returns TooLateSaving.
         let save_guard = registry.begin_track_save("album-2", 0).await.unwrap();
-        assert_eq!(registry.cancel_track("album-2", 0).await, CancelTrackOutcome::TooLateSaving);
+        assert_eq!(
+            registry.cancel_track("album-2", 0).await,
+            CancelTrackOutcome::TooLateSaving
+        );
         registry.record_saved_track("album-2", 0, "A").await;
         drop(save_guard);
-        assert_eq!(registry.cancel_track("album-2", 0).await, CancelTrackOutcome::AlreadySaved);
+        assert_eq!(
+            registry.cancel_track("album-2", 0).await,
+            CancelTrackOutcome::AlreadySaved
+        );
 
         // Cancel track 1 before save starts -> begin_track_save rejects.
-        assert_eq!(registry.cancel_track("album-2", 1).await, CancelTrackOutcome::Cancelled);
+        assert_eq!(
+            registry.cancel_track("album-2", 1).await,
+            CancelTrackOutcome::Cancelled
+        );
         assert!(registry.begin_track_save("album-2", 1).await.is_err());
     }
 
@@ -1065,8 +1182,14 @@ mod tests {
             )
             .await;
 
-        assert_eq!(registry.cancel_track("album-3", 0).await, CancelTrackOutcome::Cancelled);
-        assert_eq!(registry.cancel_track("album-3", 1).await, CancelTrackOutcome::Cancelled);
+        assert_eq!(
+            registry.cancel_track("album-3", 0).await,
+            CancelTrackOutcome::Cancelled
+        );
+        assert_eq!(
+            registry.cancel_track("album-3", 1).await,
+            CancelTrackOutcome::Cancelled
+        );
         let state = registry.finish_download("album-3", None).await.unwrap();
         assert_eq!(state.status, "cancelled");
         assert_eq!(state.tracks[0].status, "cancelled");

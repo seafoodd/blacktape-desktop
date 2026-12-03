@@ -41,7 +41,10 @@ pub struct SourceResults {
 
 impl SourceResults {
     pub fn complete(items: Vec<SearchSuggestion>) -> Self {
-        Self { items, complete: true }
+        Self {
+            items,
+            complete: true,
+        }
     }
 }
 
@@ -115,7 +118,12 @@ pub async fn fetch_canonical_album_suggestions_result(
 ) -> Result<Vec<SearchSuggestion>, String> {
     let answer = tokio::time::timeout(timeout, client.search_release_groups(query))
         .await
-        .unwrap_or_else(|_| Err(format!("MusicBrainz request timed out after {}s. Please try again.", timeout.as_secs())));
+        .unwrap_or_else(|_| {
+            Err(format!(
+                "MusicBrainz request timed out after {}s. Please try again.",
+                timeout.as_secs()
+            ))
+        });
     let mut groups = match answer {
         Ok(groups) => groups,
         Err(error) => client.saved_release_groups(query).await.ok_or(error)?,
@@ -159,10 +167,9 @@ pub async fn fetch_canonical_album_suggestions_result(
             continue;
         }
         let is_primary_studio = rg.secondary_types.is_empty()
-            && rg
-                .primary_type
-                .as_deref()
-                .map_or(true, |p| p.eq_ignore_ascii_case("Album") || p.eq_ignore_ascii_case("EP"));
+            && rg.primary_type.as_deref().map_or(true, |p| {
+                p.eq_ignore_ascii_case("Album") || p.eq_ignore_ascii_case("EP")
+            });
         let summary = rg.into_canonical_summary();
         if summary.title.trim().is_empty() || summary.artist.trim().is_empty() {
             continue;
@@ -234,7 +241,10 @@ pub async fn search_youtube_with_fallback(query: &str) -> SearchResult {
 /// Converts raw transport/rate-limit errors from YouTube search into user-facing messages
 /// without leaking internal InnerTube endpoint URLs.
 fn friendly_youtube_search_error(err: &(dyn Error + Send + Sync + 'static)) -> String {
-    if err.downcast_ref::<youtube_fast::RateLimitedError>().is_some() {
+    if err
+        .downcast_ref::<youtube_fast::RateLimitedError>()
+        .is_some()
+    {
         return err.to_string();
     }
     let msg = err.to_string();
@@ -505,7 +515,8 @@ mod fallback_tests {
         assert!(!friendly.contains("youtubei"));
         assert!(friendly.contains("Couldn't reach YouTube Music"));
 
-        let forbidden: Box<dyn Error + Send + Sync> = "HTTP status client error (403 Forbidden)".into();
+        let forbidden: Box<dyn Error + Send + Sync> =
+            "HTTP status client error (403 Forbidden)".into();
         assert!(friendly_youtube_search_error(forbidden.as_ref()).contains("rate limit"));
     }
 }
@@ -553,7 +564,9 @@ mod collect_suggestions_tests {
         let mut slow: JoinSet<Vec<SearchSuggestion>> = JoinSet::new();
         slow.spawn(async move {
             // Only finishes once on_partial has run, so the callback is guaranteed to see it pending.
-            slow_waits.await.expect("on_partial must release the slow source");
+            slow_waits
+                .await
+                .expect("on_partial must release the slow source");
             vec![suggestion(ItemType::Album, "Slow")]
         });
 
@@ -562,7 +575,10 @@ mod collect_suggestions_tests {
         let found = collect_suggestions(fast, slow, move |partial| {
             *partial_names_in_callback.lock().unwrap() =
                 partial.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
-            let _ = release_slow.take().expect("callback should run once").send(());
+            let _ = release_slow
+                .take()
+                .expect("callback should run once")
+                .send(());
         })
         .await;
 

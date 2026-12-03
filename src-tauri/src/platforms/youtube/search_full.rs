@@ -12,9 +12,11 @@
 
 #![allow(dead_code)]
 
-use crate::search::ItemType;
+use crate::platforms::youtube::search_fast::{
+    audience_from_segments, parse_count, parse_duration, CLIENT_VERSION,
+};
 use crate::search::full::{ArtistProfile, SearchKind};
-use crate::platforms::youtube::search_fast::{audience_from_segments, parse_count, parse_duration, CLIENT_VERSION};
+use crate::search::ItemType;
 use crate::search::SearchSuggestion;
 use crate::types::Platform;
 use serde_json::{json, Value};
@@ -36,7 +38,8 @@ pub const MAX_CHAIN_REQUESTS: usize = 5;
 const SEARCH_URL: &str = "https://music.youtube.com/youtubei/v1/search?prettyPrint=false";
 const BROWSE_URL: &str = "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false";
 const ORIGIN: &str = "https://music.youtube.com";
-const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0";
+const USER_AGENT: &str =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0";
 const CONSENT_COOKIE: &str = "SOCS=CAI";
 const WATCH_URL_PREFIX: &str = "https://youtube.com/watch?v=";
 const ARTIST_URL_PREFIX: &str = "https://youtube.com/browse/";
@@ -180,19 +183,24 @@ async fn request_json(request: reqwest::RequestBuilder, budget: Duration) -> Res
     retrying_for(budget, 2, backoff, || {
         let request = request.try_clone();
         async move {
-            let response = request.ok_or_else(|| Failure::fatal("YouTube request cannot be retried"))?
+            let response = request
+                .ok_or_else(|| Failure::fatal("YouTube request cannot be retried"))?
                 .header("Origin", ORIGIN)
                 .header("User-Agent", USER_AGENT)
                 .header("Cookie", CONSENT_COOKIE)
                 .timeout(budget)
-                .send().await?;
+                .send()
+                .await?;
             if !response.status().is_success() {
                 return Err(Failure::from_response(&response));
             }
-            let body = crate::platforms::http::read_bytes(response, crate::platforms::http::PAGE_LIMIT).await?;
+            let body =
+                crate::platforms::http::read_bytes(response, crate::platforms::http::PAGE_LIMIT)
+                    .await?;
             serde_json::from_slice(&body).map_err(|_| Failure::fatal("Unexpected YouTube response"))
         }
-    }).await
+    })
+    .await
 }
 
 #[cfg(test)]
@@ -213,12 +221,23 @@ pub async fn fetch_first_page(
     kind: SearchKind,
     target: usize,
 ) -> Result<ParsedPage, Box<dyn Error + Send + Sync>> {
-    let first = async { fetch_page(query, kind, None).await.map_err(|error| error.to_string()) };
-    first_page_with_deadline(FIRST_PAGE_BUDGET, first, target, |token, remaining| async move {
-        fetch_page_within(query, kind, Some(&token), remaining)
+    let first = async {
+        fetch_page(query, kind, None)
             .await
-            .map_err(|e| e.to_string())
-    }).await.map_err(Into::into)
+            .map_err(|error| error.to_string())
+    };
+    first_page_with_deadline(
+        FIRST_PAGE_BUDGET,
+        first,
+        target,
+        |token, remaining| async move {
+            fetch_page_within(query, kind, Some(&token), remaining)
+                .await
+                .map_err(|e| e.to_string())
+        },
+    )
+    .await
+    .map_err(Into::into)
 }
 
 async fn first_page_with_deadline<F, Fut>(
@@ -232,17 +251,23 @@ where
     Fut: Future<Output = Result<ParsedPage, String>>,
 {
     let deadline = tokio::time::Instant::now() + budget;
-    let first = tokio::time::timeout_at(deadline, first).await
+    let first = tokio::time::timeout_at(deadline, first)
+        .await
         .map_err(|_| "first page request timed out (time budget exhausted)".to_string())??;
     Ok(collect_chain(first, target, MAX_CHAIN_REQUESTS, |token| {
         let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-        let request = (!remaining.is_zero()).then(|| fetch_next(token, remaining.min(REQUEST_TIMEOUT)));
+        let request =
+            (!remaining.is_zero()).then(|| fetch_next(token, remaining.min(REQUEST_TIMEOUT)));
         async move {
-            let request = request.ok_or_else(|| "first page request timed out (time budget exhausted)".to_string())?;
-            tokio::time::timeout_at(deadline, request).await
+            let request = request.ok_or_else(|| {
+                "first page request timed out (time budget exhausted)".to_string()
+            })?;
+            tokio::time::timeout_at(deadline, request)
+                .await
                 .map_err(|_| "first page request timed out (time budget exhausted)".to_string())?
         }
-    }).await)
+    })
+    .await)
 }
 
 #[cfg(test)]
@@ -469,7 +494,9 @@ fn parse_row(row: &Value, kind: SearchKind) -> Option<SearchSuggestion> {
     if title.is_empty() {
         return None;
     }
-    let title_nav = title_runs.first().and_then(|run| run.get("navigationEndpoint"));
+    let title_nav = title_runs
+        .first()
+        .and_then(|run| run.get("navigationEndpoint"));
     let segments = segments(column_runs(row, 1));
     let (label, rest) = split_label(&segments);
     if !label_accepted(label, kind) {
@@ -528,7 +555,8 @@ fn parse_row(row: &Value, kind: SearchKind) -> Option<SearchSuggestion> {
         }
         SearchKind::Artist => {
             let browse_id = browse_id?;
-            let (subscriber_count, audience_kind) = audience_from_segments(rest.iter().map(|s| s.text.as_str()));
+            let (subscriber_count, audience_kind) =
+                audience_from_segments(rest.iter().map(|s| s.text.as_str()));
             Some(SearchSuggestion {
                 item_type: ItemType::Artist,
                 name: title.to_string(),
@@ -693,8 +721,8 @@ fn best_thumbnail(container: Option<&Value>) -> String {
 
 /// Rewrites `...=w60-h60<rest>` to `...=w544-h544<rest>` for Google image hosts. Other urls unchanged.
 fn upscale_img(url: &str) -> String {
-    let is_google_img = url.contains("lh3.googleusercontent.com")
-        || url.contains("yt3.googleusercontent.com");
+    let is_google_img =
+        url.contains("lh3.googleusercontent.com") || url.contains("yt3.googleusercontent.com");
     if !is_google_img {
         return url.to_string();
     }
@@ -780,7 +808,9 @@ fn parse_top_songs(shelf: &Value, fallback_artist: &str) -> Vec<SearchSuggestion
         let title_runs = column_runs(row, 0);
         let title = runs_text(title_runs);
         let title = title.trim();
-        let title_nav = title_runs.first().and_then(|run| run.get("navigationEndpoint"));
+        let title_nav = title_runs
+            .first()
+            .and_then(|run| run.get("navigationEndpoint"));
         let video_id = row
             .pointer("/playlistItemData/videoId")
             .and_then(Value::as_str)
@@ -994,7 +1024,12 @@ mod tests {
     #[test]
     fn continuation_body_is_context_only() {
         let body = build_continuation_body();
-        let keys: Vec<&str> = body.as_object().unwrap().keys().map(String::as_str).collect();
+        let keys: Vec<&str> = body
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
         assert_eq!(keys, vec!["context"]);
     }
 
@@ -1018,7 +1053,10 @@ mod tests {
         assert_eq!(first.album_name.as_deref(), Some("Random Access Memories"));
         assert_eq!(first.duration, Some(338));
         assert_eq!(first.view_count, Some(1_200_000_000));
-        assert_eq!(first.item_url_path, "https://youtube.com/watch?v=khnokW3Mw24");
+        assert_eq!(
+            first.item_url_path,
+            "https://youtube.com/watch?v=khnokW3Mw24"
+        );
         assert_eq!(first.platform, Platform::Youtube);
         assert_eq!(first.year, None);
         let token = page.next_token.expect("page 1 has a continuation");
@@ -1041,7 +1079,10 @@ mod tests {
     fn songs_multiple_linked_artists_are_joined() {
         let page = parse_page(&fixture(SONGS_P1), SearchKind::Track);
         let row = &page.items[2];
-        assert_eq!(row.name, "Get Lucky (feat. Pharrell Williams and Nile Rodgers)");
+        assert_eq!(
+            row.name,
+            "Get Lucky (feat. Pharrell Williams and Nile Rodgers)"
+        );
         assert_eq!(row.band_name, "Daft Punk, Pharrell Williams, Nile Rodgers");
         assert_eq!(row.album_name.as_deref(), Some("Random Access Memories"));
         assert_eq!(row.duration, Some(370));
@@ -1081,7 +1122,10 @@ mod tests {
     fn album_thumbnail_is_upscaled() {
         let page = parse_page(&fixture(ALBUMS_P1), SearchKind::Album);
         let img = &page.items[0].img;
-        assert!(img.starts_with("https://yt3.googleusercontent.com/"), "{img}");
+        assert!(
+            img.starts_with("https://yt3.googleusercontent.com/"),
+            "{img}"
+        );
         assert!(img.contains("=w544-h544"), "{img}");
         assert!(!img.contains("=w120-h120"), "{img}");
     }
@@ -1095,7 +1139,10 @@ mod tests {
         assert_eq!(first.name, "john");
         assert_eq!(first.band_name, "Artist");
         assert_eq!(first.subscriber_count, Some(2_260_000));
-        assert_eq!(first.item_url_path, "https://youtube.com/browse/UCLI_vItz-HMYnbh1OmKCD6w");
+        assert_eq!(
+            first.item_url_path,
+            "https://youtube.com/browse/UCLI_vItz-HMYnbh1OmKCD6w"
+        );
         assert!(page.next_token.is_some());
     }
 
@@ -1193,7 +1240,10 @@ mod tests {
             "playlistItemData": {"videoId": "uni"}
         }}));
         let page = parse_page(&resp, SearchKind::Track);
-        assert_eq!(page.items[0].name, "\u{c7}a plane pour moi \u{2013} \u{65e5}\u{672c}\u{8a9e} \u{266a}");
+        assert_eq!(
+            page.items[0].name,
+            "\u{c7}a plane pour moi \u{2013} \u{65e5}\u{672c}\u{8a9e} \u{266a}"
+        );
         assert_eq!(page.items[0].band_name, "\u{30c6}\u{30b9}\u{30c8}");
         assert_eq!(page.items[0].duration, Some(180));
     }
@@ -1451,7 +1501,10 @@ mod tests {
         let profile = parse_artist_profile(&fixture(BROWSE_DP), "UCRr1xG_2WIDs18a6cIiCxeA");
         assert_eq!(profile.name, "Daft Punk");
         assert_eq!(profile.platform, Some(Platform::Youtube));
-        assert_eq!(profile.url, "https://youtube.com/browse/UCRr1xG_2WIDs18a6cIiCxeA");
+        assert_eq!(
+            profile.url,
+            "https://youtube.com/browse/UCRr1xG_2WIDs18a6cIiCxeA"
+        );
         assert_eq!(profile.subscribers, Some(7_210_000));
         assert_eq!(profile.monthly_audience, Some(67_400_000));
         assert!(profile
@@ -1476,12 +1529,19 @@ mod tests {
         assert_eq!(first.album_name.as_deref(), Some("Random Access Memories"));
         assert_eq!(first.view_count, Some(1_200_000_000));
         assert_eq!(first.duration, None);
-        assert_eq!(first.item_url_path, "https://youtube.com/watch?v=khnokW3Mw24");
+        assert_eq!(
+            first.item_url_path,
+            "https://youtube.com/watch?v=khnokW3Mw24"
+        );
         assert_eq!(profile.top_songs[3].album_name.as_deref(), Some("Homework"));
         // The album run of a top song links to its album, so the UI can open it from the track.
         for song in &profile.top_songs {
             let url = song.album_url.as_deref().unwrap_or("");
-            assert!(url.starts_with("https://music.youtube.com/browse/MPRE"), "{}: {url:?}", song.name);
+            assert!(
+                url.starts_with("https://music.youtube.com/browse/MPRE"),
+                "{}: {url:?}",
+                song.name
+            );
         }
     }
 
@@ -1494,14 +1554,20 @@ mod tests {
         assert_eq!(first.name, "Random Access Memories (Drumless Edition)");
         assert_eq!(first.year, Some(2023));
         assert_eq!(first.band_name, "Daft Punk");
-        assert_eq!(first.item_url_path, "https://music.youtube.com/browse/MPREb_OgeEnoHTsCm");
+        assert_eq!(
+            first.item_url_path,
+            "https://music.youtube.com/browse/MPREb_OgeEnoHTsCm"
+        );
         assert!(first.img.contains("=w544-h544"), "{}", first.img);
 
         assert_eq!(profile.singles.len(), 4);
         let years: Vec<Option<i32>> = profile.singles.iter().map(|s| s.year).collect();
         assert_eq!(years, vec![Some(2023), Some(2023), Some(2006), Some(2005)]);
         assert_eq!(profile.singles[0].name, "GLBTM (Studio Outtakes)");
-        assert!(profile.singles.iter().all(|s| s.item_type == ItemType::Album));
+        assert!(profile
+            .singles
+            .iter()
+            .all(|s| s.item_type == ItemType::Album));
         assert!(profile.singles.iter().all(|s| s.band_name == "Daft Punk"));
     }
 

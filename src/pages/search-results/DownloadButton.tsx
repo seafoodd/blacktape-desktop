@@ -9,8 +9,16 @@ import {
   type SearchSuggestion,
 } from "@/shared/store/libraryStore.ts";
 import { flyToLibrary } from "@/shared/lib/ui/flyAnimation.ts";
-import { remoteRefOf, useAlbumStatus, useTrackStatus } from "@/shared/hooks/useDownloadStatus.ts";
-import { downloadPercent, isDownloadBusy, searchItemDownloadParams } from "./searchResultsFormat.ts";
+import {
+  remoteRefOf,
+  useAlbumStatus,
+  useTrackStatus,
+} from "@/shared/hooks/useDownloadStatus.ts";
+import {
+  downloadPercent,
+  isDownloadBusy,
+  searchItemDownloadParams,
+} from "./searchResultsFormat.ts";
 import styles from "./search-results.module.css";
 import { DownloadSplitButton } from "@/shared/ui/download-split-button/DownloadSplitButton.tsx";
 import { openQualityMenu } from "@/features/download-quality/ui/QualityModal.tsx";
@@ -28,7 +36,11 @@ interface DownloadButtonProps {
  * Download control of one item, same behaviour as the search dropdown: download button, then percent while
  * running, a check when completed; failed and cancelled downloads show the button again.
  */
-export const DownloadButton = ({ item, progress, variant }: DownloadButtonProps) => {
+export const DownloadButton = ({
+  item,
+  progress,
+  variant,
+}: DownloadButtonProps) => {
   const startDownload = useDownloadStore((s) => s.startDownload);
   const busy = isDownloadBusy(progress);
   const overlay = variant === "overlay";
@@ -45,7 +57,9 @@ export const DownloadButton = ({ item, progress, variant }: DownloadButtonProps)
     e.stopPropagation();
     const rect = e.currentTarget.getBoundingClientRect();
     flyToLibrary(rect, item.img);
-    startDownload(searchItemDownloadParams(item)).catch((err) => console.error("Download failed", err));
+    startDownload(searchItemDownloadParams(item)).catch((err) =>
+      console.error("Download failed", err),
+    );
   };
 
   let control: ReactNode;
@@ -54,22 +68,37 @@ export const DownloadButton = ({ item, progress, variant }: DownloadButtonProps)
       progress.status === "completed" ? (
         // a row shows the same check as a song already in the library, in the same place
         <span
-          className={clsx(overlay ? [styles.progressText, styles.progressBadge] : styles.libraryMark)}
+          className={clsx(
+            overlay
+              ? [styles.progressText, styles.progressBadge]
+              : styles.libraryMark,
+          )}
           title="Downloaded"
           aria-label="Downloaded"
         >
           <FaCheckCircle size={18} />
         </span>
       ) : (
-        <span className={clsx(styles.activeDownload, overlay && styles.activeDownloadOverlay)}>
-          <span className={styles.progressText} role="status">{downloadPercent(progress)}%</span>
+        <span
+          className={clsx(
+            styles.activeDownload,
+            overlay && styles.activeDownloadOverlay,
+          )}
+        >
+          <span className={styles.progressText} role="status">
+            {downloadPercent(progress)}%
+          </span>
           <CancelDownloadButton taskId={progress.id} />
         </span>
       );
   } else if (inLibrary) {
     control = (
       <span
-        className={clsx(overlay ? [styles.progressText, styles.progressBadge] : styles.libraryMark)}
+        className={clsx(
+          overlay
+            ? [styles.progressText, styles.progressBadge]
+            : styles.libraryMark,
+        )}
         title="Already in your library"
         aria-label="Already in your library"
       >
@@ -86,14 +115,17 @@ export const DownloadButton = ({ item, progress, variant }: DownloadButtonProps)
         onDownload={onDownload}
         onChooseQuality={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
-          openQualityMenu(searchItemDownloadParams(item), { onStarted: () => flyToLibrary(rect, item.img) });
+          openQualityMenu(searchItemDownloadParams(item), {
+            onStarted: () => flyToLibrary(rect, item.img),
+          });
         }}
       />
     );
   }
 
   // a fixed-width cell: the columns before it line up whether a row shows the button, a check or a percent
-  if (!overlay) return <span className={styles.rowDownloadCell}>{control}</span>;
+  if (!overlay)
+    return <span className={styles.rowDownloadCell}>{control}</span>;
   return (
     // the check of an album in the library stays visible; the download button shows on hover
     <div
@@ -104,8 +136,18 @@ export const DownloadButton = ({ item, progress, variant }: DownloadButtonProps)
       )}
     >
       {partial && (
-        <span className={clsx(styles.progressText, styles.progressBadge, styles.partialMark)}>
-          <DownloadStatusBadge state="partial" size={18} className={styles.partialBadge} />
+        <span
+          className={clsx(
+            styles.progressText,
+            styles.progressBadge,
+            styles.partialMark,
+          )}
+        >
+          <DownloadStatusBadge
+            state="partial"
+            size={18}
+            className={styles.partialBadge}
+          />
         </span>
       )}
       {control}

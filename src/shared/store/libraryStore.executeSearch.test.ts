@@ -25,7 +25,10 @@ vi.mock("@/shared/lib/audio.ts", () => ({
   getArtists: vi.fn(),
 }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: listenMock }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), convertFileSrc: (p: string) => p }));
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn(),
+  convertFileSrc: (p: string) => p,
+}));
 
 const item = (name: string) => ({ name }) as unknown as SearchSuggestion;
 
@@ -93,7 +96,10 @@ describe("executeSearch partial results", () => {
     );
 
     const { run, requestId } = await startSearch("Radiohead");
-    emit("search-partial", { requestId: requestId - 1, results: [item("other request")] });
+    emit("search-partial", {
+      requestId: requestId - 1,
+      results: [item("other request")],
+    });
 
     expect(useLibraryStore.getState().searchResults).toEqual([]);
     expect(useLibraryStore.getState().partialResultsFor).toBeNull();
@@ -111,9 +117,13 @@ describe("executeSearch partial results", () => {
     expect(useLibraryStore.getState().searchResults).toEqual(finalResults);
 
     // The listener was removed on completion; call the handler directly to simulate a late delivery.
-    const partialHandler = listenMock.mock.calls.find(([event]) => event === "search-partial")?.[1];
+    const partialHandler = listenMock.mock.calls.find(
+      ([event]) => event === "search-partial",
+    )?.[1];
     expect(partialHandler).toBeDefined();
-    partialHandler?.({ payload: { requestId, results: [item("late partial")] } });
+    partialHandler?.({
+      payload: { requestId, results: [item("late partial")] },
+    });
 
     expect(useLibraryStore.getState().searchResults).toEqual(finalResults);
   });
@@ -124,8 +134,14 @@ describe("executeSearch partial results", () => {
     const { run } = await startSearch("Radiohead");
     await run;
 
-    expect(listenMock).toHaveBeenCalledWith("search-partial", expect.any(Function));
-    expect(listenMock).toHaveBeenCalledWith("search-mb-warning", expect.any(Function));
+    expect(listenMock).toHaveBeenCalledWith(
+      "search-partial",
+      expect.any(Function),
+    );
+    expect(listenMock).toHaveBeenCalledWith(
+      "search-mb-warning",
+      expect.any(Function),
+    );
     expect(activeListenerCount()).toBe(0);
   });
 
@@ -137,13 +153,18 @@ describe("executeSearch partial results", () => {
     const results = [item("final hit")];
 
     const { run, requestId } = await startSearch("Radiohead");
-    emit("search-mb-warning", { requestId: requestId - 1, message: "MusicBrainz is unavailable" });
+    emit("search-mb-warning", {
+      requestId: requestId - 1,
+      message: "MusicBrainz is unavailable",
+    });
 
     finish(results);
     await run;
 
     expect(useLibraryStore.getState().searchWarning).toBeNull();
-    expect(useLibraryStore.getState().searchCache["radiohead"]).toEqual(results);
+    expect(useLibraryStore.getState().searchCache["radiohead"]).toEqual(
+      results,
+    );
   });
 
   it("shows the MusicBrainz warning of the running request and does not cache its results", async () => {
@@ -153,18 +174,29 @@ describe("executeSearch partial results", () => {
     );
 
     const { run, requestId } = await startSearch("Radiohead");
-    emit("search-mb-warning", { requestId, message: "MusicBrainz is unavailable" });
+    emit("search-mb-warning", {
+      requestId,
+      message: "MusicBrainz is unavailable",
+    });
 
     finish([item("partial hit")]);
     await run;
 
-    expect(useLibraryStore.getState().searchWarning).toBe("MusicBrainz is unavailable");
-    expect(useLibraryStore.getState().searchCache).not.toHaveProperty("radiohead");
+    expect(useLibraryStore.getState().searchWarning).toBe(
+      "MusicBrainz is unavailable",
+    );
+    expect(useLibraryStore.getState().searchCache).not.toHaveProperty(
+      "radiohead",
+    );
   });
 });
 
 describe("executeSearch progress", () => {
-  const progress = (source: "youtube" | "bandcamp", state: string, extra = {}) => ({
+  const progress = (
+    source: "youtube" | "bandcamp",
+    state: string,
+    extra = {},
+  ) => ({
     source,
     state,
     elapsedMs: null,
@@ -202,7 +234,10 @@ describe("executeSearch progress", () => {
     expect(pending?.finishedAt).toBeNull();
     expect(pending?.cached).toBe(false);
 
-    emit("search-progress", { requestId, progress: progress("youtube", "running") });
+    emit("search-progress", {
+      requestId,
+      progress: progress("youtube", "running"),
+    });
     const shown = useLibraryStore.getState().searchRun;
     expect(shown?.sources).toHaveLength(1);
     expect(shown?.sources[0].source).toBe("youtube");
@@ -226,7 +261,10 @@ describe("executeSearch progress", () => {
     );
 
     const { run, requestId } = await startSearch("Radiohead");
-    emit("search-progress", { requestId, progress: progress("youtube", "running") });
+    emit("search-progress", {
+      requestId,
+      progress: progress("youtube", "running"),
+    });
     emit("search-progress", {
       requestId,
       progress: progress("bandcamp", "done", { elapsedMs: 40, count: 3 }),
@@ -237,7 +275,9 @@ describe("executeSearch progress", () => {
 
     const finished = useLibraryStore.getState().searchRun;
     expect(finished?.finishedAt).not.toBeNull();
-    const bySource = Object.fromEntries(finished?.sources.map((s) => [s.source, s]) ?? []);
+    const bySource = Object.fromEntries(
+      finished?.sources.map((s) => [s.source, s]) ?? [],
+    );
     expect(bySource.youtube.state).toBe("unknown");
     expect(bySource.youtube.startedAt).toBeNull();
     expect(bySource.bandcamp).toEqual({
@@ -275,7 +315,10 @@ describe("executeSearch progress", () => {
     );
 
     const { run, requestId } = await startSearch("Radiohead");
-    emit("search-progress", { requestId, progress: progress("youtube", "done", { elapsedMs: 40, count: 3 }) });
+    emit("search-progress", {
+      requestId,
+      progress: progress("youtube", "done", { elapsedMs: 40, count: 3 }),
+    });
     finish([item("hit")]);
     await run;
 
@@ -295,7 +338,13 @@ describe("executeSearch progress", () => {
 
   it("an empty query sets searchRun to null", async () => {
     useLibraryStore.setState({
-      searchRun: { query: "old", startedAt: 1, finishedAt: 2, cached: false, sources: [] },
+      searchRun: {
+        query: "old",
+        startedAt: 1,
+        finishedAt: 2,
+        cached: false,
+        sources: [],
+      },
     });
 
     await useLibraryStore.getState().executeSearch("   ");
@@ -307,13 +356,18 @@ describe("executeSearch progress", () => {
   it("an older search finishing after a newer one started does not overwrite the newer searchRun", async () => {
     const finishers: Array<(value: SearchSuggestion[]) => void> = [];
     searchPlatformsMock.mockImplementation(
-      () => new Promise<SearchSuggestion[]>((resolve) => finishers.push(resolve)),
+      () =>
+        new Promise<SearchSuggestion[]>((resolve) => finishers.push(resolve)),
     );
 
     const older = useLibraryStore.getState().executeSearch("Old Query");
-    await vi.waitFor(() => expect(searchPlatformsMock).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(searchPlatformsMock).toHaveBeenCalledTimes(1),
+    );
     const newer = useLibraryStore.getState().executeSearch("New Query");
-    await vi.waitFor(() => expect(searchPlatformsMock).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(searchPlatformsMock).toHaveBeenCalledTimes(2),
+    );
 
     finishers[1]([]);
     await newer;

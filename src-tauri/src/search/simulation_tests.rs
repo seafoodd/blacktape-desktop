@@ -2,11 +2,11 @@
 //! exact, album-intent, split, reversed, partial, stemmed/alias, niche, and hostile bootleg/remix inputs).
 //! Exercises both `rank_with_options` (search bar dropdown) and `rank_flat_with_options` (full search page).
 
-use super::ItemType;
 use super::full::{assemble_with_canonical, Fetched};
 use super::ranking::{normalize, rank_flat_with_options, rank_with_options, RankOptions};
-use crate::platforms::youtube::search_fast::merge_album_results;
+use super::ItemType;
 use super::SearchSuggestion;
+use crate::platforms::youtube::search_fast::merge_album_results;
 use crate::types::Platform;
 
 fn sug(
@@ -225,7 +225,12 @@ fn simulation_screenshot_regressions_must_all_pass() {
             ),
             ytm_track("No Love", "Death Grips", "nl1", 16_000_000),
             ytm_track("Deep Web", "Death Grips", "dw1", 4_000_000),
-            sc_track("Vocals from Death Grips- 'No Love Deep Web'", "Hashman", "hash", 388),
+            sc_track(
+                "Vocals from Death Grips- 'No Love Deep Web'",
+                "Hashman",
+                "hash",
+                388,
+            ),
             bc_album("NO LOVE DEEP WEB", "Death Grips", "deathgrips"),
             ytm_album("No Love Deep Web", "Death Grips", "MPRE_nldw"),
             mb_album("NO LOVE DEEP WEB", "Death Grips", "mbid-nldw"),
@@ -248,8 +253,18 @@ fn simulation_screenshot_regressions_must_all_pass() {
         vec![
             bc_album("The Doors", "Albums But Two Minutes", "abtm"),
             bc_track("The Doors", "Albums But Two Minutes", "abtm-t"),
-            ytm_track("Hello, I Love You (New Stereo Mix)", "The Doors", "h1", 25_000_000),
-            ytm_track("Break on Through (To the Other Side)", "The Doors", "b1", 90_000_000),
+            ytm_track(
+                "Hello, I Love You (New Stereo Mix)",
+                "The Doors",
+                "h1",
+                25_000_000,
+            ),
+            ytm_track(
+                "Break on Through (To the Other Side)",
+                "The Doors",
+                "b1",
+                90_000_000,
+            ),
             ytm_album("The Doors", "The Doors", "MPRE_doors"),
             mb_album("The Doors", "The Doors", "mbid-doors"),
         ],
@@ -268,8 +283,18 @@ fn simulation_screenshot_regressions_must_all_pass() {
                 "Jason Voorhees",
                 "jason",
             ),
-            ytm_track("People Are Strange (Live at The Matrix)", "The Doors", "pas-live", 1_000_000),
-            ytm_track("Strange (Mortisville Remix)", "The Doors", "s-remix", 50_000),
+            ytm_track(
+                "People Are Strange (Live at The Matrix)",
+                "The Doors",
+                "pas-live",
+                1_000_000,
+            ),
+            ytm_track(
+                "Strange (Mortisville Remix)",
+                "The Doors",
+                "s-remix",
+                50_000,
+            ),
             ytm_album("Strange Days", "The Doors", "MPRE_sd"),
             mb_album("Strange Days", "The Doors", "mbid-sd"),
         ],
@@ -303,73 +328,447 @@ fn simulation_80_plus_real_world_searches() {
     // Each scenario automatically pits the official release against realistic SoundCloud/Bandcamp junk,
     // bootlegs, remixes, covers, and unrelated hits!
     let album_scenarios: Vec<(&str, &str, &str, &str, SearchSuggestion)> = vec![
-        ("daft-punk-discovery", "daft punk discovery", "discovery", "daft punk", mb_album("Discovery", "Daft Punk", "mb1")),
-        ("daft-punk-ram", "daft punk random access memories", "random access memories", "daft punk", ytm_album("Random Access Memories", "Daft Punk", "yt2")),
-        ("daft-punk-homework", "daft punk homework", "homework", "daft punk", mb_album("Homework", "Daft Punk", "mb3")),
-        ("radiohead-in-rainbows", "radiohead in rainbows", "in rainbows", "radiohead", mb_album("In Rainbows", "Radiohead", "mb4")),
-        ("radiohead-ok-computer", "radiohead ok computer", "ok computer", "radiohead", ytm_album("OK Computer", "Radiohead", "yt5")),
-        ("radiohead-kid-a", "radiohead kid a", "kid a", "radiohead", mb_album("Kid A", "Radiohead", "mb6")),
-        ("aphex-drukqs", "aphex twin drukqs", "drukqs", "aphex twin", mb_album("Drukqs", "Aphex Twin", "mb7")),
-        ("aphex-saw-85", "aphex twin selected ambient works", "selected ambient works", "aphex twin", ytm_album("Selected Ambient Works 85-92", "Aphex Twin", "yt8")),
-        ("aphex-rdj", "aphex twin richard d james album", "richard d james album", "aphex twin", mb_album("Richard D. James Album", "Aphex Twin", "mb9")),
-        ("pink-floyd-dsotm", "pink floyd dark side of the moon", "dark side of the moon", "pink floyd", ytm_album("The Dark Side of the Moon", "Pink Floyd", "yt10")),
-        ("pink-floyd-wywh", "pink floyd wish you were here", "wish you were here", "pink floyd", mb_album("Wish You Were Here", "Pink Floyd", "mb11")),
-        ("pink-floyd-animals", "pink floyd animals", "animals", "pink floyd", mb_album("Animals", "Pink Floyd", "mb12")),
-        ("nirvana-nevermind", "nirvana nevermind", "nevermind", "nirvana", ytm_album("Nevermind", "Nirvana", "yt13")),
-        ("nirvana-in-utero", "nirvana in utero", "in utero", "nirvana", mb_album("In Utero", "Nirvana", "mb14")),
-        ("kendrick-gkmc", "kendrick lamar good kid maad city", "good kid", "kendrick lamar", ytm_album("good kid, m.A.A.d city", "Kendrick Lamar", "yt15")),
-        ("kendrick-tpab", "kendrick lamar to pimp a butterfly", "to pimp a butterfly", "kendrick lamar", mb_album("To Pimp a Butterfly", "Kendrick Lamar", "mb16")),
-        ("kanye-mbdtf", "kanye west my beautiful dark twisted fantasy", "my beautiful dark twisted fantasy", "kanye west", ytm_album("My Beautiful Dark Twisted Fantasy", "Kanye West", "yt17")),
-        ("kanye-yeezus", "kanye west yeezus", "yeezus", "kanye west", mb_album("Yeezus", "Kanye West", "mb18")),
-        ("tyler-igor", "tyler the creator igor", "igor", "tyler the creator", mb_album("IGOR", "Tyler, The Creator", "mb19")),
-        ("tyler-flower-boy", "tyler the creator flower boy", "flower boy", "tyler the creator", ytm_album("Flower Boy", "Tyler, The Creator", "yt20")),
-        ("frank-ocean-blonde", "frank ocean blonde", "blonde", "frank ocean", mb_album("Blonde", "Frank Ocean", "mb21")),
-        ("frank-channel-orange", "frank ocean channel orange", "channel orange", "frank ocean", ytm_album("channel ORANGE", "Frank Ocean", "yt22")),
-        ("mf-doom-madvillainy", "madvillain madvillainy", "madvillainy", "madvillain", mb_album("Madvillainy", "Madvillain", "mb23")),
-        ("mf-doom-mm-food", "mf doom mm food", "mm food", "mf doom", ytm_album("MM..FOOD", "MF DOOM", "yt24")),
-        ("tame-impala-currents", "tame impala currents", "currents", "tame impala", mb_album("Currents", "Tame Impala", "mb25")),
-        ("tame-impala-lonerism", "tame impala lonerism", "lonerism", "tame impala", ytm_album("Lonerism", "Tame Impala", "yt26")),
-        ("bjork-post", "bjork post", "post", "bjork", mb_album("Post", "Björk", "mb27")),
-        ("bjork-homogenic", "bjork homogenic", "homogenic", "bjork", ytm_album("Homogenic", "Björk", "yt28")),
-        ("gorillaz-demon-days", "gorillaz demon days", "demon days", "gorillaz", mb_album("Demon Days", "Gorillaz", "mb29")),
-        ("gorillaz-plastic-beach", "gorillaz plastic beach", "plastic beach", "gorillaz", ytm_album("Plastic Beach", "Gorillaz", "yt30")),
-        ("sigur-ros-agaetis", "sigur ros agaetis byrjun", "agaetis byrjun", "sigur ros", mb_album("Ágætis byrjun", "Sigur Rós", "mb31")),
-        ("boc-geogaddi", "boards of canada geogaddi", "geogaddi", "boards of canada", mb_album("Geogaddi", "Boards of Canada", "mb32")),
-        ("boc-music-has-the-right", "boards of canada music has the right to children", "music has the right to children", "boards of canada", ytm_album("Music Has the Right to Children", "Boards of Canada", "yt33")),
-        ("mbv-loveless", "my bloody valentine loveless", "loveless", "my bloody valentine", mb_album("loveless", "my bloody valentine", "mb34")),
-        ("nmh-aeroplane", "neutral milk hotel in the aeroplane over the sea", "in the aeroplane over the sea", "neutral milk hotel", mb_album("In the Aeroplane Over the Sea", "Neutral Milk Hotel", "mb35")),
-        ("miles-kind-of-blue", "miles davis kind of blue", "kind of blue", "miles davis", ytm_album("Kind of Blue", "Miles Davis", "yt36")),
-        ("coltrane-love-supreme", "john coltrane a love supreme", "a love supreme", "john coltrane", mb_album("A Love Supreme", "John Coltrane", "mb37")),
-        ("bowie-ziggy", "david bowie ziggy stardust", "ziggy stardust", "david bowie", mb_album("The Rise and Fall of Ziggy Stardust and the Spiders from Mars", "David Bowie", "mb38")),
-        ("acdc-back-in-black", "ac dc back in black", "back in black", "ac dc", ytm_album("Back in Black", "AC/DC", "yt39")),
-        ("gnr-appetite", "guns n roses appetite for destruction", "appetite for destruction", "guns n roses", mb_album("Appetite for Destruction", "Guns N' Roses", "mb40")),
-        ("metallica-puppets", "metallica master of puppets", "master of puppets", "metallica", mb_album("Master of Puppets", "Metallica", "mb41")),
-        ("metallica-black-alias", "metallica black album", "metallica", "metallica", mb_album("Metallica", "Metallica", "mb42")),
-        ("weezer-blue-alias", "weezer blue album", "weezer", "weezer", ytm_album("Weezer", "Weezer", "yt43")),
+        (
+            "daft-punk-discovery",
+            "daft punk discovery",
+            "discovery",
+            "daft punk",
+            mb_album("Discovery", "Daft Punk", "mb1"),
+        ),
+        (
+            "daft-punk-ram",
+            "daft punk random access memories",
+            "random access memories",
+            "daft punk",
+            ytm_album("Random Access Memories", "Daft Punk", "yt2"),
+        ),
+        (
+            "daft-punk-homework",
+            "daft punk homework",
+            "homework",
+            "daft punk",
+            mb_album("Homework", "Daft Punk", "mb3"),
+        ),
+        (
+            "radiohead-in-rainbows",
+            "radiohead in rainbows",
+            "in rainbows",
+            "radiohead",
+            mb_album("In Rainbows", "Radiohead", "mb4"),
+        ),
+        (
+            "radiohead-ok-computer",
+            "radiohead ok computer",
+            "ok computer",
+            "radiohead",
+            ytm_album("OK Computer", "Radiohead", "yt5"),
+        ),
+        (
+            "radiohead-kid-a",
+            "radiohead kid a",
+            "kid a",
+            "radiohead",
+            mb_album("Kid A", "Radiohead", "mb6"),
+        ),
+        (
+            "aphex-drukqs",
+            "aphex twin drukqs",
+            "drukqs",
+            "aphex twin",
+            mb_album("Drukqs", "Aphex Twin", "mb7"),
+        ),
+        (
+            "aphex-saw-85",
+            "aphex twin selected ambient works",
+            "selected ambient works",
+            "aphex twin",
+            ytm_album("Selected Ambient Works 85-92", "Aphex Twin", "yt8"),
+        ),
+        (
+            "aphex-rdj",
+            "aphex twin richard d james album",
+            "richard d james album",
+            "aphex twin",
+            mb_album("Richard D. James Album", "Aphex Twin", "mb9"),
+        ),
+        (
+            "pink-floyd-dsotm",
+            "pink floyd dark side of the moon",
+            "dark side of the moon",
+            "pink floyd",
+            ytm_album("The Dark Side of the Moon", "Pink Floyd", "yt10"),
+        ),
+        (
+            "pink-floyd-wywh",
+            "pink floyd wish you were here",
+            "wish you were here",
+            "pink floyd",
+            mb_album("Wish You Were Here", "Pink Floyd", "mb11"),
+        ),
+        (
+            "pink-floyd-animals",
+            "pink floyd animals",
+            "animals",
+            "pink floyd",
+            mb_album("Animals", "Pink Floyd", "mb12"),
+        ),
+        (
+            "nirvana-nevermind",
+            "nirvana nevermind",
+            "nevermind",
+            "nirvana",
+            ytm_album("Nevermind", "Nirvana", "yt13"),
+        ),
+        (
+            "nirvana-in-utero",
+            "nirvana in utero",
+            "in utero",
+            "nirvana",
+            mb_album("In Utero", "Nirvana", "mb14"),
+        ),
+        (
+            "kendrick-gkmc",
+            "kendrick lamar good kid maad city",
+            "good kid",
+            "kendrick lamar",
+            ytm_album("good kid, m.A.A.d city", "Kendrick Lamar", "yt15"),
+        ),
+        (
+            "kendrick-tpab",
+            "kendrick lamar to pimp a butterfly",
+            "to pimp a butterfly",
+            "kendrick lamar",
+            mb_album("To Pimp a Butterfly", "Kendrick Lamar", "mb16"),
+        ),
+        (
+            "kanye-mbdtf",
+            "kanye west my beautiful dark twisted fantasy",
+            "my beautiful dark twisted fantasy",
+            "kanye west",
+            ytm_album("My Beautiful Dark Twisted Fantasy", "Kanye West", "yt17"),
+        ),
+        (
+            "kanye-yeezus",
+            "kanye west yeezus",
+            "yeezus",
+            "kanye west",
+            mb_album("Yeezus", "Kanye West", "mb18"),
+        ),
+        (
+            "tyler-igor",
+            "tyler the creator igor",
+            "igor",
+            "tyler the creator",
+            mb_album("IGOR", "Tyler, The Creator", "mb19"),
+        ),
+        (
+            "tyler-flower-boy",
+            "tyler the creator flower boy",
+            "flower boy",
+            "tyler the creator",
+            ytm_album("Flower Boy", "Tyler, The Creator", "yt20"),
+        ),
+        (
+            "frank-ocean-blonde",
+            "frank ocean blonde",
+            "blonde",
+            "frank ocean",
+            mb_album("Blonde", "Frank Ocean", "mb21"),
+        ),
+        (
+            "frank-channel-orange",
+            "frank ocean channel orange",
+            "channel orange",
+            "frank ocean",
+            ytm_album("channel ORANGE", "Frank Ocean", "yt22"),
+        ),
+        (
+            "mf-doom-madvillainy",
+            "madvillain madvillainy",
+            "madvillainy",
+            "madvillain",
+            mb_album("Madvillainy", "Madvillain", "mb23"),
+        ),
+        (
+            "mf-doom-mm-food",
+            "mf doom mm food",
+            "mm food",
+            "mf doom",
+            ytm_album("MM..FOOD", "MF DOOM", "yt24"),
+        ),
+        (
+            "tame-impala-currents",
+            "tame impala currents",
+            "currents",
+            "tame impala",
+            mb_album("Currents", "Tame Impala", "mb25"),
+        ),
+        (
+            "tame-impala-lonerism",
+            "tame impala lonerism",
+            "lonerism",
+            "tame impala",
+            ytm_album("Lonerism", "Tame Impala", "yt26"),
+        ),
+        (
+            "bjork-post",
+            "bjork post",
+            "post",
+            "bjork",
+            mb_album("Post", "Björk", "mb27"),
+        ),
+        (
+            "bjork-homogenic",
+            "bjork homogenic",
+            "homogenic",
+            "bjork",
+            ytm_album("Homogenic", "Björk", "yt28"),
+        ),
+        (
+            "gorillaz-demon-days",
+            "gorillaz demon days",
+            "demon days",
+            "gorillaz",
+            mb_album("Demon Days", "Gorillaz", "mb29"),
+        ),
+        (
+            "gorillaz-plastic-beach",
+            "gorillaz plastic beach",
+            "plastic beach",
+            "gorillaz",
+            ytm_album("Plastic Beach", "Gorillaz", "yt30"),
+        ),
+        (
+            "sigur-ros-agaetis",
+            "sigur ros agaetis byrjun",
+            "agaetis byrjun",
+            "sigur ros",
+            mb_album("Ágætis byrjun", "Sigur Rós", "mb31"),
+        ),
+        (
+            "boc-geogaddi",
+            "boards of canada geogaddi",
+            "geogaddi",
+            "boards of canada",
+            mb_album("Geogaddi", "Boards of Canada", "mb32"),
+        ),
+        (
+            "boc-music-has-the-right",
+            "boards of canada music has the right to children",
+            "music has the right to children",
+            "boards of canada",
+            ytm_album(
+                "Music Has the Right to Children",
+                "Boards of Canada",
+                "yt33",
+            ),
+        ),
+        (
+            "mbv-loveless",
+            "my bloody valentine loveless",
+            "loveless",
+            "my bloody valentine",
+            mb_album("loveless", "my bloody valentine", "mb34"),
+        ),
+        (
+            "nmh-aeroplane",
+            "neutral milk hotel in the aeroplane over the sea",
+            "in the aeroplane over the sea",
+            "neutral milk hotel",
+            mb_album(
+                "In the Aeroplane Over the Sea",
+                "Neutral Milk Hotel",
+                "mb35",
+            ),
+        ),
+        (
+            "miles-kind-of-blue",
+            "miles davis kind of blue",
+            "kind of blue",
+            "miles davis",
+            ytm_album("Kind of Blue", "Miles Davis", "yt36"),
+        ),
+        (
+            "coltrane-love-supreme",
+            "john coltrane a love supreme",
+            "a love supreme",
+            "john coltrane",
+            mb_album("A Love Supreme", "John Coltrane", "mb37"),
+        ),
+        (
+            "bowie-ziggy",
+            "david bowie ziggy stardust",
+            "ziggy stardust",
+            "david bowie",
+            mb_album(
+                "The Rise and Fall of Ziggy Stardust and the Spiders from Mars",
+                "David Bowie",
+                "mb38",
+            ),
+        ),
+        (
+            "acdc-back-in-black",
+            "ac dc back in black",
+            "back in black",
+            "ac dc",
+            ytm_album("Back in Black", "AC/DC", "yt39"),
+        ),
+        (
+            "gnr-appetite",
+            "guns n roses appetite for destruction",
+            "appetite for destruction",
+            "guns n roses",
+            mb_album("Appetite for Destruction", "Guns N' Roses", "mb40"),
+        ),
+        (
+            "metallica-puppets",
+            "metallica master of puppets",
+            "master of puppets",
+            "metallica",
+            mb_album("Master of Puppets", "Metallica", "mb41"),
+        ),
+        (
+            "metallica-black-alias",
+            "metallica black album",
+            "metallica",
+            "metallica",
+            mb_album("Metallica", "Metallica", "mb42"),
+        ),
+        (
+            "weezer-blue-alias",
+            "weezer blue album",
+            "weezer",
+            "weezer",
+            ytm_album("Weezer", "Weezer", "yt43"),
+        ),
         // Intent-modified album queries
-        ("intent-dg-tms", "death grips the money store album", "the money store", "death grips", mb_album("The Money Store", "Death Grips", "mb44")),
-        ("intent-dg-bp", "death grips bottomless pit albums", "bottomless pit", "death grips", ytm_album("Bottomless Pit", "Death Grips", "yt45")),
-        ("intent-radiohead-ep", "radiohead in rainbows discography", "in rainbows", "radiohead", mb_album("In Rainbows", "Radiohead", "mb46")),
+        (
+            "intent-dg-tms",
+            "death grips the money store album",
+            "the money store",
+            "death grips",
+            mb_album("The Money Store", "Death Grips", "mb44"),
+        ),
+        (
+            "intent-dg-bp",
+            "death grips bottomless pit albums",
+            "bottomless pit",
+            "death grips",
+            ytm_album("Bottomless Pit", "Death Grips", "yt45"),
+        ),
+        (
+            "intent-radiohead-ep",
+            "radiohead in rainbows discography",
+            "in rainbows",
+            "radiohead",
+            mb_album("In Rainbows", "Radiohead", "mb46"),
+        ),
         // Reversed order (<album> <artist>)
-        ("reversed-in-rainbows", "in rainbows radiohead", "in rainbows", "radiohead", mb_album("In Rainbows", "Radiohead", "mb47")),
-        ("reversed-discovery", "discovery daft punk", "discovery", "daft punk", ytm_album("Discovery", "Daft Punk", "yt48")),
-        ("reversed-madvillainy", "madvillainy madvillain", "madvillainy", "madvillain", mb_album("Madvillainy", "Madvillain", "mb49")),
+        (
+            "reversed-in-rainbows",
+            "in rainbows radiohead",
+            "in rainbows",
+            "radiohead",
+            mb_album("In Rainbows", "Radiohead", "mb47"),
+        ),
+        (
+            "reversed-discovery",
+            "discovery daft punk",
+            "discovery",
+            "daft punk",
+            ytm_album("Discovery", "Daft Punk", "yt48"),
+        ),
+        (
+            "reversed-madvillainy",
+            "madvillainy madvillain",
+            "madvillainy",
+            "madvillain",
+            mb_album("Madvillainy", "Madvillain", "mb49"),
+        ),
         // Prefix / partial album titles
-        ("partial-dg-money", "death grips money", "the money store", "death grips", mb_album("The Money Store", "Death Grips", "mb50")),
-        ("partial-pink-floyd-dark", "pink floyd dark side", "dark side of the moon", "pink floyd", ytm_album("The Dark Side of the Moon", "Pink Floyd", "yt51")),
+        (
+            "partial-dg-money",
+            "death grips money",
+            "the money store",
+            "death grips",
+            mb_album("The Money Store", "Death Grips", "mb50"),
+        ),
+        (
+            "partial-pink-floyd-dark",
+            "pink floyd dark side",
+            "dark side of the moon",
+            "pink floyd",
+            ytm_album("The Dark Side of the Moon", "Pink Floyd", "yt51"),
+        ),
         // Niche / underground Bandcamp & experimental artists
-        ("niche-glass-beach", "glass beach plastic death", "plastic death", "glass beach", bc_album("plastic death", "glass beach", "glassbeach")),
-        ("niche-panchiko", "panchiko deathmetal", "deathmetal", "panchiko", bc_album("D>E>A>T>H>M>E>T>A>L", "Panchiko", "panchiko")),
-        ("niche-sweet-trip", "sweet trip velocity design comfort", "velocity design comfort", "sweet trip", mb_album("velocity : design : comfort", "Sweet Trip", "mb54")),
-        ("niche-fishmans", "fishmans long season", "long season", "fishmans", mb_album("LONG SEASON", "Fishmans", "mb55")),
-        ("niche-mid-air-thief", "mid air thief crumbling", "crumbling", "mid air thief", bc_album("Crumbling", "Mid-Air Thief", "midairthief")),
-        ("niche-weatherday", "weatherday come in", "come in", "weatherday", bc_album("Come In", "Weatherday", "weatherday")),
-        ("niche-machine-girl", "machine girl wlfgrl", "wlfgrl", "machine girl", bc_album("WLFGRL", "Machine Girl", "machinegirl")),
-        ("niche-sewerslvt", "sewerslvt draining love story", "draining love story", "sewerslvt", bc_album("Draining Love Story", "Sewerslvt", "sewerslvt")),
-        ("niche-boris", "boris feedbacker", "feedbacker", "boris", mb_album("Boris at Last -Feedbacker-", "Boris", "mb60")),
+        (
+            "niche-glass-beach",
+            "glass beach plastic death",
+            "plastic death",
+            "glass beach",
+            bc_album("plastic death", "glass beach", "glassbeach"),
+        ),
+        (
+            "niche-panchiko",
+            "panchiko deathmetal",
+            "deathmetal",
+            "panchiko",
+            bc_album("D>E>A>T>H>M>E>T>A>L", "Panchiko", "panchiko"),
+        ),
+        (
+            "niche-sweet-trip",
+            "sweet trip velocity design comfort",
+            "velocity design comfort",
+            "sweet trip",
+            mb_album("velocity : design : comfort", "Sweet Trip", "mb54"),
+        ),
+        (
+            "niche-fishmans",
+            "fishmans long season",
+            "long season",
+            "fishmans",
+            mb_album("LONG SEASON", "Fishmans", "mb55"),
+        ),
+        (
+            "niche-mid-air-thief",
+            "mid air thief crumbling",
+            "crumbling",
+            "mid air thief",
+            bc_album("Crumbling", "Mid-Air Thief", "midairthief"),
+        ),
+        (
+            "niche-weatherday",
+            "weatherday come in",
+            "come in",
+            "weatherday",
+            bc_album("Come In", "Weatherday", "weatherday"),
+        ),
+        (
+            "niche-machine-girl",
+            "machine girl wlfgrl",
+            "wlfgrl",
+            "machine girl",
+            bc_album("WLFGRL", "Machine Girl", "machinegirl"),
+        ),
+        (
+            "niche-sewerslvt",
+            "sewerslvt draining love story",
+            "draining love story",
+            "sewerslvt",
+            bc_album("Draining Love Story", "Sewerslvt", "sewerslvt"),
+        ),
+        (
+            "niche-boris",
+            "boris feedbacker",
+            "feedbacker",
+            "boris",
+            mb_album("Boris at Last -Feedbacker-", "Boris", "mb60"),
+        ),
     ];
 
-    for (idx, (scenario, query, exp_title, exp_artist, official)) in album_scenarios.into_iter().enumerate() {
+    for (idx, (scenario, query, exp_title, exp_artist, official)) in
+        album_scenarios.into_iter().enumerate()
+    {
         let mut pool = vec![
             // Bootleg uploader cramming artist + album in title with separator
             bc_album(
@@ -404,34 +803,122 @@ fn simulation_80_plus_real_world_searches() {
         ];
         // Shuffle worst-first order to prove ranking never depends on arrival order
         pool.reverse();
-        assert_top_match(scenario, query, pool, ItemType::Album, exp_title, exp_artist);
+        assert_top_match(
+            scenario,
+            query,
+            pool,
+            ItemType::Album,
+            exp_title,
+            exp_artist,
+        );
     }
 
     // Track-focused queries (12 scenarios)
     let track_scenarios = vec![
-        ("track-one-more-time", "daft punk one more time", "one more time", "daft punk"),
-        ("track-around-the-world", "daft punk around the world", "around the world", "daft punk"),
-        ("track-roygbiv", "boards of canada roygbiv", "roygbiv", "boards of canada"),
-        ("track-avril-14", "aphex twin avril 14th", "avril 14th", "aphex twin"),
-        ("track-weird-fishes", "radiohead weird fishes", "weird fishes", "radiohead"),
-        ("track-no-love", "death grips no love", "no love", "death grips"),
-        ("track-hacker", "death grips hacker", "hacker", "death grips"),
-        ("track-people-strange", "the doors people are strange", "people are strange", "the doors"),
-        ("track-riders-storm", "the doors riders on the storm", "riders on the storm", "the doors"),
+        (
+            "track-one-more-time",
+            "daft punk one more time",
+            "one more time",
+            "daft punk",
+        ),
+        (
+            "track-around-the-world",
+            "daft punk around the world",
+            "around the world",
+            "daft punk",
+        ),
+        (
+            "track-roygbiv",
+            "boards of canada roygbiv",
+            "roygbiv",
+            "boards of canada",
+        ),
+        (
+            "track-avril-14",
+            "aphex twin avril 14th",
+            "avril 14th",
+            "aphex twin",
+        ),
+        (
+            "track-weird-fishes",
+            "radiohead weird fishes",
+            "weird fishes",
+            "radiohead",
+        ),
+        (
+            "track-no-love",
+            "death grips no love",
+            "no love",
+            "death grips",
+        ),
+        (
+            "track-hacker",
+            "death grips hacker",
+            "hacker",
+            "death grips",
+        ),
+        (
+            "track-people-strange",
+            "the doors people are strange",
+            "people are strange",
+            "the doors",
+        ),
+        (
+            "track-riders-storm",
+            "the doors riders on the storm",
+            "riders on the storm",
+            "the doors",
+        ),
         ("track-time", "pink floyd time", "time", "pink floyd"),
-        ("track-let-it-happen", "tame impala let it happen", "let it happen", "tame impala"),
-        ("track-niggas-paris", "kendrick lamar swimming pools", "swimming pools", "kendrick lamar"),
+        (
+            "track-let-it-happen",
+            "tame impala let it happen",
+            "let it happen",
+            "tame impala",
+        ),
+        (
+            "track-niggas-paris",
+            "kendrick lamar swimming pools",
+            "swimming pools",
+            "kendrick lamar",
+        ),
     ];
     for (idx, (scenario, query, exp_title, exp_artist)) in track_scenarios.into_iter().enumerate() {
         let pool = vec![
-            sc_track(&format!("{exp_artist} - {exp_title} (Slowed + Reverb)"), "RandomUploader", &format!("su{idx}"), 999),
-            bc_track(&format!("{exp_title} Piano Cover"), "CoverArtist", &format!("bc{idx}")),
-            ytm_track(&format!("{exp_title} (Mortis Remix)"), exp_artist, &format!("rmx{idx}"), 5_000),
-            ytm_track(&format!("{exp_title} (Live)"), exp_artist, &format!("liv{idx}"), 200_000),
+            sc_track(
+                &format!("{exp_artist} - {exp_title} (Slowed + Reverb)"),
+                "RandomUploader",
+                &format!("su{idx}"),
+                999,
+            ),
+            bc_track(
+                &format!("{exp_title} Piano Cover"),
+                "CoverArtist",
+                &format!("bc{idx}"),
+            ),
+            ytm_track(
+                &format!("{exp_title} (Mortis Remix)"),
+                exp_artist,
+                &format!("rmx{idx}"),
+                5_000,
+            ),
+            ytm_track(
+                &format!("{exp_title} (Live)"),
+                exp_artist,
+                &format!("liv{idx}"),
+                200_000,
+            ),
             ytm_artist(exp_artist, &format!("art{idx}"), 1_000_000),
             ytm_track(exp_title, exp_artist, &format!("off{idx}"), 25_000_000),
         ];
-        assert_top_match(scenario, query, pool, ItemType::Track, exp_title, exp_artist);
+        assert_top_match(
+            scenario,
+            query,
+            pool,
+            ItemType::Track,
+            exp_title,
+            exp_artist,
+        );
     }
 
     // Artist-only queries (8 scenarios)
@@ -447,8 +934,17 @@ fn simulation_80_plus_real_world_searches() {
     ];
     for (idx, (scenario, query, exp_artist)) in artist_scenarios.into_iter().enumerate() {
         let pool = vec![
-            ytm_track(&format!("{exp_artist} Type Beat"), "Producer99", &format!("tb{idx}"), 10_000_000),
-            bc_album(&format!("{exp_artist} Tribute"), "Tribute Band", &format!("trb{idx}")),
+            ytm_track(
+                &format!("{exp_artist} Type Beat"),
+                "Producer99",
+                &format!("tb{idx}"),
+                10_000_000,
+            ),
+            bc_album(
+                &format!("{exp_artist} Tribute"),
+                "Tribute Band",
+                &format!("trb{idx}"),
+            ),
             ytm_track("Biggest Hit", exp_artist, &format!("bh{idx}"), 50_000_000),
             ytm_artist(exp_artist, &format!("ar{idx}"), 10_000_000),
         ];
@@ -481,8 +977,9 @@ fn simulation_full_search_keeps_canonical_copies_synced_and_merges_yt_albums() {
     });
     let mb = vec![mb_album("NO LOVE DEEP WEB", "Death Grips", "mbid-nldw")];
 
-    let page = assemble_with_canonical("death grips no love deep web", Some(yt), Some(bc), None, mb)
-        .expect("page should assemble");
+    let page =
+        assemble_with_canonical("death grips no love deep web", Some(yt), Some(bc), None, mb)
+            .expect("page should assemble");
 
     assert_eq!(page.items.len(), 1);
     assert_eq!(page.items[0].item_url_path, "canonical:mbid-nldw");
@@ -610,7 +1107,11 @@ fn regression_morrison_hotel_beats_bandcamp_homonym_band() {
 fn regression_aphex_twin_and_doors_albums_crush_parody_uploads() {
     let raw = vec![
         bc_track("aphex twin does dubstep", "aphex twin", "troll1"),
-        bc_track("Aphex Twin - Alberto Balsalm piano cover", "Aphex Twin", "cover1"),
+        bc_track(
+            "Aphex Twin - Alberto Balsalm piano cover",
+            "Aphex Twin",
+            "cover1",
+        ),
         bc_album("aphex twin is back baybe", "aphex twin", "troll2"),
         ytm_track("Alberto Balsalm", "Aphex Twin", "yt_alb", 5_000_000),
         SearchSuggestion {
@@ -648,7 +1149,10 @@ fn regression_aphex_twin_and_doors_albums_crush_parody_uploads() {
         .iter()
         .position(|i| i.name == "aphex twin is back baybe")
         .unwrap();
-    assert!(drukqs_idx < troll_idx, "Drukqs must rank above parody album");
+    assert!(
+        drukqs_idx < troll_idx,
+        "Drukqs must rank above parody album"
+    );
     assert!(drukqs.item_url_path.starts_with("canonical:"));
     assert!(
         !troll_album.item_url_path.starts_with("canonical:"),
@@ -726,7 +1230,11 @@ async fn live_search_smoke_test_against_real_providers() {
     }
     // (query, expected_top, expected_substring)
     let queries = [
-        ("death grips no love deep web", TopKind::Album, "no love deep web"),
+        (
+            "death grips no love deep web",
+            TopKind::Album,
+            "no love deep web",
+        ),
         ("morrison hotel", TopKind::Album, "morrison hotel"),
         ("aphex twin", TopKind::Artist, "aphex twin"),
         ("the doors albums", TopKind::Album, "the doors"),
@@ -735,7 +1243,11 @@ async fn live_search_smoke_test_against_real_providers() {
         ("daft punk discovery", TopKind::Album, "discovery"),
         ("radiohead in rainbows", TopKind::Album, "in rainbows"),
         ("aphex twin drukqs", TopKind::Album, "drukqs"),
-        ("pink floyd wish you were here", TopKind::TrackOrAlbum, "wish you were here"),
+        (
+            "pink floyd wish you were here",
+            TopKind::TrackOrAlbum,
+            "wish you were here",
+        ),
         ("nirvana nevermind", TopKind::Album, "nevermind"),
         ("tame impala currents", TopKind::Album, "currents"),
         ("plastic death", TopKind::Album, "plastic death"),
@@ -746,7 +1258,13 @@ async fn live_search_smoke_test_against_real_providers() {
             super::search_youtube_with_fallback(q),
             crate::platforms::bandcamp::search::search(q),
             crate::platforms::soundcloud::search::search(q),
-            super::fetch_canonical_album_suggestions(q, None, Platform::Youtube, 6, Duration::from_secs(4)),
+            super::fetch_canonical_album_suggestions(
+                q,
+                None,
+                Platform::Youtube,
+                6,
+                Duration::from_secs(4)
+            ),
         );
         let mut all = Vec::new();
         if let Ok(items) = yt {
@@ -777,12 +1295,16 @@ async fn live_search_smoke_test_against_real_providers() {
         match expected_top {
             TopKind::Artist => {
                 assert_eq!(
-                    top.item_type, ItemType::Artist,
+                    top.item_type,
+                    ItemType::Artist,
                     "live top wrong type for '{q}': got {:?} '{}' by '{}'",
-                    top.item_type, top.name, top.band_name
+                    top.item_type,
+                    top.name,
+                    top.band_name
                 );
                 assert!(
-                    ranked.iter().take(6).any(|i| i.item_type == ItemType::Album && normalize(&i.band_name).contains(exp_substr)),
+                    ranked.iter().take(6).any(|i| i.item_type == ItemType::Album
+                        && normalize(&i.band_name).contains(exp_substr)),
                     "expected official album by '{exp_substr}' in top 6 for '{q}'"
                 );
             }
@@ -793,20 +1315,25 @@ async fn live_search_smoke_test_against_real_providers() {
                     top.item_type
                 );
                 assert!(
-                    ranked.iter().take(5).any(|i| i.item_type == ItemType::Album && normalize(&i.name).contains(exp_substr)),
+                    ranked.iter().take(5).any(|i| i.item_type == ItemType::Album
+                        && normalize(&i.name).contains(exp_substr)),
                     "expected album '{exp_substr}' in top 5 for '{q}'"
                 );
             }
             TopKind::Album => {
                 assert_eq!(
-                    top.item_type, ItemType::Album,
+                    top.item_type,
+                    ItemType::Album,
                     "live top wrong type for '{q}': got {:?} '{}' by '{}'",
-                    top.item_type, top.name, top.band_name
+                    top.item_type,
+                    top.name,
+                    top.band_name
                 );
             }
         }
         assert!(
-            normalize(&top.name).contains(exp_substr) || normalize(&top.band_name).contains(exp_substr),
+            normalize(&top.name).contains(exp_substr)
+                || normalize(&top.band_name).contains(exp_substr),
             "live top mismatch for '{q}': got '{}' by '{}'",
             top.name,
             top.band_name

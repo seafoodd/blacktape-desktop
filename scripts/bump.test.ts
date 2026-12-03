@@ -24,6 +24,8 @@ describe("getNextVersion", () => {
   });
 
   it("throws on invalid version or release type", () => {
-    expect(() => getNextVersion("0.5.2", "invalid")).toThrow("Unknown version or release type");
+    expect(() => getNextVersion("0.5.2", "invalid")).toThrow(
+      "Unknown version or release type",
+    );
   });
 });

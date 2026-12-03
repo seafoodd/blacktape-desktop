@@ -108,7 +108,11 @@ where
     let mut instrumental: Option<LyricsSource> = None;
 
     // Phase 1: providers that can return timestamps. Synced wins immediately.
-    for p in Provider::PRIORITY.iter().copied().filter(|p| p.supports_synced()) {
+    for p in Provider::PRIORITY
+        .iter()
+        .copied()
+        .filter(|p| p.supports_synced())
+    {
         if let Ok(res) = fetch(p).await {
             if res.lyrics == INSTRUMENTAL_LYRICS {
                 instrumental.get_or_insert(res);
@@ -124,7 +128,11 @@ where
     }
 
     // Phase 2: plain-only providers.
-    for p in Provider::PRIORITY.iter().copied().filter(|p| !p.supports_synced()) {
+    for p in Provider::PRIORITY
+        .iter()
+        .copied()
+        .filter(|p| !p.supports_synced())
+    {
         if let Ok(res) = fetch(p).await {
             return Ok(res);
         }

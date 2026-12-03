@@ -22,10 +22,15 @@ import {
   uniqueWarnings,
   warningSource,
 } from "./searchResultsFormat.ts";
-import { ItemType, type DownloadProgress } from "@/shared/store/libraryStore.ts";
+import {
+  ItemType,
+  type DownloadProgress,
+} from "@/shared/store/libraryStore.ts";
 
-const download = (url: string, status: DownloadProgress["status"]): DownloadProgress =>
-  ({ url, status }) as DownloadProgress;
+const download = (
+  url: string,
+  status: DownloadProgress["status"],
+): DownloadProgress => ({ url, status }) as DownloadProgress;
 
 describe("warningSource", () => {
   it.each([
@@ -160,26 +165,40 @@ describe("platformLabel", () => {
 
 describe("downloadPercent", () => {
   it("rounds the overall percent", () => {
-    expect(downloadPercent({ overallPercent: 42.6, current: 0, total: 0 })).toBe(43);
+    expect(
+      downloadPercent({ overallPercent: 42.6, current: 0, total: 0 }),
+    ).toBe(43);
   });
 
   it("clamps the overall percent to 0..100", () => {
-    expect(downloadPercent({ overallPercent: 150, current: 0, total: 0 })).toBe(100);
-    expect(downloadPercent({ overallPercent: -5, current: 0, total: 0 })).toBe(0);
+    expect(downloadPercent({ overallPercent: 150, current: 0, total: 0 })).toBe(
+      100,
+    );
+    expect(downloadPercent({ overallPercent: -5, current: 0, total: 0 })).toBe(
+      0,
+    );
   });
 
   it("falls back to current/total when no overall percent is known", () => {
     expect(
-      downloadPercent({ overallPercent: undefined as unknown as number, current: 1, total: 4 }),
+      downloadPercent({
+        overallPercent: undefined as unknown as number,
+        current: 1,
+        total: 4,
+      }),
     ).toBe(25);
-    expect(
-      downloadPercent({ overallPercent: NaN, current: 1, total: 3 }),
-    ).toBe(33);
+    expect(downloadPercent({ overallPercent: NaN, current: 1, total: 3 })).toBe(
+      33,
+    );
   });
 
   it("is 0 while nothing is known", () => {
-    expect(downloadPercent({ overallPercent: 0, current: 5, total: 0 })).toBe(0);
-    expect(downloadPercent({ overallPercent: 0, current: 0, total: 4 })).toBe(0);
+    expect(downloadPercent({ overallPercent: 0, current: 5, total: 0 })).toBe(
+      0,
+    );
+    expect(downloadPercent({ overallPercent: 0, current: 0, total: 4 })).toBe(
+      0,
+    );
   });
 });
 
@@ -204,21 +223,33 @@ describe("buildDownloadMap", () => {
   });
 
   it("indexes downloads by url", () => {
-    const map = buildDownloadMap([download("a", "downloading"), download("b", "completed")]);
+    const map = buildDownloadMap([
+      download("a", "downloading"),
+      download("b", "completed"),
+    ]);
     expect(map.get("a")?.status).toBe("downloading");
     expect(map.get("b")?.status).toBe("completed");
     expect(map.get("c")).toBeUndefined();
   });
 
   it("prefers a busy download over a failed one for the same url, in either order", () => {
-    const a = buildDownloadMap([download("u", "failed"), download("u", "downloading")]);
+    const a = buildDownloadMap([
+      download("u", "failed"),
+      download("u", "downloading"),
+    ]);
     expect(a.get("u")?.status).toBe("downloading");
-    const b = buildDownloadMap([download("u", "downloading"), download("u", "failed")]);
+    const b = buildDownloadMap([
+      download("u", "downloading"),
+      download("u", "failed"),
+    ]);
     expect(b.get("u")?.status).toBe("downloading");
   });
 
   it("keeps the first download when none is busy", () => {
-    const map = buildDownloadMap([download("u", "failed"), download("u", "cancelled")]);
+    const map = buildDownloadMap([
+      download("u", "failed"),
+      download("u", "cancelled"),
+    ]);
     expect(map.get("u")?.status).toBe("failed");
   });
 });
@@ -230,7 +261,12 @@ describe("hasActiveFilters", () => {
 
   it("is false for whitespace-only text and empty ranges", () => {
     expect(
-      hasActiveFilters({ platform: "All", year: {}, durationSecs: {}, text: "   " }),
+      hasActiveFilters({
+        platform: "All",
+        year: {},
+        durationSecs: {},
+        text: "   ",
+      }),
     ).toBe(false);
   });
 
@@ -239,7 +275,9 @@ describe("hasActiveFilters", () => {
     expect(hasActiveFilters({ ...base, platform: "youtube" })).toBe(true);
     expect(hasActiveFilters({ ...base, year: { min: 2000 } })).toBe(true);
     expect(hasActiveFilters({ ...base, year: { max: 2010 } })).toBe(true);
-    expect(hasActiveFilters({ ...base, durationSecs: { max: 300 } })).toBe(true);
+    expect(hasActiveFilters({ ...base, durationSecs: { max: 300 } })).toBe(
+      true,
+    );
     expect(hasActiveFilters({ ...base, text: "x" })).toBe(true);
   });
 });
@@ -290,7 +328,9 @@ describe("formatPlays and formatSubscribers", () => {
 
 describe("formatAudience", () => {
   it("labels by kind and never guesses", () => {
-    expect(formatAudience(67_400_000, "monthly_audience")).toBe("67.4M monthly audience");
+    expect(formatAudience(67_400_000, "monthly_audience")).toBe(
+      "67.4M monthly audience",
+    );
     expect(formatAudience(1_700, "subscribers")).toBe("1,700 subscribers");
     expect(formatAudience(1_700, "followers")).toBe("1,700 followers");
     expect(formatAudience(2_500_000, "followers")).toBe("2.5M followers");

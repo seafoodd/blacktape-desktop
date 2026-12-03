@@ -71,7 +71,13 @@ mod tests {
 
     #[test]
     fn cover_dirs_skip_web_urls_relative_and_empty_paths() {
-        let dirs = cover_dirs(["https://f4.bcbits.com/img/a.jpg", "http://x/y.jpg", "cover.jpg", "", "Album/cover.jpg"]);
+        let dirs = cover_dirs([
+            "https://f4.bcbits.com/img/a.jpg",
+            "http://x/y.jpg",
+            "cover.jpg",
+            "",
+            "Album/cover.jpg",
+        ]);
         assert!(dirs.is_empty());
     }
 }

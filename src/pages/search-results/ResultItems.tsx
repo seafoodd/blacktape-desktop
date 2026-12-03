@@ -42,7 +42,10 @@ export const Cover = ({
       loading="lazy"
     />
   ) : (
-    <div className={clsx(className, styles.coverPlaceholder)} aria-hidden="true" />
+    <div
+      className={clsx(className, styles.coverPlaceholder)}
+      aria-hidden="true"
+    />
   );
 
 interface TrackRowProps {
@@ -54,7 +57,12 @@ interface TrackRowProps {
   compact?: boolean;
 }
 
-export const TrackRow = ({ item, list, progress, compact = false }: TrackRowProps) => {
+export const TrackRow = ({
+  item,
+  list,
+  progress,
+  compact = false,
+}: TrackRowProps) => {
   const subline = trackSubline(item.band_name, item.album_name);
   const albumItem = trackAlbumItem(item);
   const { openMenu } = useRemoteTrackMenu();
@@ -62,16 +70,26 @@ export const TrackRow = ({ item, list, progress, compact = false }: TrackRowProp
     <div
       className={styles.trackRow}
       onContextMenu={(e) =>
-        openMenu(e, searchItemToRemoteTrack(item), { list: list?.map(searchItemToRemoteTrack) })
+        openMenu(e, searchItemToRemoteTrack(item), {
+          list: list?.map(searchItemToRemoteTrack),
+        })
       }
     >
       <div className={styles.trackCoverBox}>
-        <Cover src={item.img} alt={item.name} className={styles.trackCover} size={44} />
+        <Cover
+          src={item.img}
+          alt={item.name}
+          className={styles.trackCover}
+          size={44}
+        />
         <StreamButton item={item} list={list} className={styles.trackPreview} />
       </div>
       <div className={styles.trackInfo}>
         <div className={styles.titleRow}>
-          <p className={clsx(styles.trackTitle, styles.ellipsis)} title={item.name}>
+          <p
+            className={clsx(styles.trackTitle, styles.ellipsis)}
+            title={item.name}
+          >
             {item.name}
           </p>
         </div>
@@ -98,8 +116,14 @@ export const TrackRow = ({ item, list, progress, compact = false }: TrackRowProp
         </p>
       </div>
       {/* Columns keep their width when the value is missing, so the rows line up. */}
-      <span className={styles.trackDuration}>{formatDurationCell(item.duration)}</span>
-      {!compact && <span className={styles.trackPlays}>{formatPlays(item.view_count) ?? ""}</span>}
+      <span className={styles.trackDuration}>
+        {formatDurationCell(item.duration)}
+      </span>
+      {!compact && (
+        <span className={styles.trackPlays}>
+          {formatPlays(item.view_count) ?? ""}
+        </span>
+      )}
       {!compact && (
         <span className={styles.badgeColumn}>
           <PlatformBadge platform={item.platform} />
@@ -117,7 +141,11 @@ interface AlbumCardProps {
   compact?: boolean;
 }
 
-export const AlbumCard = ({ item, progress, compact = false }: AlbumCardProps) => {
+export const AlbumCard = ({
+  item,
+  progress,
+  compact = false,
+}: AlbumCardProps) => {
   return (
     <article
       className={clsx(styles.card, styles.cardClickable)}
@@ -132,16 +160,27 @@ export const AlbumCard = ({ item, progress, compact = false }: AlbumCardProps) =
       }}
     >
       <div className={styles.coverWrap}>
-        <Cover src={item.img} alt={item.name} className={styles.cover} size={240} />
+        <Cover
+          src={item.img}
+          alt={item.name}
+          className={styles.cover}
+          size={240}
+        />
         {/* the library state (check / dashed check) sits in place of the download button */}
         <DownloadButton item={item} progress={progress} variant="overlay" />
       </div>
       <div className={styles.cardText}>
-        <p className={clsx(styles.cardTitle, styles.ellipsis)} title={item.name}>
+        <p
+          className={clsx(styles.cardTitle, styles.ellipsis)}
+          title={item.name}
+        >
           {item.name}
         </p>
         {!compact && (
-          <p className={clsx(styles.cardSub, styles.ellipsis)} title={item.band_name}>
+          <p
+            className={clsx(styles.cardSub, styles.ellipsis)}
+            title={item.band_name}
+          >
             {item.band_name}
           </p>
         )}
@@ -166,13 +205,23 @@ export const ArtistCard = ({ item }: { item: SearchSuggestion }) => {
   return (
     <article className={clsx(styles.card, styles.artistCard)}>
       <div className={clsx(styles.coverWrap, styles.coverRound)}>
-        <Cover src={item.img} alt={item.name} className={styles.cover} size={240} />
+        <Cover
+          src={item.img}
+          alt={item.name}
+          className={styles.cover}
+          size={240}
+        />
       </div>
       <div className={clsx(styles.cardText, styles.centered)}>
-        <p className={clsx(styles.cardTitle, styles.ellipsis)} title={item.name}>
+        <p
+          className={clsx(styles.cardTitle, styles.ellipsis)}
+          title={item.name}
+        >
           {item.name}
         </p>
-        {audience && <p className={clsx(styles.cardSub, styles.ellipsis)}>{audience}</p>}
+        {audience && (
+          <p className={clsx(styles.cardSub, styles.ellipsis)}>{audience}</p>
+        )}
         <PlatformBadge platform={item.platform} />
       </div>
     </article>
@@ -189,8 +238,20 @@ export const SectionSkeleton = ({ kind }: { kind: SearchKind }) => {
           <div key={i} className={styles.skeletonRow}>
             <div className={clsx(styles.skeleton, styles.skeletonCover)} />
             <div className={styles.skeletonTextCol}>
-              <div className={clsx(styles.skeleton, styles.skeletonLine, styles.skeletonLineLong)} />
-              <div className={clsx(styles.skeleton, styles.skeletonLine, styles.skeletonLineShort)} />
+              <div
+                className={clsx(
+                  styles.skeleton,
+                  styles.skeletonLine,
+                  styles.skeletonLineLong,
+                )}
+              />
+              <div
+                className={clsx(
+                  styles.skeleton,
+                  styles.skeletonLine,
+                  styles.skeletonLineShort,
+                )}
+              />
             </div>
           </div>
         ))}
@@ -199,13 +260,34 @@ export const SectionSkeleton = ({ kind }: { kind: SearchKind }) => {
   }
   const round = kind === ItemType.Artist;
   return (
-    <div className={round ? styles.artistGrid : styles.albumGrid} aria-hidden="true">
+    <div
+      className={round ? styles.artistGrid : styles.albumGrid}
+      aria-hidden="true"
+    >
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className={clsx(styles.card, round && styles.artistCard)}>
-          <div className={clsx(styles.skeleton, styles.coverWrap, round && styles.coverRound)} />
+          <div
+            className={clsx(
+              styles.skeleton,
+              styles.coverWrap,
+              round && styles.coverRound,
+            )}
+          />
           <div className={clsx(styles.cardText, round && styles.centered)}>
-            <div className={clsx(styles.skeleton, styles.skeletonLine, styles.skeletonLineLong)} />
-            <div className={clsx(styles.skeleton, styles.skeletonLine, styles.skeletonLineShort)} />
+            <div
+              className={clsx(
+                styles.skeleton,
+                styles.skeletonLine,
+                styles.skeletonLineLong,
+              )}
+            />
+            <div
+              className={clsx(
+                styles.skeleton,
+                styles.skeletonLine,
+                styles.skeletonLineShort,
+              )}
+            />
           </div>
         </div>
       ))}

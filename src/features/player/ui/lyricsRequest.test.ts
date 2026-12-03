@@ -44,22 +44,35 @@ describe("lyricsRequest for library songs", () => {
   });
 
   it("ignores the provider when not refetching", () => {
-    expect(lyricsRequest(librarySong(), "genius")).toEqual(["get_lyrics", { id: 5 }]);
+    expect(lyricsRequest(librarySong(), "genius")).toEqual([
+      "get_lyrics",
+      { id: 5 },
+    ]);
   });
 });
 
 describe("lyricsRequest for streamed songs", () => {
   it("looks the lyrics up by artist and title", () => {
     expect(
-      lyricsRequest(streamSong({ artists: ["A"], title: "T", album: "", duration_ms: 0 })),
+      lyricsRequest(
+        streamSong({ artists: ["A"], title: "T", album: "", duration_ms: 0 }),
+      ),
     ).toEqual([
       "get_stream_lyrics",
-      { artist: "A", title: "T", album: null, durationMs: null, provider: null },
+      {
+        artist: "A",
+        title: "T",
+        album: null,
+        durationMs: null,
+        provider: null,
+      },
     ]);
   });
 
   it("falls back to the album artist when there are no artists", () => {
-    const [command, args] = lyricsRequest(streamSong({ artists: [], album_artist: "AA" }));
+    const [command, args] = lyricsRequest(
+      streamSong({ artists: [], album_artist: "AA" }),
+    );
     expect(command).toBe("get_stream_lyrics");
     expect(args.artist).toBe("AA");
   });
@@ -67,12 +80,23 @@ describe("lyricsRequest for streamed songs", () => {
   it("passes the album, duration and provider through", () => {
     expect(
       lyricsRequest(
-        streamSong({ artists: ["A"], title: "T", album: "Al", duration_ms: 180_000 }),
+        streamSong({
+          artists: ["A"],
+          title: "T",
+          album: "Al",
+          duration_ms: 180_000,
+        }),
         "genius",
       ),
     ).toEqual([
       "get_stream_lyrics",
-      { artist: "A", title: "T", album: "Al", durationMs: 180_000, provider: "genius" },
+      {
+        artist: "A",
+        title: "T",
+        album: "Al",
+        durationMs: 180_000,
+        provider: "genius",
+      },
     ]);
   });
 });

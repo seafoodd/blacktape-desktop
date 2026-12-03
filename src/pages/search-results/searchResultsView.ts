@@ -2,7 +2,10 @@
  * Tab-dependent view rules of the search results page (which section shows, which filter applies to which kind).
  * Pure: the only runtime import is the `ItemType` enum.
  */
-import { ItemType, type SearchSuggestion } from "@/shared/store/libraryStore.ts";
+import {
+  ItemType,
+  type SearchSuggestion,
+} from "@/shared/store/libraryStore.ts";
 import type { SearchKind } from "@/shared/lib/search/searchFull.ts";
 import {
   applyFilters,

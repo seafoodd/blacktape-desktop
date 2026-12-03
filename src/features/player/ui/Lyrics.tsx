@@ -514,15 +514,17 @@ export const Lyrics = ({ className }: LyricsProps) => {
             ) : (
               "Unknown"
             )}
-            {hasWordTiming && source && providerName(source) === "Musixmatch" && (
-              <span
-                className={styles.sourceTag}
-                title="Rich Sync: Musixmatch provides the timing of every word, so each word lights up exactly when it is sung, instead of the whole line filling evenly."
-              >
-                <MdSync className={styles.sourceTagIcon} />
-                Rich Sync
-              </span>
-            )}
+            {hasWordTiming &&
+              source &&
+              providerName(source) === "Musixmatch" && (
+                <span
+                  className={styles.sourceTag}
+                  title="Rich Sync: Musixmatch provides the timing of every word, so each word lights up exactly when it is sung, instead of the whole line filling evenly."
+                >
+                  <MdSync className={styles.sourceTagIcon} />
+                  Rich Sync
+                </span>
+              )}
           </div>
 
           <div className={styles.lyricsWrapper}>
@@ -554,10 +556,13 @@ export const Lyrics = ({ className }: LyricsProps) => {
                     <span className={clsx(styles.lineText, styles.wordMode)}>
                       {line.words.map((word, wi, words) => {
                         const wordEnd =
-                          word.endMs ?? words[wi + 1]?.startMs ?? activeLineEndMs;
+                          word.endMs ??
+                          words[wi + 1]?.startMs ??
+                          activeLineEndMs;
                         // The last word must finish before the next line takes over.
                         const end =
-                          wi === words.length - 1 && activeLineEndMs > word.startMs
+                          wi === words.length - 1 &&
+                          activeLineEndMs > word.startMs
                             ? Math.min(wordEnd, activeLineEndMs)
                             : wordEnd;
                         return (

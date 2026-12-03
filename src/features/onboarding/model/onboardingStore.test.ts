@@ -31,7 +31,9 @@ describe("onboardingStore", () => {
   const store = new Map<string, string>();
   const mockStorage = {
     getItem: vi.fn((key: string) => store.get(key) ?? null),
-    setItem: vi.fn((key: string, value: string) => store.set(key, String(value))),
+    setItem: vi.fn((key: string, value: string) =>
+      store.set(key, String(value)),
+    ),
     removeItem: vi.fn((key: string) => store.delete(key)),
     clear: vi.fn(() => store.clear()),
     get length() {
@@ -43,8 +45,12 @@ describe("onboardingStore", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     fetchTabsMock.mockResolvedValue(undefined);
-    const { scanMusic, setTelemetryEnabled, setOnboardingCompleted, setDefaultDownloadQuality } =
-      await import("@/shared/lib/audio.ts");
+    const {
+      scanMusic,
+      setTelemetryEnabled,
+      setOnboardingCompleted,
+      setDefaultDownloadQuality,
+    } = await import("@/shared/lib/audio.ts");
     vi.mocked(scanMusic).mockResolvedValue([]);
     vi.mocked(setTelemetryEnabled).mockResolvedValue(undefined);
     vi.mocked(setOnboardingCompleted).mockResolvedValue(undefined);
@@ -83,9 +89,8 @@ describe("onboardingStore", () => {
   });
 
   it("finishes onboarding and persists settings", async () => {
-    const { setTelemetryEnabled, setOnboardingCompleted, scanMusic } = await import(
-      "@/shared/lib/audio.ts"
-    );
+    const { setTelemetryEnabled, setOnboardingCompleted, scanMusic } =
+      await import("@/shared/lib/audio.ts");
 
     useOnboardingStore.getState().setLibraryDir("/music/path");
     useOnboardingStore.getState().setTelemetryEnabled(true);
@@ -100,17 +105,26 @@ describe("onboardingStore", () => {
   });
 
   it("closes onboarding while the library scan is still pending", async () => {
-    const { scanMusic, setTelemetryEnabled, setDefaultDownloadQuality, setOnboardingCompleted } =
-      await import("@/shared/lib/audio.ts");
+    const {
+      scanMusic,
+      setTelemetryEnabled,
+      setDefaultDownloadQuality,
+      setOnboardingCompleted,
+    } = await import("@/shared/lib/audio.ts");
     let resolveScan!: (value: Awaited<ReturnType<typeof scanMusic>>) => void;
     vi.mocked(scanMusic).mockImplementationOnce(
-      () => new Promise((resolve) => { resolveScan = resolve; }),
+      () =>
+        new Promise((resolve) => {
+          resolveScan = resolve;
+        }),
     );
 
     useOnboardingStore.getState().setLibraryDir("/music/path");
     let finishingResolved = false;
     const finishing = useOnboardingStore.getState().finishOnboarding();
-    void finishing.then(() => { finishingResolved = true; });
+    void finishing.then(() => {
+      finishingResolved = true;
+    });
 
     await vi.waitFor(() => {
       expect(closeModalMock).toHaveBeenCalledTimes(1);
@@ -135,19 +149,27 @@ describe("onboardingStore", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     let rejectScan!: (reason?: unknown) => void;
     vi.mocked(scanMusic).mockImplementationOnce(
-      () => new Promise((_resolve, reject) => { rejectScan = reject; }),
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectScan = reject;
+        }),
     );
 
     useOnboardingStore.getState().setLibraryDir("/music/path");
     const finishing = useOnboardingStore.getState().finishOnboarding();
-    await vi.waitFor(() => expect(closeModalMock).toHaveBeenCalledTimes(1), { timeout: 100 });
+    await vi.waitFor(() => expect(closeModalMock).toHaveBeenCalledTimes(1), {
+      timeout: 100,
+    });
     expect(useOnboardingStore.getState().isSaving).toBe(false);
 
     rejectScan(scanError);
     await finishing;
-    await vi.waitFor(() => expect(errorSpy).toHaveBeenCalledWith(
-      "Failed to scan onboarding library:", scanError,
-    ));
+    await vi.waitFor(() =>
+      expect(errorSpy).toHaveBeenCalledWith(
+        "Failed to scan onboarding library:",
+        scanError,
+      ),
+    );
     expect(closeModalMock).toHaveBeenCalledTimes(1);
     expect(fetchTabsMock).not.toHaveBeenCalled();
     errorSpy.mockRestore();
@@ -163,9 +185,12 @@ describe("onboardingStore", () => {
 
     await useOnboardingStore.getState().finishOnboarding();
 
-    await vi.waitFor(() => expect(errorSpy).toHaveBeenCalledWith(
-      "Failed to scan onboarding library:", refreshError,
-    ));
+    await vi.waitFor(() =>
+      expect(errorSpy).toHaveBeenCalledWith(
+        "Failed to scan onboarding library:",
+        refreshError,
+      ),
+    );
     expect(fetchTabsMock).toHaveBeenCalledTimes(1);
     expect(closeModalMock).toHaveBeenCalledTimes(1);
     expect(useOnboardingStore.getState().isSaving).toBe(false);
@@ -173,7 +198,8 @@ describe("onboardingStore", () => {
   });
 
   it("does not close onboarding or start a scan when saving settings fails", async () => {
-    const { scanMusic, setTelemetryEnabled } = await import("@/shared/lib/audio.ts");
+    const { scanMusic, setTelemetryEnabled } =
+      await import("@/shared/lib/audio.ts");
     const saveError = new Error("settings failed");
     vi.mocked(setTelemetryEnabled).mockRejectedValueOnce(saveError);
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -184,7 +210,10 @@ describe("onboardingStore", () => {
     expect(scanMusic).not.toHaveBeenCalled();
     expect(closeModalMock).not.toHaveBeenCalled();
     expect(useOnboardingStore.getState().isSaving).toBe(false);
-    expect(errorSpy).toHaveBeenCalledWith("Failed to complete onboarding:", saveError);
+    expect(errorSpy).toHaveBeenCalledWith(
+      "Failed to complete onboarding:",
+      saveError,
+    );
     errorSpy.mockRestore();
   });
 
@@ -200,9 +229,8 @@ describe("onboardingStore", () => {
   });
 
   it("skips onboarding without setting library folder but marking completed", async () => {
-    const { setTelemetryEnabled, setOnboardingCompleted, scanMusic } = await import(
-      "@/shared/lib/audio.ts"
-    );
+    const { setTelemetryEnabled, setOnboardingCompleted, scanMusic } =
+      await import("@/shared/lib/audio.ts");
 
     await useOnboardingStore.getState().skipOnboarding();
 
@@ -214,7 +242,8 @@ describe("onboardingStore", () => {
   });
 
   it("finishes onboarding without scanning when no library folder is selected", async () => {
-    const { scanMusic, setOnboardingCompleted } = await import("@/shared/lib/audio.ts");
+    const { scanMusic, setOnboardingCompleted } =
+      await import("@/shared/lib/audio.ts");
 
     await useOnboardingStore.getState().finishOnboarding();
 

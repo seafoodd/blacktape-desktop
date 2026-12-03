@@ -78,7 +78,10 @@ export const TelemetrySettings = ({
           onChange={(e) => handleToggle(e.target.checked)}
         />
       </div>
-      <p className={mutedClassName} style={{ margin: "4px 0 12px 0", lineHeight: 1.4 }}>
+      <p
+        className={mutedClassName}
+        style={{ margin: "4px 0 12px 0", lineHeight: 1.4 }}
+      >
         {TELEMETRY_COPY.description}
       </p>
       <div className={rowClassName}>

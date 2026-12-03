@@ -1,8 +1,4 @@
-import {
-  describe,
-  it,
-  expect,
-} from "vitest";
+import { describe, it, expect } from "vitest";
 import {
   formatBytes,
   trashDaysLeft,
@@ -159,15 +155,15 @@ describe("describeTrashPolicy", () => {
   });
 
   it("describes an age limit with no size limit, singular", () => {
-    expect(
-      describeTrashPolicy({ retention_days: 1, max_size_mb: null }),
-    ).toBe("Items are deleted automatically after 1 day.");
+    expect(describeTrashPolicy({ retention_days: 1, max_size_mb: null })).toBe(
+      "Items are deleted automatically after 1 day.",
+    );
   });
 
   it("describes an age limit with no size limit, plural", () => {
-    expect(
-      describeTrashPolicy({ retention_days: 30, max_size_mb: null }),
-    ).toBe("Items are deleted automatically after 30 days.");
+    expect(describeTrashPolicy({ retention_days: 30, max_size_mb: null })).toBe(
+      "Items are deleted automatically after 30 days.",
+    );
   });
 
   it("describes a size limit with no age limit", () => {
@@ -179,17 +175,13 @@ describe("describeTrashPolicy", () => {
   });
 
   it("describes both an age limit (plural) and a size limit", () => {
-    expect(
-      describeTrashPolicy({ retention_days: 7, max_size_mb: 2048 }),
-    ).toBe(
+    expect(describeTrashPolicy({ retention_days: 7, max_size_mb: 2048 })).toBe(
       "Items are deleted automatically after 7 days. The Trash is limited to 2.0 GB.",
     );
   });
 
   it("describes both an age limit (singular) and a size limit in MB", () => {
-    expect(
-      describeTrashPolicy({ retention_days: 1, max_size_mb: 500 }),
-    ).toBe(
+    expect(describeTrashPolicy({ retention_days: 1, max_size_mb: 500 })).toBe(
       "Items are deleted automatically after 1 day. The Trash is limited to 500 MB.",
     );
   });

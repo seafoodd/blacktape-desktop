@@ -8,7 +8,9 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(() => new Promise(() => {})),
   convertFileSrc: (p: string) => p,
 }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async () => () => {}),
+}));
 
 const ALBUM = "https://a.bandcamp.com/album/x";
 const TRACK_1 = "https://a.bandcamp.com/track/t";
@@ -59,8 +61,18 @@ describe("startDownload guard", () => {
           platform: "bandcamp",
           overallPercent: 50,
           tracks: [
-            { title: "Track One", percent: 50, status: "downloading", trackNumber: 1 },
-            { title: "Track Two", percent: 0, status: "cancelled", trackNumber: 2 },
+            {
+              title: "Track One",
+              percent: 50,
+              status: "downloading",
+              trackNumber: 1,
+            },
+            {
+              title: "Track Two",
+              percent: 0,
+              status: "cancelled",
+              trackNumber: 2,
+            },
           ],
         },
       },
@@ -81,7 +93,9 @@ describe("startDownload guard", () => {
       },
     });
 
-    expect(Object.keys(useDownloadStore.getState().activeDownloads)).toHaveLength(2);
+    expect(
+      Object.keys(useDownloadStore.getState().activeDownloads),
+    ).toHaveLength(2);
     expect(invoke).toHaveBeenCalledTimes(1);
   });
 
@@ -110,7 +124,9 @@ describe("startDownload guard", () => {
 
     void startDownload(albumParams([TRACK_1]));
 
-    expect(Object.keys(useDownloadStore.getState().activeDownloads)).toHaveLength(2);
+    expect(
+      Object.keys(useDownloadStore.getState().activeDownloads),
+    ).toHaveLength(2);
     expect(invoke).toHaveBeenCalledTimes(2);
   });
 
@@ -125,20 +141,30 @@ describe("startDownload guard", () => {
     void startDownload(trackParams);
     void startDownload(trackParams);
 
-    expect(Object.keys(useDownloadStore.getState().activeDownloads)).toHaveLength(1);
+    expect(
+      Object.keys(useDownloadStore.getState().activeDownloads),
+    ).toHaveLength(1);
     expect(invoke).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("startDownload format", () => {
   it("sends the picked format to the download command", () => {
-    void useDownloadStore.getState().startDownload({ ...albumParams([TRACK_1]), format: "251" });
-    expect(invoke).toHaveBeenCalledWith("download", expect.objectContaining({ format: "251" }));
+    void useDownloadStore
+      .getState()
+      .startDownload({ ...albumParams([TRACK_1]), format: "251" });
+    expect(invoke).toHaveBeenCalledWith(
+      "download",
+      expect.objectContaining({ format: "251" }),
+    );
   });
 
   it("sends null when no format is picked", () => {
     void useDownloadStore.getState().startDownload(albumParams([TRACK_1]));
-    expect(invoke).toHaveBeenCalledWith("download", expect.objectContaining({ format: null }));
+    expect(invoke).toHaveBeenCalledWith(
+      "download",
+      expect.objectContaining({ format: null }),
+    );
   });
 
   it("handles auth_window_closed cancellation without reporting to telemetry", async () => {
@@ -152,6 +178,8 @@ describe("startDownload format", () => {
     expect(entries[0].message).toBe("auth_window_closed");
 
     useDownloadStore.getState().dismissDownload(entries[0].id);
-    expect(Object.values(useDownloadStore.getState().activeDownloads)).toHaveLength(0);
+    expect(
+      Object.values(useDownloadStore.getState().activeDownloads),
+    ).toHaveLength(0);
   });
 });

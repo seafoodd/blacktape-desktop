@@ -116,7 +116,12 @@ struct Window {
 
 impl Window {
     fn new(id: u64, start: u64) -> Self {
-        Self { id, start, data: Vec::new(), status: Status::Pending }
+        Self {
+            id,
+            start,
+            data: Vec::new(),
+            status: Status::Pending,
+        }
     }
 
     fn end(&self) -> u64 {
@@ -256,7 +261,10 @@ impl HttpSource {
             }
             match &st.main.status {
                 Status::Done => {
-                    return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "empty response body"))
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "empty response body",
+                    ))
                 }
                 Status::Failed(kind, msg) => return Err(io::Error::new(*kind, msg.clone())),
                 Status::Stopped => return Err(io::Error::other("download stopped")),
@@ -346,7 +354,9 @@ impl Read for HttpSource {
             if let Some(aux) = st.aux.as_ref().filter(|a| a.contains(pos)) {
                 let n = aux.copy_to(pos, buf);
                 let consumed = pos + n as u64 - aux.start;
-                let near_tail = st.total.is_some_and(|t| t.saturating_sub(aux.start) <= TAIL_ZONE);
+                let near_tail = st
+                    .total
+                    .is_some_and(|t| t.saturating_sub(aux.start) <= TAIL_ZONE);
                 let promote = aux.status.active() && consumed > PROMOTE_AFTER && !near_tail;
                 if promote {
                     if let Some(mut window) = st.aux.take() {
@@ -372,7 +382,12 @@ impl Read for HttpSource {
                         return Err(e);
                     }
                 }
-                if let Some(e) = st.aux.as_ref().filter(|a| a.in_reach(pos, ranges)).and_then(Window::error) {
+                if let Some(e) = st
+                    .aux
+                    .as_ref()
+                    .filter(|a| a.in_reach(pos, ranges))
+                    .and_then(Window::error)
+                {
                     return Err(e);
                 }
                 if !ranges {
@@ -422,7 +437,10 @@ impl Seek for HttpSource {
             }
         };
         let target = u64::try_from(target).map_err(|_| {
-            io::Error::new(io::ErrorKind::InvalidInput, "invalid seek to a negative or overflowing position")
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid seek to a negative or overflowing position",
+            )
         })?;
         let st = self.shared.lock();
         if !st.ranges && target < st.main.start {
@@ -438,7 +456,11 @@ impl Seek for HttpSource {
 }
 
 fn http_error(e: reqwest::Error) -> io::Error {
-    let kind = if e.is_timeout() { io::ErrorKind::TimedOut } else { io::ErrorKind::Other };
+    let kind = if e.is_timeout() {
+        io::ErrorKind::TimedOut
+    } else {
+        io::ErrorKind::Other
+    };
     io::Error::new(kind, format!("HTTP request failed: {e}"))
 }
 
@@ -511,7 +533,14 @@ fn spawn_download(
 
 /// Downloads `url` from `start` into window `id` until EOF, cancellation, the cap, or an error.
 /// `first` marks the very first request of the source (made by `open`).
-fn download(shared: &Shared, client: &Client, url: &str, id: u64, start: u64, first: bool) -> io::Result<()> {
+fn download(
+    shared: &Shared,
+    client: &Client,
+    url: &str,
+    id: u64,
+    start: u64,
+    first: bool,
+) -> io::Result<()> {
     let chunked = shared.lock().chunked;
     if !chunked {
         match fetch(shared, client, url, id, start, None, first)? {
@@ -613,7 +642,12 @@ fn fetch(
             .get(CONTENT_RANGE)
             .and_then(|v| v.to_str().ok())
             .and_then(parse_content_range)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "206 response without a valid Content-Range"))?;
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "206 response without a valid Content-Range",
+                )
+            })?;
         if range_start > start {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -625,7 +659,10 @@ fn fetch(
         // Range ignored: the body starts at offset 0.
         (start, resp.content_length())
     } else {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("unexpected HTTP {status}")));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("unexpected HTTP {status}"),
+        ));
     };
 
     {
@@ -639,7 +676,10 @@ fn fetch(
                 .and_then(|v| v.to_str().ok())
                 .is_some_and(|v| v.to_ascii_lowercase().contains("bytes"));
             st.ranges = status == StatusCode::PARTIAL_CONTENT || accepts;
-            st.content_type = headers.get(CONTENT_TYPE).and_then(|v| v.to_str().ok()).map(str::to_owned);
+            st.content_type = headers
+                .get(CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned);
         }
         if st.total.is_none() {
             st.total = total;
@@ -722,7 +762,9 @@ mod tests {
         Arc::new(
             (0..len)
                 .map(|_| {
-                    x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    x = x
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(1442695040888963407);
                     (x >> 33) as u8
                 })
                 .collect(),
@@ -743,16 +785,31 @@ mod tests {
         thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(stream) = stream else { continue };
-                let (p, cfg, l, a, c) = (payload.clone(), cfg.clone(), l.clone(), a.clone(), c.clone());
+                let (p, cfg, l, a, c) = (
+                    payload.clone(),
+                    cfg.clone(),
+                    l.clone(),
+                    a.clone(),
+                    c.clone(),
+                );
                 thread::spawn(move || handle(stream, &p, &cfg, &l, &a, &c));
             }
         });
-        TestServer { url: format!("http://{addr}/track.mp3"), log, aborted, completed }
+        TestServer {
+            url: format!("http://{addr}/track.mp3"),
+            log,
+            aborted,
+            completed,
+        }
     }
 
     fn parse_range(v: &str) -> Option<(usize, Option<usize>)> {
         let (a, b) = v.trim().strip_prefix("bytes=")?.split_once('-')?;
-        let b = if b.trim().is_empty() { None } else { Some(b.trim().parse().ok()?) };
+        let b = if b.trim().is_empty() {
+            None
+        } else {
+            Some(b.trim().parse().ok()?)
+        };
         Some((a.trim().parse().ok()?, b))
     }
 
@@ -787,13 +844,20 @@ mod tests {
         }
         log.lock().unwrap().push(range.clone());
         if cfg.not_found {
-            let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            let _ = stream.write_all(
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
             return;
         }
         let len = payload.len();
-        let parsed = range.as_deref().filter(|_| cfg.ranges).and_then(parse_range);
+        let parsed = range
+            .as_deref()
+            .filter(|_| cfg.ranges)
+            .and_then(parse_range);
         if cfg.bounded_only && !matches!(parsed, Some((_, Some(_)))) {
-            let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            let _ = stream.write_all(
+                b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
             return;
         }
         let (status, start, end, extra) = match parsed {
@@ -806,11 +870,20 @@ mod tests {
             }
             Some((a, b)) => {
                 let b = b.unwrap_or(len - 1).min(len - 1);
-                ("206 Partial Content", a, b + 1, format!("Content-Range: bytes {a}-{b}/{len}\r\n"))
+                (
+                    "206 Partial Content",
+                    a,
+                    b + 1,
+                    format!("Content-Range: bytes {a}-{b}/{len}\r\n"),
+                )
             }
             None => ("200 OK", 0, len, String::new()),
         };
-        let accept = if cfg.ranges { "Accept-Ranges: bytes\r\n" } else { "" };
+        let accept = if cfg.ranges {
+            "Accept-Ranges: bytes\r\n"
+        } else {
+            ""
+        };
         let head = format!(
             "HTTP/1.1 {status}\r\nContent-Type: audio/mpeg\r\nContent-Length: {}\r\n{accept}{extra}Connection: close\r\n\r\n",
             end - start
@@ -823,7 +896,11 @@ mod tests {
         let limit = cfg.close_after.map_or(body.len(), |c| c.min(body.len()));
         let chunk = if cfg.chunk == 0 { 64 * 1024 } else { cfg.chunk };
         for piece in body[..limit].chunks(chunk) {
-            if stream.write_all(piece).and_then(|_| stream.flush()).is_err() {
+            if stream
+                .write_all(piece)
+                .and_then(|_| stream.flush())
+                .is_err()
+            {
                 aborted.fetch_add(1, Ordering::SeqCst);
                 return;
             }
@@ -839,7 +916,12 @@ mod tests {
     }
 
     fn throttled(chunk: usize, delay_ms: u64) -> Cfg {
-        Cfg { ranges: true, chunk, delay: Duration::from_millis(delay_ms), ..Cfg::default() }
+        Cfg {
+            ranges: true,
+            chunk,
+            delay: Duration::from_millis(delay_ms),
+            ..Cfg::default()
+        }
     }
 
     fn read_at(src: &mut HttpSource, pos: u64, n: usize) -> Vec<u8> {
@@ -857,7 +939,10 @@ mod tests {
 
     #[test]
     fn content_range_parsing() {
-        assert_eq!(parse_content_range("bytes 0-99/1000"), Some((0, 99, Some(1000))));
+        assert_eq!(
+            parse_content_range("bytes 0-99/1000"),
+            Some((0, 99, Some(1000)))
+        );
         assert_eq!(parse_content_range("bytes 5-9/*"), Some((5, 9, None)));
         assert_eq!(parse_content_range("garbage"), None);
         assert_eq!(parse_unsatisfied_range("bytes */1000"), Some(1000));
@@ -867,7 +952,13 @@ mod tests {
     #[test]
     fn sequential_read_matches_payload() {
         let data = payload(2 * 1024 * 1024);
-        let server = serve(data.clone(), Cfg { ranges: true, ..Cfg::default() });
+        let server = serve(
+            data.clone(),
+            Cfg {
+                ranges: true,
+                ..Cfg::default()
+            },
+        );
         let mut src = HttpSource::open(client(), &server.url).unwrap();
         assert_eq!(src.content_length(), Some(data.len() as u64));
         assert_eq!(src.content_type(), Some("audio/mpeg"));
@@ -894,7 +985,11 @@ mod tests {
         let server = serve(data.clone(), throttled(16 * 1024, 30)); // ~2 s for the whole body
         let t = Instant::now();
         let mut src = HttpSource::open(client(), &server.url).unwrap();
-        assert!(t.elapsed() < Duration::from_secs(1), "open took {:?}", t.elapsed());
+        assert!(
+            t.elapsed() < Duration::from_secs(1),
+            "open took {:?}",
+            t.elapsed()
+        );
         assert_eq!(server.completed.load(Ordering::SeqCst), 0);
         let mut out = Vec::new();
         src.read_to_end(&mut out).unwrap();
@@ -918,29 +1013,48 @@ mod tests {
         assert_eq!(read_at(&mut src, 0, 4096), data[..4096]);
         assert_eq!(
             server.ranges_seen(),
-            vec![Some("bytes=0-".to_string()), Some(format!("bytes={}-", len - 128))]
+            vec![
+                Some("bytes=0-".to_string()),
+                Some(format!("bytes={}-", len - 128))
+            ]
         );
 
         // Larger tail read (mp4 moov-like) and back again.
-        assert_eq!(read_at(&mut src, (len - 200_000) as u64, 200_000), data[len - 200_000..]);
+        assert_eq!(
+            read_at(&mut src, (len - 200_000) as u64, 200_000),
+            data[len - 200_000..]
+        );
         src.seek(SeekFrom::Start(0)).unwrap();
         let mut out = Vec::new();
         src.read_to_end(&mut out).unwrap();
         assert!(out == *data);
         // The main download was never restarted.
         let seen = server.ranges_seen();
-        assert_eq!(seen.iter().filter(|r| r.as_deref() == Some("bytes=0-")).count(), 1);
+        assert_eq!(
+            seen.iter()
+                .filter(|r| r.as_deref() == Some("bytes=0-"))
+                .count(),
+            1
+        );
     }
 
     #[test]
     fn random_seeks_match_payload() {
         let data = payload(2 * 1024 * 1024);
         let len = data.len() as u64;
-        let server = serve(data.clone(), Cfg { ranges: true, ..Cfg::default() });
+        let server = serve(
+            data.clone(),
+            Cfg {
+                ranges: true,
+                ..Cfg::default()
+            },
+        );
         let mut src = HttpSource::open(client(), &server.url).unwrap();
         let mut x: u64 = 42;
         let mut next = || {
-            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            x = x
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             x >> 17
         };
         for i in 0..80 {
@@ -968,8 +1082,13 @@ mod tests {
         let server = serve(data.clone(), throttled(16 * 1024, 20));
         let mut src = HttpSource::open(client(), &server.url).unwrap();
         let target = 1536 * 1024;
-        assert_eq!(read_at(&mut src, target as u64, 64 * 1024), data[target..target + 64 * 1024]);
-        assert!(server.ranges_seen().contains(&Some(format!("bytes={target}-"))));
+        assert_eq!(
+            read_at(&mut src, target as u64, 64 * 1024),
+            data[target..target + 64 * 1024]
+        );
+        assert!(server
+            .ranges_seen()
+            .contains(&Some(format!("bytes={target}-"))));
 
         // Keep playing from there (triggers promotion), then go back to the start.
         let mut more = vec![0u8; 400 * 1024];
@@ -986,7 +1105,15 @@ mod tests {
     fn no_range_server_backward_seek_and_forward_wait() {
         let data = payload(1024 * 1024);
         let len = data.len();
-        let server = serve(data.clone(), Cfg { ranges: false, chunk: 16 * 1024, delay: Duration::from_millis(10), ..Cfg::default() });
+        let server = serve(
+            data.clone(),
+            Cfg {
+                ranges: false,
+                chunk: 16 * 1024,
+                delay: Duration::from_millis(10),
+                ..Cfg::default()
+            },
+        );
         let mut src = HttpSource::open(client(), &server.url).unwrap();
         assert_eq!(src.content_length(), Some(len as u64));
         let mut first = vec![0u8; 100_000];
@@ -1004,8 +1131,16 @@ mod tests {
 
     #[test]
     fn not_found_fails_open() {
-        let server = serve(payload(10), Cfg { not_found: true, ..Cfg::default() });
-        let err = HttpSource::open(client(), &server.url).err().expect("open must fail");
+        let server = serve(
+            payload(10),
+            Cfg {
+                not_found: true,
+                ..Cfg::default()
+            },
+        );
+        let err = HttpSource::open(client(), &server.url)
+            .err()
+            .expect("open must fail");
         assert!(err.to_string().contains("404"), "{err}");
     }
 
@@ -1013,7 +1148,14 @@ mod tests {
     fn mid_body_close_errors_after_buffered_data() {
         let data = payload(1024 * 1024);
         let cut = 300 * 1024;
-        let server = serve(data.clone(), Cfg { close_after: Some(cut), chunk: 16 * 1024, ..Cfg::default() });
+        let server = serve(
+            data.clone(),
+            Cfg {
+                close_after: Some(cut),
+                chunk: 16 * 1024,
+                ..Cfg::default()
+            },
+        );
         let mut src = HttpSource::open(client(), &server.url).unwrap();
         let mut got = Vec::new();
         let mut buf = [0u8; 8192];
@@ -1040,14 +1182,20 @@ mod tests {
         drop(src);
         let t = Instant::now();
         while server.aborted.load(Ordering::SeqCst) == 0 {
-            assert!(t.elapsed() < Duration::from_secs(5), "server never saw the connection close");
+            assert!(
+                t.elapsed() < Duration::from_secs(5),
+                "server never saw the connection close"
+            );
             thread::sleep(Duration::from_millis(20));
         }
         assert_eq!(server.completed.load(Ordering::SeqCst), 0);
     }
 
     fn bounded_only(chunk: usize, delay_ms: u64) -> Cfg {
-        Cfg { bounded_only: true, ..throttled(chunk, delay_ms) }
+        Cfg {
+            bounded_only: true,
+            ..throttled(chunk, delay_ms)
+        }
     }
 
     fn assert_all_bounded(seen: &[Option<String>]) {
@@ -1071,9 +1219,16 @@ mod tests {
         assert!(out == *data);
         let seen = server.ranges_seen();
         assert_all_bounded(&seen);
-        assert_eq!(seen[0].as_deref(), Some("bytes=0-131071"), "small first chunk");
+        assert_eq!(
+            seen[0].as_deref(),
+            Some("bytes=0-131071"),
+            "small first chunk"
+        );
         assert_eq!(seen[1].as_deref(), Some("bytes=131072-1179647"));
-        assert_eq!(seen.last().unwrap().as_deref(), Some(format!("bytes=2228224-{}", len - 1).as_str()));
+        assert_eq!(
+            seen.last().unwrap().as_deref(),
+            Some(format!("bytes=2228224-{}", len - 1).as_str())
+        );
         assert_eq!(seen.len(), 4);
     }
 
@@ -1099,7 +1254,11 @@ mod tests {
         let server = serve(data.clone(), bounded_only(16 * 1024, 100));
         let t = Instant::now();
         let mut src = HttpSource::open_chunked(client(), &server.url).unwrap();
-        assert!(t.elapsed() < Duration::from_millis(500), "open took {:?}", t.elapsed());
+        assert!(
+            t.elapsed() < Duration::from_millis(500),
+            "open took {:?}",
+            t.elapsed()
+        );
         assert_eq!(server.completed.load(Ordering::SeqCst), 0);
         let mut b = vec![0u8; 1000];
         src.read_exact(&mut b).unwrap();
@@ -1118,15 +1277,24 @@ mod tests {
         src.read_exact(&mut tail).unwrap();
         assert_eq!(tail, data[len - 128..]);
         assert_eq!(read_at(&mut src, 0, 4096), data[..4096]);
-        assert!(server.ranges_seen().contains(&Some(format!("bytes={}-{}", len - 128, len - 1))));
+        assert!(server
+            .ranges_seen()
+            .contains(&Some(format!("bytes={}-{}", len - 128, len - 1))));
 
         // Far seek, keep playing (promotion), then random seeks and a full read.
         let target = 2 * 1024 * 1024;
-        assert_eq!(read_at(&mut src, target as u64, 500 * 1024), data[target..target + 500 * 1024]);
+        assert_eq!(
+            read_at(&mut src, target as u64, 500 * 1024),
+            data[target..target + 500 * 1024]
+        );
         let first_aux = format!("bytes={target}-{}", target + FIRST_RANGE_CHUNK as usize - 1);
         assert!(server.ranges_seen().contains(&Some(first_aux)));
         for pos in [10usize, 1_000_000, 2_900_000, 500_000, len - 50_000] {
-            assert_eq!(read_at(&mut src, pos as u64, 40_000), data[pos..pos + 40_000], "pos {pos}");
+            assert_eq!(
+                read_at(&mut src, pos as u64, 40_000),
+                data[pos..pos + 40_000],
+                "pos {pos}"
+            );
         }
         src.seek(SeekFrom::Start(0)).unwrap();
         let mut out = Vec::new();

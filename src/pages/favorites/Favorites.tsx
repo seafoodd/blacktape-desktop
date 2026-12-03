@@ -97,7 +97,9 @@ const Favorites = () => {
           <button
             className={styles.controlsButton}
             onClick={handlePlayButton}
-            aria-label={isFavoritesPlaying ? "Pause favorites" : "Play favorites"}
+            aria-label={
+              isFavoritesPlaying ? "Pause favorites" : "Play favorites"
+            }
             disabled={favoriteSongs.length === 0}
           >
             {isFavoritesPlaying ? (
@@ -134,8 +136,8 @@ const Favorites = () => {
               Songs you favorite will appear here
             </span>
             <span className={styles.emptyDescription}>
-              Save songs you love by clicking the heart icon on any track, in the
-              player controls, or dragging them into Favorites.
+              Save songs you love by clicking the heart icon on any track, in
+              the player controls, or dragging them into Favorites.
             </span>
           </div>
         ) : (

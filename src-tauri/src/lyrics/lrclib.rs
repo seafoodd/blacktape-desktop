@@ -254,6 +254,9 @@ mod filter_tests {
         let kept = filter_matching(hits, "Christopher Larkin", "Widow");
         assert_eq!(kept.len(), 1);
         assert_eq!(kept[0].artist_name.as_deref(), Some("Christopher Larkin"));
-        assert!(filter_matching(vec![hit("Other", "Someone")], "Christopher Larkin", "Widow").is_empty());
+        assert!(
+            filter_matching(vec![hit("Other", "Someone")], "Christopher Larkin", "Widow")
+                .is_empty()
+        );
     }
 }

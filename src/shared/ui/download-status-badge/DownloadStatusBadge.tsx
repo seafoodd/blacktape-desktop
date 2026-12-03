@@ -15,7 +15,11 @@ export interface DownloadStatusBadgeProps {
  * "In the library" marker: a filled check for `downloaded`, the same check inside a dashed ring for
  * `partial`, nothing for `none`. The box is `size` square in both cases so rows and covers line up.
  */
-export const DownloadStatusBadge = ({ state, size = 16, className }: DownloadStatusBadgeProps) => {
+export const DownloadStatusBadge = ({
+  state,
+  size = 16,
+  className,
+}: DownloadStatusBadgeProps) => {
   const label = downloadStatusLabel(state);
   if (label === null) return null;
   const partial = state === "partial";
@@ -27,7 +31,11 @@ export const DownloadStatusBadge = ({ state, size = 16, className }: DownloadSta
       aria-label={label}
       role="img"
     >
-      {partial ? <FaCheck size={Math.round(size * 0.5)} /> : <FaCheckCircle size={size} />}
+      {partial ? (
+        <FaCheck size={Math.round(size * 0.5)} />
+      ) : (
+        <FaCheckCircle size={size} />
+      )}
     </span>
   );
 };

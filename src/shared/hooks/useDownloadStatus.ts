@@ -32,13 +32,17 @@ export const remoteRefOf = (item: {
 });
 
 /** Identity of a ref list by its urls: the same urls in the same order give the same string. */
-export const refsKey = (refs: readonly RemoteRef[]): string => refs.map(refKey).join("\n");
+export const refsKey = (refs: readonly RemoteRef[]): string =>
+  refs.map(refKey).join("\n");
 
 const hasOwn = (record: object, key: string): boolean =>
   Object.prototype.hasOwnProperty.call(record, key);
 
 /** The cached answer of one url, or undefined when it has none yet. */
-export function readStatus<V>(cache: Record<string, V>, url: string): V | undefined {
+export function readStatus<V>(
+  cache: Record<string, V>,
+  url: string,
+): V | undefined {
   return hasOwn(cache, url) ? cache[url] : undefined;
 }
 
@@ -63,7 +67,9 @@ function useStableRefs(refs: readonly RemoteRef[]): readonly RemoteRef[] {
 }
 
 /** Library state of many tracks: track url -> state (urls without an answer are absent). */
-export function useTrackStatuses(refs: readonly RemoteRef[]): Record<string, DownloadState> {
+export function useTrackStatuses(
+  refs: readonly RemoteRef[],
+): Record<string, DownloadState> {
   const stable = useStableRefs(refs);
   const requestTracks = useLibraryIndexStore((s) => s.requestTracks);
   const tracks = useLibraryIndexStore((s) => s.tracks);
@@ -77,14 +83,18 @@ export function useTrackStatuses(refs: readonly RemoteRef[]): Record<string, Dow
  * Library state of one remote track; "none" while unknown or without a ref. Selects its own url only, so an
  * answer for another row does not re-render this one.
  */
-export function useTrackStatus(ref: RemoteRef | null | undefined): DownloadState {
+export function useTrackStatus(
+  ref: RemoteRef | null | undefined,
+): DownloadState {
   const url = ref ? ref.url : null;
   const stable = useStableRefs(ref ? [ref] : NO_REFS);
   const requestTracks = useLibraryIndexStore((s) => s.requestTracks);
   useEffect(() => {
     requestTracks(stable);
   }, [stable, requestTracks]);
-  const state = useLibraryIndexStore((s) => (url === null ? undefined : readStatus(s.tracks, url)));
+  const state = useLibraryIndexStore((s) =>
+    url === null ? undefined : readStatus(s.tracks, url),
+  );
   return state ?? "none";
 }
 
@@ -96,6 +106,8 @@ export function useAlbumStatus(ref: RemoteRef | null | undefined): AlbumStatus {
   useEffect(() => {
     requestAlbums(stable);
   }, [stable, requestAlbums]);
-  const status = useLibraryIndexStore((s) => (url === null ? undefined : readStatus(s.albums, url)));
+  const status = useLibraryIndexStore((s) =>
+    url === null ? undefined : readStatus(s.albums, url),
+  );
   return status ?? NO_ALBUM;
 }

@@ -5,7 +5,10 @@
 import type { MenuItemOption } from "@/shared/ui/context-menu/ContextMenu.tsx";
 import { platformLabel } from "@/shared/lib/remote/platforms.ts";
 import type { RemoteTrack } from "@/shared/lib/remote/remoteTrack.ts";
-import { ItemType, type StartDownloadParams } from "@/shared/store/libraryStore.ts";
+import {
+  ItemType,
+  type StartDownloadParams,
+} from "@/shared/store/libraryStore.ts";
 import type { RemoteTrackMenuOptions } from "./remoteTrackMenuStore.ts";
 
 export interface RemoteTrackMenuActions {
@@ -24,7 +27,9 @@ export interface RemoteTrackMenuActions {
  * lands in the album folder with the album metadata and the album gets its source row; otherwise it is a single
  * track download.
  */
-export function remoteTrackDownloadParams(track: RemoteTrack): StartDownloadParams {
+export function remoteTrackDownloadParams(
+  track: RemoteTrack,
+): StartDownloadParams {
   const coverUrl = track.cover ?? undefined;
   if (track.album_url) {
     return {
@@ -57,14 +62,22 @@ export function buildRemoteTrackMenu(
   actions: RemoteTrackMenuActions,
 ): MenuItemOption[] {
   const downloaded = options.downloadState === "downloaded";
-  const extra = options.extraItems?.length ? [...options.extraItems, { label: "", separator: true }] : [];
+  const extra = options.extraItems?.length
+    ? [...options.extraItems, { label: "", separator: true }]
+    : [];
   return [
     ...extra,
     ...(downloaded
       ? [{ label: "Downloaded", disabled: true }]
       : [
-          { label: "Download", action: options.onDownload ?? (() => actions.download(track)) },
-          { label: "Download as…", action: options.onDownloadAs ?? (() => actions.downloadAs(track)) },
+          {
+            label: "Download",
+            action: options.onDownload ?? (() => actions.download(track)),
+          },
+          {
+            label: "Download as…",
+            action: options.onDownloadAs ?? (() => actions.downloadAs(track)),
+          },
         ]),
     { label: "Add to queue", action: () => actions.addToQueue(track) },
     { label: "Play next", action: () => actions.playNext(track) },

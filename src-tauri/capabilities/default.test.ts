@@ -4,7 +4,10 @@ import path from "path";
 
 describe("Tauri default capabilities", () => {
   it("includes window permissions for focus, unminimize, and show", () => {
-    const raw = fs.readFileSync(path.resolve(__dirname, "./default.json"), "utf8");
+    const raw = fs.readFileSync(
+      path.resolve(__dirname, "./default.json"),
+      "utf8",
+    );
     const json = JSON.parse(raw);
     expect(json.permissions).toContain("core:window:allow-set-focus");
     expect(json.permissions).toContain("core:window:allow-unminimize");
@@ -14,11 +17,19 @@ describe("Tauri default capabilities", () => {
 
 describe("torrent capability", () => {
   it("separates main-window discovery from Settings-only indexer management", () => {
-    const capability = JSON.parse(fs.readFileSync(path.resolve(__dirname, "torrent.json"), "utf8"));
-    const settings = JSON.parse(fs.readFileSync(path.resolve(__dirname, "torrent-settings.json"), "utf8"));
-    const bridge = fs.readFileSync(path.resolve(__dirname, "../../src/shared/lib/audio.ts"), "utf8");
-    const invokes = [...bridge.matchAll(/invoke\("plugin:torrent\|([a-z_]+)"/g)]
-      .map(([, command]) => `torrent:allow-${command.replaceAll("_", "-")}`);
+    const capability = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, "torrent.json"), "utf8"),
+    );
+    const settings = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, "torrent-settings.json"), "utf8"),
+    );
+    const bridge = fs.readFileSync(
+      path.resolve(__dirname, "../../src/shared/lib/audio.ts"),
+      "utf8",
+    );
+    const invokes = [
+      ...bridge.matchAll(/invoke\("plugin:torrent\|([a-z_]+)"/g),
+    ].map(([, command]) => `torrent:allow-${command.replaceAll("_", "-")}`);
     expect(capability.windows).toEqual(["main"]);
     expect(capability.permissions).toEqual([
       "torrent:allow-search-torrent-releases",
@@ -38,6 +49,8 @@ describe("torrent capability", () => {
       "torrent:allow-sign-in-rutracker",
       "torrent:allow-sign-out-rutracker",
     ]);
-    expect([...capability.permissions, ...settings.permissions].sort()).toEqual(invokes.sort());
+    expect([...capability.permissions, ...settings.permissions].sort()).toEqual(
+      invokes.sort(),
+    );
   });
 });

@@ -42,7 +42,13 @@ export interface TorrentSearchReport {
 }
 
 export interface TorrentIndexer {
-  id: "archive" | "knaben" | "api_bay" | "solid_torrents" | "rutor" | "ru_tracker";
+  id:
+    | "archive"
+    | "knaben"
+    | "api_bay"
+    | "solid_torrents"
+    | "rutor"
+    | "ru_tracker";
   name: string;
   enabled: boolean;
 }
@@ -55,10 +61,15 @@ export interface TorrentIndexerTest {
 export const listTorrentIndexers = (): Promise<TorrentIndexer[]> =>
   invoke("plugin:torrent|list_torrent_indexers");
 
-export const setTorrentIndexerEnabled = (id: TorrentIndexer["id"], enabled: boolean): Promise<TorrentIndexer[]> =>
+export const setTorrentIndexerEnabled = (
+  id: TorrentIndexer["id"],
+  enabled: boolean,
+): Promise<TorrentIndexer[]> =>
   invoke("plugin:torrent|set_torrent_indexer_enabled", { id, enabled });
 
-export const testTorrentIndexer = (id: TorrentIndexer["id"]): Promise<TorrentIndexerTest> =>
+export const testTorrentIndexer = (
+  id: TorrentIndexer["id"],
+): Promise<TorrentIndexerTest> =>
   invoke("plugin:torrent|test_torrent_indexer", { id });
 
 export interface RuTrackerStatus {
@@ -75,14 +86,19 @@ export interface RuTrackerSignInResult {
   offerBrowserFallback: boolean;
 }
 
-export const openRuTrackerLogin = (): Promise<void> => invoke("plugin:torrent|open_rutracker_login");
+export const openRuTrackerLogin = (): Promise<void> =>
+  invoke("plugin:torrent|open_rutracker_login");
 
-export const cancelRuTrackerLogin = (): Promise<void> => invoke("plugin:torrent|cancel_rutracker_login");
+export const cancelRuTrackerLogin = (): Promise<void> =>
+  invoke("plugin:torrent|cancel_rutracker_login");
 
 export const getRuTrackerStatus = (): Promise<RuTrackerStatus> =>
   invoke("plugin:torrent|get_rutracker_status");
 
-export const signInRuTracker = (username: string, password: string): Promise<RuTrackerSignInResult> =>
+export const signInRuTracker = (
+  username: string,
+  password: string,
+): Promise<RuTrackerSignInResult> =>
   invoke("plugin:torrent|sign_in_rutracker", { username, password });
 
 export const signOutRuTracker = (): Promise<void> =>
@@ -104,7 +120,11 @@ export function searchTorrentReleases(
   onProvider: (report: TorrentProviderReport) => void,
 ): Promise<TorrentSearchReport> {
   const progress = new Channel<TorrentProviderReport>(onProvider);
-  return invoke("plugin:torrent|search_torrent_releases", { artist, title, progress });
+  return invoke("plugin:torrent|search_torrent_releases", {
+    artist,
+    title,
+    progress,
+  });
 }
 
 export interface ExpectedTorrentTrackInput {
@@ -153,12 +173,23 @@ export interface TorrentTierResolution {
 
 export type TorrentResolveEvent =
   | { kind: "searching" }
-  | { kind: "search_progress" | "inspection_progress"; checked: number; total: number }
+  | {
+      kind: "search_progress" | "inspection_progress";
+      checked: number;
+      total: number;
+    }
   | { kind: "estimated"; estimates: TorrentTierEstimate[] }
   | { kind: "verified"; resolutions: TorrentTierResolution[] }
-  | { kind: "resolved"; resolutions: TorrentTierResolution[]; unavailable_providers: string[] };
+  | {
+      kind: "resolved";
+      resolutions: TorrentTierResolution[];
+      unavailable_providers: string[];
+    };
 
-export const inspectTorrentRelease = (input: string, requestId: string): Promise<InspectedTorrentRelease> =>
+export const inspectTorrentRelease = (
+  input: string,
+  requestId: string,
+): Promise<InspectedTorrentRelease> =>
   invoke("plugin:torrent|inspect_torrent_release", { input, requestId });
 
 export function resolveTorrentAlbum(
@@ -325,8 +356,9 @@ export type DownloadQualityPreset = "best" | "high" | "standard";
 export const getDefaultDownloadQuality = (): Promise<DownloadQualityPreset> =>
   invoke<DownloadQualityPreset>("get_default_download_quality");
 
-export const setDefaultDownloadQuality = (quality: DownloadQualityPreset): Promise<void> =>
-  invoke("set_default_download_quality", { quality });
+export const setDefaultDownloadQuality = (
+  quality: DownloadQualityPreset,
+): Promise<void> => invoke("set_default_download_quality", { quality });
 
 export const setOnboardingCompleted = (completed: boolean): Promise<void> =>
   invoke("set_onboarding_completed", { completed });
@@ -380,27 +412,31 @@ export const probeDownloadStreams = (
   tracks: ExpectedTorrentTrackInput[],
   onMatch: (match: { index: number; candidates: AudioCandidate[] }) => void,
 ): Promise<void> =>
-  invoke("probe_download_streams", { artist, album, tracks, progress: new Channel(onMatch) });
+  invoke("probe_download_streams", {
+    artist,
+    album,
+    tracks,
+    progress: new Channel(onMatch),
+  });
 
 export const probeUpgradeCandidates = (
   songIds: number[],
-): Promise<Array<{
-  index: number;
-  title: string;
-  artists: string[];
-  track_number: number | null;
-  disc_number?: number | null;
-  url: string;
-  available: boolean;
-  note: string | null;
-  duration_ms?: number | null;
-  candidates?: import("@/shared/types/canonical.ts").AudioCandidate[];
-  selected_candidate_idx?: number;
-}>> =>
-  invoke("probe_upgrade_candidates", { songIds });
+): Promise<
+  Array<{
+    index: number;
+    title: string;
+    artists: string[];
+    track_number: number | null;
+    disc_number?: number | null;
+    url: string;
+    available: boolean;
+    note: string | null;
+    duration_ms?: number | null;
+    candidates?: import("@/shared/types/canonical.ts").AudioCandidate[];
+    selected_candidate_idx?: number;
+  }>
+> => invoke("probe_upgrade_candidates", { songIds });
 
 export const prewarmAlbumPreviews = (
   items: Array<[string, string]>,
 ): Promise<void> => invoke("prewarm_album_previews", { items });
-
-

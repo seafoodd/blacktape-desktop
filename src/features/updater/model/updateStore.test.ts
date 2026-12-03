@@ -68,7 +68,9 @@ describe("installLabel", () => {
   });
 
   it("shows the download percent when known", () => {
-    expect(installLabel("downloading", "0.5.0", 42, 100)).toBe("Downloading 42%");
+    expect(installLabel("downloading", "0.5.0", 42, 100)).toBe(
+      "Downloading 42%",
+    );
   });
 
   it("shows the installing label", () => {
@@ -76,11 +78,15 @@ describe("installLabel", () => {
   });
 
   it("names the version when an update is available", () => {
-    expect(installLabel("available", "0.5.0", 0, null)).toBe("Install v0.5.0 and restart");
+    expect(installLabel("available", "0.5.0", 0, null)).toBe(
+      "Install v0.5.0 and restart",
+    );
   });
 
   it("falls back to a generic label without a version", () => {
-    expect(installLabel("available", null, 0, null)).toBe("Install and restart");
+    expect(installLabel("available", null, 0, null)).toBe(
+      "Install and restart",
+    );
   });
 });
 
@@ -171,7 +177,10 @@ describe("installUpdate", () => {
       cb({ event: "Finished" });
       seen.push(useUpdateStore.getState().status);
     });
-    useUpdateStore.setState({ status: "available", update: makeUpdate(downloadAndInstall) });
+    useUpdateStore.setState({
+      status: "available",
+      update: makeUpdate(downloadAndInstall),
+    });
 
     await useUpdateStore.getState().installUpdate();
 
@@ -187,7 +196,10 @@ describe("installUpdate", () => {
       cb({ event: "Started", data: {} });
       cb({ event: "Finished" });
     });
-    useUpdateStore.setState({ status: "available", update: makeUpdate(downloadAndInstall) });
+    useUpdateStore.setState({
+      status: "available",
+      update: makeUpdate(downloadAndInstall),
+    });
 
     await useUpdateStore.getState().installUpdate();
     expect(useUpdateStore.getState().total).toBeNull();
@@ -197,7 +209,10 @@ describe("installUpdate", () => {
     const downloadAndInstall = vi.fn(async () => {
       throw new Error("signature mismatch");
     });
-    useUpdateStore.setState({ status: "available", update: makeUpdate(downloadAndInstall) });
+    useUpdateStore.setState({
+      status: "available",
+      update: makeUpdate(downloadAndInstall),
+    });
 
     await useUpdateStore.getState().installUpdate();
     const state = useUpdateStore.getState();

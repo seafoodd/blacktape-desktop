@@ -4,13 +4,28 @@ use crate::{platforms::platform_of_url, types::Platform};
 fn recognizes_supported_platform_hosts() {
     let cases = [
         ("https://youtube.com/watch?v=1", Some(Platform::Youtube)),
-        (" https://WWW.YouTube.COM./watch?v=1 ", Some(Platform::Youtube)),
+        (
+            " https://WWW.YouTube.COM./watch?v=1 ",
+            Some(Platform::Youtube),
+        ),
         ("https://youtu.be/abc", Some(Platform::Youtube)),
-        ("https://music.youtube.com/watch?v=1", Some(Platform::Youtube)),
+        (
+            "https://music.youtube.com/watch?v=1",
+            Some(Platform::Youtube),
+        ),
         ("https://bandcamp.com/track/x", Some(Platform::Bandcamp)),
-        ("https://artist.bandcamp.com/track/x", Some(Platform::Bandcamp)),
-        ("https://soundcloud.com/artist/track", Some(Platform::Soundcloud)),
-        ("https://api.soundcloud.com/tracks/1", Some(Platform::Soundcloud)),
+        (
+            "https://artist.bandcamp.com/track/x",
+            Some(Platform::Bandcamp),
+        ),
+        (
+            "https://soundcloud.com/artist/track",
+            Some(Platform::Soundcloud),
+        ),
+        (
+            "https://api.soundcloud.com/tracks/1",
+            Some(Platform::Soundcloud),
+        ),
         ("https://snd.sc/abc", Some(Platform::Soundcloud)),
     ];
 

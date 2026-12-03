@@ -10,7 +10,11 @@ describe("album discovery status", () => {
         loadingEditions
         resolvingCandidates
         switchingRelease={false}
-        torrent={{ phase: "estimated", estimates: [], progress: { stage: "releases", checked: 2, total: 5 } }}
+        torrent={{
+          phase: "estimated",
+          estimates: [],
+          progress: { stage: "releases", checked: 2, total: 5 },
+        }}
       />,
     );
     expect(html).toContain('aria-live="polite"');
@@ -26,10 +30,16 @@ describe("album discovery status", () => {
         loadingEditions={false}
         resolvingCandidates={false}
         switchingRelease={false}
-        torrent={{ phase: "done", resolutions: [], unavailableProviders: ["Knaben"] }}
+        torrent={{
+          phase: "done",
+          resolutions: [],
+          unavailableProviders: ["Knaben"],
+        }}
       />,
     );
-    expect(html).toContain("No matching torrent sources found · Unavailable indexes: Knaben");
+    expect(html).toContain(
+      "No matching torrent sources found · Unavailable indexes: Knaben",
+    );
     expect(html).not.toContain("MusicBrainz");
     expect(html).not.toContain("Sign in to RuTracker");
   });
@@ -41,7 +51,11 @@ describe("album discovery status", () => {
         loadingEditions={false}
         resolvingCandidates={false}
         switchingRelease={false}
-        torrent={{ phase: "done", resolutions: [], unavailableProviders: ["RuTracker"] }}
+        torrent={{
+          phase: "done",
+          resolutions: [],
+          unavailableProviders: ["RuTracker"],
+        }}
       />,
     );
     expect(html).toContain("Unavailable indexes: RuTracker");

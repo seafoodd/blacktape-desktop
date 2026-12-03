@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { AlbumTrackInfo } from "@/shared/lib/remote/albumPreview.ts";
-import type { LibraryAlbumSource, MissingTracks } from "@/shared/lib/library/libraryIndex.ts";
+import type {
+  LibraryAlbumSource,
+  MissingTracks,
+} from "@/shared/lib/library/libraryIndex.ts";
 import {
   busyAlbumUrls,
   failedSongs,
@@ -63,7 +66,10 @@ const onLibraryChange = subscribeMock.mock.calls[0][0] as (state: {
   activeDownloads: Record<string, { url: string; status: string }>;
 }) => void;
 
-const source = (album: string, over: Partial<LibraryAlbumSource> = {}): LibraryAlbumSource => ({
+const source = (
+  album: string,
+  over: Partial<LibraryAlbumSource> = {},
+): LibraryAlbumSource => ({
   album,
   platform: "bandcamp",
   source_url: `https://example.test/album/${album}`,
@@ -74,7 +80,10 @@ const source = (album: string, over: Partial<LibraryAlbumSource> = {}): LibraryA
   ...over,
 });
 
-const track = (index: number, over: Partial<AlbumTrackInfo> = {}): AlbumTrackInfo => ({
+const track = (
+  index: number,
+  over: Partial<AlbumTrackInfo> = {},
+): AlbumTrackInfo => ({
   index,
   title: `Track ${index + 1}`,
   artists: ["Artist"],
@@ -134,7 +143,10 @@ describe("sourcesByAlbum", () => {
   });
 
   it("keeps the last source when two rows share a title", () => {
-    const sources = sourcesByAlbum([source("A", { missing: 1 }), source("A", { missing: 4 })]);
+    const sources = sourcesByAlbum([
+      source("A", { missing: 1 }),
+      source("A", { missing: 4 }),
+    ]);
     expect(sources.A.missing).toBe(4);
   });
 });
@@ -148,7 +160,9 @@ describe("sourceOfAlbum", () => {
 
   it("does not return inherited object members for an album titled like one", () => {
     expect(sourceOfAlbum({}, "constructor")).toBeUndefined();
-    expect(sourceOfAlbum(sourcesByAlbum([source("A")]), "toString")).toBeUndefined();
+    expect(
+      sourceOfAlbum(sourcesByAlbum([source("A")]), "toString"),
+    ).toBeUndefined();
   });
 });
 
@@ -186,7 +200,9 @@ describe("playableMissingTracks and missingTrackUrls", () => {
       track(2, { url: "" }),
       track(3),
     ];
-    expect(playableMissingTracks({ tracks: list }).map((t) => t.index)).toEqual([0, 3]);
+    expect(playableMissingTracks({ tracks: list }).map((t) => t.index)).toEqual(
+      [0, 3],
+    );
     expect(missingTrackUrls({ tracks: list })).toEqual([
       "https://example.test/track/0",
       "https://example.test/track/3",
@@ -196,7 +212,9 @@ describe("playableMissingTracks and missingTrackUrls", () => {
 
 describe("missingDownloadParams", () => {
   it("builds an album download of the given tracks, titled like the library album", () => {
-    const params = missingDownloadParams(missing(), ["https://example.test/track/1"]);
+    const params = missingDownloadParams(missing(), [
+      "https://example.test/track/1",
+    ]);
     expect(params).toEqual({
       platform: "bandcamp",
       downloadType: "Album",
@@ -205,7 +223,13 @@ describe("missingDownloadParams", () => {
       title: "A",
       coverUrl: "https://example.test/cover.jpg",
       trackUrls: ["https://example.test/track/1"],
-      overrides: { library_album: { album: "A", album_artist: "Artist", track_indices: [1] } },
+      overrides: {
+        library_album: {
+          album: "A",
+          album_artist: "Artist",
+          track_indices: [1],
+        },
+      },
     });
   });
 
@@ -280,7 +304,9 @@ describe("loadSources", () => {
     await useMissingTracksStore.getState().loadSources("Artist");
     await flush();
     expect(getMissingTracksMock).toHaveBeenCalledTimes(2);
-    expect(useMissingTracksStore.getState().tracks.A?.tracks.map((t) => t.index)).toEqual([2]);
+    expect(
+      useMissingTracksStore.getState().tracks.A?.tracks.map((t) => t.index),
+    ).toEqual([2]);
   });
 
   it("keeps the previous sources when the backend call fails", async () => {
@@ -290,7 +316,9 @@ describe("loadSources", () => {
     getArtistAlbumSourcesMock.mockRejectedValueOnce("db locked");
     await useMissingTracksStore.getState().loadSources("Artist");
     expect(error).toHaveBeenCalled();
-    expect(Object.keys(useMissingTracksStore.getState().sources)).toEqual(["A"]);
+    expect(Object.keys(useMissingTracksStore.getState().sources)).toEqual([
+      "A",
+    ]);
   });
 });
 
@@ -337,10 +365,17 @@ describe("downloadMissing format", () => {
   it("downloads only tracks shown in the quality picker even if additional tracks are now missing", async () => {
     getMissingTracksMock.mockResolvedValue(missing());
     useMissingTracksStore.setState({ artist: "Artist" });
-    await useMissingTracksStore.getState().downloadMissing("A", "source:youtube:high", undefined, ["https://example.test/track/2"]);
-    expect(startDownloadMock).toHaveBeenCalledWith(expect.objectContaining({
-      format: "source:youtube:high", trackUrls: ["https://example.test/track/2"],
-    }));
+    await useMissingTracksStore
+      .getState()
+      .downloadMissing("A", "source:youtube:high", undefined, [
+        "https://example.test/track/2",
+      ]);
+    expect(startDownloadMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        format: "source:youtube:high",
+        trackUrls: ["https://example.test/track/2"],
+      }),
+    );
   });
 
   it("passes the picked format to startDownload", async () => {
@@ -376,9 +411,18 @@ describe("downloadMissing", () => {
       artistName: "Artist",
       title: "A",
       coverUrl: "https://example.test/cover.jpg",
-      trackUrls: ["https://example.test/track/1", "https://example.test/track/2"],
+      trackUrls: [
+        "https://example.test/track/1",
+        "https://example.test/track/2",
+      ],
       format: undefined,
-      overrides: { library_album: { album: "A", album_artist: "Artist", track_indices: [1, 2] } },
+      overrides: {
+        library_album: {
+          album: "A",
+          album_artist: "Artist",
+          track_indices: [1, 2],
+        },
+      },
     });
   });
 
@@ -417,13 +461,21 @@ describe("downloadOne", () => {
   it("selects one pinned track index when two torrent tracks share a magnet", async () => {
     const first = track(1, { url: "magnet:?xt=urn:btih:shared" });
     const second = track(2, { url: first.url });
-    getMissingTracksMock.mockResolvedValue(missing({ tracks: [first, second] }));
+    getMissingTracksMock.mockResolvedValue(
+      missing({ tracks: [first, second] }),
+    );
     useMissingTracksStore.setState({ artist: "Artist" });
     await useMissingTracksStore.getState().downloadOne("A", second);
-    expect(startDownloadMock.mock.calls[0][0].overrides.library_album.track_indices).toEqual([second.index]);
+    expect(
+      startDownloadMock.mock.calls[0][0].overrides.library_album.track_indices,
+    ).toEqual([second.index]);
     useMissingTracksStore.setState({ pendingUrls: new Map() });
-    await useMissingTracksStore.getState().downloadMissing("A", undefined, undefined, [first.url], [first.index]);
-    expect(startDownloadMock.mock.calls[1][0].overrides.library_album.track_indices).toEqual([first.index]);
+    await useMissingTracksStore
+      .getState()
+      .downloadMissing("A", undefined, undefined, [first.url], [first.index]);
+    expect(
+      startDownloadMock.mock.calls[1][0].overrides.library_album.track_indices,
+    ).toEqual([first.index]);
   });
   it("starts an album download of only the chosen song", async () => {
     getMissingTracksMock.mockResolvedValue(missing());
@@ -453,7 +505,9 @@ describe("downloadOne", () => {
     expect(startDownloadMock).not.toHaveBeenCalled();
     await store.downloadMany("A", [saved, absent]);
     expect(startDownloadMock).toHaveBeenCalledTimes(1);
-    expect(startDownloadMock.mock.calls[0][0].overrides.library_album.track_indices).toEqual([absent.index]);
+    expect(
+      startDownloadMock.mock.calls[0][0].overrides.library_album.track_indices,
+    ).toEqual([absent.index]);
   });
 
   it("does not start a second download of a song that is already downloading", async () => {
@@ -468,7 +522,10 @@ describe("downloadOne", () => {
     getMissingTracksMock.mockResolvedValue(missing());
     useMissingTracksStore.setState({ artist: "Artist" });
     const store = useMissingTracksStore.getState();
-    await Promise.all([store.downloadOne("A", track(2)), store.downloadOne("A", track(2))]);
+    await Promise.all([
+      store.downloadOne("A", track(2)),
+      store.downloadOne("A", track(2)),
+    ]);
     expect(startDownloadMock).toHaveBeenCalledTimes(1);
   });
 
@@ -476,9 +533,11 @@ describe("downloadOne", () => {
     getMissingTracksMock.mockResolvedValue(missing());
     useMissingTracksStore.setState({ artist: "Artist" });
     await useMissingTracksStore.getState().downloadOne("A", track(2));
-    expect(useMissingTracksStore.getState().pendingUrls.get("https://example.test/track/2")).toBe(
-      "https://example.test/album/A",
-    );
+    expect(
+      useMissingTracksStore
+        .getState()
+        .pendingUrls.get("https://example.test/track/2"),
+    ).toBe("https://example.test/album/A");
   });
 });
 
@@ -529,10 +588,14 @@ describe("download missing and pending songs", () => {
     const url = "https://example.test/track/2";
     const albumUrl = "https://example.test/album/A";
 
-    onLibraryChange({ activeDownloads: { t1: { url: albumUrl, status: "downloading" } } });
+    onLibraryChange({
+      activeDownloads: { t1: { url: albumUrl, status: "downloading" } },
+    });
     expect(useMissingTracksStore.getState().pendingUrls.has(url)).toBe(true);
 
-    onLibraryChange({ activeDownloads: { t1: { url: albumUrl, status: "failed" } } });
+    onLibraryChange({
+      activeDownloads: { t1: { url: albumUrl, status: "failed" } },
+    });
     expect(useMissingTracksStore.getState().pendingUrls.has(url)).toBe(false);
   });
 
@@ -546,7 +609,9 @@ describe("download missing and pending songs", () => {
 
   it("keeps the pending song while another task on the same album is still busy", () => {
     useMissingTracksStore.setState({
-      pendingUrls: new Map([["https://example.test/track/2", "https://example.test/album/A"]]),
+      pendingUrls: new Map([
+        ["https://example.test/track/2", "https://example.test/album/A"],
+      ]),
     });
     onLibraryChange({
       activeDownloads: {
@@ -586,9 +651,13 @@ describe("prunePending", () => {
 
 describe("downloadMany", () => {
   it("starts ONE download containing only the requested tracks that are still missing", async () => {
-    getMissingTracksMock.mockResolvedValue(missing({ tracks: [track(1), track(2), track(3)] }));
+    getMissingTracksMock.mockResolvedValue(
+      missing({ tracks: [track(1), track(2), track(3)] }),
+    );
     useMissingTracksStore.setState({ artist: "Artist" });
-    await useMissingTracksStore.getState().downloadMany("A", [track(1), track(2)]);
+    await useMissingTracksStore
+      .getState()
+      .downloadMany("A", [track(1), track(2)]);
     expect(startDownloadMock).toHaveBeenCalledTimes(1);
     expect(startDownloadMock.mock.calls[0][0].trackUrls).toEqual([
       "https://example.test/track/1",
@@ -600,9 +669,13 @@ describe("downloadMany", () => {
     getMissingTracksMock.mockResolvedValue(missing());
     useMissingTracksStore.setState({
       artist: "Artist",
-      pendingUrls: new Map([["https://example.test/track/1", "https://example.test/album/A"]]),
+      pendingUrls: new Map([
+        ["https://example.test/track/1", "https://example.test/album/A"],
+      ]),
     });
-    await useMissingTracksStore.getState().downloadMany("A", [track(1), track(2)]);
+    await useMissingTracksStore
+      .getState()
+      .downloadMany("A", [track(1), track(2)]);
     expect(startDownloadMock).toHaveBeenCalledTimes(1);
     expect(startDownloadMock.mock.calls[0][0].trackUrls).toEqual([
       "https://example.test/track/2",
@@ -612,7 +685,9 @@ describe("downloadMany", () => {
   it("skips tracks that are no longer missing", async () => {
     getMissingTracksMock.mockResolvedValue(missing({ tracks: [track(1)] }));
     useMissingTracksStore.setState({ artist: "Artist" });
-    await useMissingTracksStore.getState().downloadMany("A", [track(1), track(2)]);
+    await useMissingTracksStore
+      .getState()
+      .downloadMany("A", [track(1), track(2)]);
     expect(startDownloadMock).toHaveBeenCalledTimes(1);
     expect(startDownloadMock.mock.calls[0][0].trackUrls).toEqual([
       "https://example.test/track/1",
@@ -623,9 +698,13 @@ describe("downloadMany", () => {
     getMissingTracksMock.mockResolvedValue(missing({ tracks: [track(1)] }));
     useMissingTracksStore.setState({
       artist: "Artist",
-      pendingUrls: new Map([["https://example.test/track/1", "https://example.test/album/A"]]),
+      pendingUrls: new Map([
+        ["https://example.test/track/1", "https://example.test/album/A"],
+      ]),
     });
-    await useMissingTracksStore.getState().downloadMany("A", [track(1), track(2)]);
+    await useMissingTracksStore
+      .getState()
+      .downloadMany("A", [track(1), track(2)]);
     expect(startDownloadMock).not.toHaveBeenCalled();
   });
 
@@ -638,35 +717,83 @@ describe("downloadMany", () => {
 });
 
 describe("no-stream songs", () => {
-  const failed = (id: string, url: string, message: string) => ({ id, url, status: "failed" as const, message });
+  const failed = (id: string, url: string, message: string) => ({
+    id,
+    url,
+    status: "failed" as const,
+    message,
+  });
   it("recognises the yt-dlp errors of a song without a stream", () => {
-    expect(isNoStreamFailure("ERROR: [Bandcamp] 1: No video formats found!")).toBe(true);
+    expect(
+      isNoStreamFailure("ERROR: [Bandcamp] 1: No video formats found!"),
+    ).toBe(true);
     expect(isNoStreamFailure("Network is unreachable")).toBe(false);
   });
   it("marks the only pending song of a failed album download as having no stream", () => {
     const pending = new Map([["t1", "album"]]);
-    const { songs } = failedSongs(pending, { a: failed("a", "album", "No video formats found") }, new Set());
-    expect(songs).toEqual([{ url: "t1", album: "album", message: "No video formats found", noStream: true }]);
+    const { songs } = failedSongs(
+      pending,
+      { a: failed("a", "album", "No video formats found") },
+      new Set(),
+    );
+    expect(songs).toEqual([
+      {
+        url: "t1",
+        album: "album",
+        message: "No video formats found",
+        noStream: true,
+      },
+    ]);
   });
   it("fails every pending song but marks none as having no stream when there are several", () => {
-    const two = new Map([["t1", "album"], ["t2", "album"]]);
-    const { songs } = failedSongs(two, { a: failed("a", "album", "No video formats found") }, new Set());
-    expect(songs.map((s) => [s.url, s.noStream])).toEqual([["t1", false], ["t2", false]]);
+    const two = new Map([
+      ["t1", "album"],
+      ["t2", "album"],
+    ]);
+    const { songs } = failedSongs(
+      two,
+      { a: failed("a", "album", "No video formats found") },
+      new Set(),
+    );
+    expect(songs.map((s) => [s.url, s.noStream])).toEqual([
+      ["t1", false],
+      ["t2", false],
+    ]);
   });
   it("any other error is a failure of the song, not a missing stream", () => {
-    const { songs } = failedSongs(new Map([["t1", "album"]]), { a: failed("a", "album", "timeout") }, new Set());
-    expect(songs).toEqual([{ url: "t1", album: "album", message: "timeout", noStream: false }]);
+    const { songs } = failedSongs(
+      new Map([["t1", "album"]]),
+      { a: failed("a", "album", "timeout") },
+      new Set(),
+    );
+    expect(songs).toEqual([
+      { url: "t1", album: "album", message: "timeout", noStream: false },
+    ]);
   });
   it("ignores failed downloads that were handled before (an old failure must not fail a new download)", () => {
-    const { songs, handledIds } = failedSongs(new Map([["t1", "album"]]), { a: failed("a", "album", "x") }, new Set(["a"]));
+    const { songs, handledIds } = failedSongs(
+      new Map([["t1", "album"]]),
+      { a: failed("a", "album", "x") },
+      new Set(["a"]),
+    );
     expect(songs).toEqual([]);
     expect(handledIds).toEqual([]);
   });
   it("lowers the missing count by the loaded unavailable songs only", () => {
-    const source = { album: "A", platform: "bandcamp", source_url: "u", cover_url: null, total: 3, owned: 1, missing: 2 } as const;
+    const source = {
+      album: "A",
+      platform: "bandcamp",
+      source_url: "u",
+      cover_url: null,
+      total: 3,
+      owned: 1,
+      missing: 2,
+    } as const;
     const loaded = { tracks: [{ url: "t1" }, { url: "t2" }] } as never;
     expect(withoutUnavailable(source, loaded, new Set(["t1"])).missing).toBe(1);
-    expect(withoutUnavailable(source, loaded, new Set(["other"])).missing).toBe(2);
+    expect(withoutUnavailable(source, loaded, new Set(["other"])).missing).toBe(
+      2,
+    );
     expect(withoutUnavailable(source, null, new Set(["t1"])).missing).toBe(2);
   });
 });
@@ -674,21 +801,36 @@ describe("no-stream songs", () => {
 describe("recoveredSongs", () => {
   it("forgets the failed songs of the album that are not missing any more", () => {
     const failureAlbum = { t1: "album", t2: "album", t3: "other" };
-    expect(recoveredSongs(failureAlbum, "album", new Set(["t2"]))).toEqual(["t1"]);
+    expect(recoveredSongs(failureAlbum, "album", new Set(["t2"]))).toEqual([
+      "t1",
+    ]);
   });
   it("keeps everything while the song is still missing", () => {
-    expect(recoveredSongs({ t1: "album" }, "album", new Set(["t1"]))).toEqual([]);
+    expect(recoveredSongs({ t1: "album" }, "album", new Set(["t1"]))).toEqual(
+      [],
+    );
   });
 });
 
 describe("link / unlink", () => {
   it("does not restore another artist after a pending link completes", async () => {
     let finish!: () => void;
-    linkAlbumSourceMock.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    linkAlbumSourceMock.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
     useMissingTracksStore.setState({ artist: "Artist" });
-    const pending = useMissingTracksStore.getState().link("Artist", "A", "bandcamp", "https://example.test/album");
-    useMissingTracksStore.setState({ artist: "Other", sources: {}, shown: new Set() });
-    finish(); await pending;
+    const pending = useMissingTracksStore
+      .getState()
+      .link("Artist", "A", "bandcamp", "https://example.test/album");
+    useMissingTracksStore.setState({
+      artist: "Other",
+      sources: {},
+      shown: new Set(),
+    });
+    finish();
+    await pending;
     expect(useMissingTracksStore.getState().artist).toBe("Other");
     expect(getArtistAlbumSourcesMock).not.toHaveBeenCalled();
   });
@@ -698,9 +840,16 @@ describe("link / unlink", () => {
     linkAlbumSourceMock.mockResolvedValue(undefined);
     getArtistAlbumSourcesMock.mockResolvedValue([source("A")]);
     getMissingTracksMock.mockResolvedValue(missing());
-    await useMissingTracksStore.getState().link("Artist", "A", "bandcamp", albumUrl);
+    await useMissingTracksStore
+      .getState()
+      .link("Artist", "A", "bandcamp", albumUrl);
 
-    expect(linkAlbumSourceMock).toHaveBeenCalledWith("Artist", "A", "bandcamp", albumUrl);
+    expect(linkAlbumSourceMock).toHaveBeenCalledWith(
+      "Artist",
+      "A",
+      "bandcamp",
+      albumUrl,
+    );
     expect(invalidateMock).toHaveBeenCalledTimes(1);
     expect(getArtistAlbumSourcesMock).toHaveBeenCalledWith("Artist");
     expect(linkAlbumSourceMock.mock.invocationCallOrder[0]).toBeLessThan(
@@ -716,7 +865,9 @@ describe("link / unlink", () => {
     linkAlbumSourceMock.mockRejectedValue("link failed");
     useMissingTracksStore.setState({ artist: "Artist" });
     await expect(
-      useMissingTracksStore.getState().link("Artist", "A", "bandcamp", albumUrl),
+      useMissingTracksStore
+        .getState()
+        .link("Artist", "A", "bandcamp", albumUrl),
     ).rejects.toBe("link failed");
     expect(invalidateMock).not.toHaveBeenCalled();
     expect(getArtistAlbumSourcesMock).not.toHaveBeenCalled();

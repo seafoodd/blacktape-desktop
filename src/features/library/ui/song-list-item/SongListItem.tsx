@@ -18,7 +18,10 @@ import { ContextMenuPosition } from "@/shared/ui/context-menu";
 import { SONG_DRAG_MIME, encodeSongDrag } from "@/shared/lib/ui/dragSongs.ts";
 import { QualityBadge } from "@/shared/ui/quality-badge/QualityBadge.tsx";
 import { useFavoritesStore } from "@/features/favorites/model/favoritesStore.ts";
-import { shouldShowTrackArtist, formatTrackArtists } from "./songListItemHelper.ts";
+import {
+  shouldShowTrackArtist,
+  formatTrackArtists,
+} from "./songListItemHelper.ts";
 
 interface SongListItemProps {
   song: Song;
@@ -36,7 +39,12 @@ interface SongListItemProps {
   dragIds: number[];
   index?: number;
   /** Active upgrade progress for this song (percent 0..100, done flag), if being re-downloaded. */
-  upgradeProgress?: { percent: number; done: boolean; taskId?: string; trackIndex?: number };
+  upgradeProgress?: {
+    percent: number;
+    done: boolean;
+    taskId?: string;
+    trackIndex?: number;
+  };
 }
 
 const SongListItem = ({
@@ -214,7 +222,8 @@ const SongListItem = ({
           <span className={styles.songTitleText}>{song.title}</span>
           {shouldShowTrackArtist(song) && (
             <span className={styles.songArtistSuffix}>
-              {" · "}{formatTrackArtists(song)}
+              {" · "}
+              {formatTrackArtists(song)}
             </span>
           )}
         </div>
@@ -243,7 +252,11 @@ const SongListItem = ({
           </span>
         )}
         {upgradeProgress && !upgradeProgress.done && (
-          <TrackDownloadProgress taskId={upgradeProgress.taskId} trackIndex={upgradeProgress.trackIndex} percent={upgradeProgress.percent} />
+          <TrackDownloadProgress
+            taskId={upgradeProgress.taskId}
+            trackIndex={upgradeProgress.trackIndex}
+            percent={upgradeProgress.percent}
+          />
         )}
         <QualityBadge song={song} className={styles.qualityBadge} />
         {/* the duration and the "..." button share one cell: hovering swaps them without moving the badge */}

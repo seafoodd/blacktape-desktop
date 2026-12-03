@@ -5,17 +5,12 @@ static RE_REMASTER: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r"[\(\[](?:(?:\d{4}\s+)?remaster(?:ed)?(?:\s+\d{4})?)[\)\]]").unwrap()
 });
 
-static RE_FEAT: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r"[\(\[](?:feat|ft)\.?\s+[^\)\]]+[\)\]]").unwrap()
-});
+static RE_FEAT: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r"[\(\[](?:feat|ft)\.?\s+[^\)\]]+[\)\]]").unwrap());
 
-static RE_PUNCT: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r"[^\w\s]").unwrap()
-});
+static RE_PUNCT: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"[^\w\s]").unwrap());
 
-static RE_WS: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r"\s+").unwrap()
-});
+static RE_WS: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"\s+").unwrap());
 
 /// Cleans track titles by stripping common streaming / video suffixes and noise.
 pub fn clean_title(raw: &str) -> String {
@@ -183,9 +178,7 @@ pub fn evaluate_artist_match(
     cand_title: &str,
 ) -> ArtistMatch {
     let target_norm = strip_channel_suffix(target_artist);
-    if target_norm.is_empty()
-        || target_norm == "unknown artist"
-        || target_norm == "various artists"
+    if target_norm.is_empty() || target_norm == "unknown artist" || target_norm == "various artists"
     {
         return ArtistMatch::Neutral;
     }
@@ -209,9 +202,7 @@ pub fn evaluate_artist_match(
         {
             return ArtistMatch::Mismatch;
         }
-        if cand_band_norm == target_norm
-            || jaro_winkler(&target_norm, &cand_band_norm) >= 0.88
-        {
+        if cand_band_norm == target_norm || jaro_winkler(&target_norm, &cand_band_norm) >= 0.88 {
             return ArtistMatch::Match;
         }
         if contains_token_sequence(&cand_words, &target_words)
@@ -361,8 +352,10 @@ pub fn evaluate_track_match(
     } else {
         raw_confidence
     };
-    let is_strict_match =
-        !has_version_mismatch && !has_duration_mismatch && duration_strict && (title_similarity >= 0.82);
+    let is_strict_match = !has_version_mismatch
+        && !has_duration_mismatch
+        && duration_strict
+        && (title_similarity >= 0.82);
 
     MatchEvaluation {
         confidence,
@@ -520,20 +513,50 @@ mod tests {
     fn benchmarks_one_hundred_songs_matching_popular_and_niche_albums() {
         let popular_and_niche_tracks: Vec<(&str, u64, u32, &str, u64)> = vec![
             // Drukqs (Aphex Twin) - 30 tracks
-            ("Jynweythek", 144000, 1, "Aphex Twin - Jynweythek (Audio)", 144500),
+            (
+                "Jynweythek",
+                144000,
+                1,
+                "Aphex Twin - Jynweythek (Audio)",
+                144500,
+            ),
             ("Vordhosbn", 291000, 2, "Vordhosbn", 291200),
-            ("Kladfvgbung Mischk", 127000, 3, "Kladfvgbung Mischk", 127100),
-            ("Omgyjya-Switch7", 292000, 4, "Omgyjya-Switch7 (Official Audio)", 293000),
+            (
+                "Kladfvgbung Mischk",
+                127000,
+                3,
+                "Kladfvgbung Mischk",
+                127100,
+            ),
+            (
+                "Omgyjya-Switch7",
+                292000,
+                4,
+                "Omgyjya-Switch7 (Official Audio)",
+                293000,
+            ),
             ("Strotha Tynhe", 132000, 5, "Strotha Tynhe", 132000),
             ("Gwely Mernans", 308000, 6, "Gwely Mernans", 308500),
             ("Bbydhyonchord", 153000, 7, "Bbydhyonchord", 153200),
             ("Cock/ver10", 318000, 8, "Cock/ver10", 318000),
             ("Avril 14th", 126000, 9, "Avril 14th (Official)", 126500),
-            ("Mt Saint Michel + Saint Michaels Mount", 490000, 10, "Mt Saint Michel + Saint Michaels Mount", 491000),
+            (
+                "Mt Saint Michel + Saint Michaels Mount",
+                490000,
+                10,
+                "Mt Saint Michel + Saint Michaels Mount",
+                491000,
+            ),
             ("Gwarek2", 407000, 11, "Gwarek2", 407000),
             ("Orban Eq Trx 4", 95000, 12, "Orban Eq Trx 4", 95100),
             ("Aussois", 13000, 13, "Aussois", 13000),
-            ("Hy A Scullyas Lyf Adhagrow", 135000, 14, "Hy A Scullyas Lyf Adhagrow", 135200),
+            (
+                "Hy A Scullyas Lyf Adhagrow",
+                135000,
+                14,
+                "Hy A Scullyas Lyf Adhagrow",
+                135200,
+            ),
             ("Kesson Dalek", 81000, 15, "Kesson Dalek", 81000),
             ("54 Cymru Beats", 367000, 16, "54 Cymru Beats", 367800),
             ("Btoum-Roumada", 118000, 17, "Btoum-Roumada", 118000),
@@ -550,47 +573,109 @@ mod tests {
             ("Ziggomatic 17", 508000, 28, "Ziggomatic 17", 508200),
             ("Beskhu3ep6", 118000, 29, "Beskhu3ep6", 118000),
             ("Nanou2", 205000, 30, "Nanou2", 205500),
-
             // In Rainbows (Radiohead) - 10 tracks
             ("15 Step", 237000, 1, "Radiohead - 15 Step", 238000),
-            ("Bodysnatchers", 242000, 2, "Radiohead - Bodysnatchers", 242500),
+            (
+                "Bodysnatchers",
+                242000,
+                2,
+                "Radiohead - Bodysnatchers",
+                242500,
+            ),
             ("Nude", 255000, 3, "Radiohead - Nude", 255200),
-            ("Weird Fishes/Arpeggi", 318000, 4, "Radiohead - Weird Fishes/Arpeggi", 318000),
+            (
+                "Weird Fishes/Arpeggi",
+                318000,
+                4,
+                "Radiohead - Weird Fishes/Arpeggi",
+                318000,
+            ),
             ("All I Need", 228000, 5, "Radiohead - All I Need", 228800),
             ("Faust Arp", 129000, 6, "Radiohead - Faust Arp", 129000),
             ("Reckoner", 290000, 7, "Radiohead - Reckoner", 290000),
-            ("House of Cards", 328000, 8, "Radiohead - House of Cards", 328000),
-            ("Jigsaw Falling Into Place", 249000, 9, "Radiohead - Jigsaw Falling Into Place", 249000),
+            (
+                "House of Cards",
+                328000,
+                8,
+                "Radiohead - House of Cards",
+                328000,
+            ),
+            (
+                "Jigsaw Falling Into Place",
+                249000,
+                9,
+                "Radiohead - Jigsaw Falling Into Place",
+                249000,
+            ),
             ("Videotape", 279000, 10, "Radiohead - Videotape", 279500),
-
             // Discovery (Daft Punk) - 14 tracks
-            ("One More Time", 320000, 1, "Daft Punk - One More Time (Official Audio)", 321000),
+            (
+                "One More Time",
+                320000,
+                1,
+                "Daft Punk - One More Time (Official Audio)",
+                321000,
+            ),
             ("Aerodynamic", 207000, 2, "Daft Punk - Aerodynamic", 207500),
-            ("Digital Love", 298000, 3, "Daft Punk - Digital Love", 298200),
-            ("Harder, Better, Faster, Stronger", 224000, 4, "Harder Better Faster Stronger", 224500),
+            (
+                "Digital Love",
+                298000,
+                3,
+                "Daft Punk - Digital Love",
+                298200,
+            ),
+            (
+                "Harder, Better, Faster, Stronger",
+                224000,
+                4,
+                "Harder Better Faster Stronger",
+                224500,
+            ),
             ("Crescendolls", 211000, 5, "Crescendolls", 211000),
             ("Nightvision", 104000, 6, "Nightvision", 104000),
             ("Superheroes", 237000, 7, "Superheroes", 237500),
             ("High Life", 202000, 8, "High Life", 202000),
-            ("Something About Us", 231000, 9, "Something About Us", 231500),
+            (
+                "Something About Us",
+                231000,
+                9,
+                "Something About Us",
+                231500,
+            ),
             ("Voyager", 227000, 10, "Voyager", 227500),
             ("Veridis Quo", 344000, 11, "Veridis Quo", 344500),
             ("Short Circuit", 206000, 12, "Short Circuit", 206000),
             ("Face to Face", 240000, 13, "Face to Face", 240000),
             ("Too Long", 600000, 14, "Too Long", 600500),
-
             // The Dark Side of the Moon (Pink Floyd) - 10 tracks
             ("Speak to Me", 65000, 1, "Pink Floyd - Speak to Me", 66000),
-            ("Breathe (In the Air)", 163000, 2, "Breathe In the Air", 163500),
+            (
+                "Breathe (In the Air)",
+                163000,
+                2,
+                "Breathe In the Air",
+                163500,
+            ),
             ("On the Run", 216000, 3, "On the Run", 216000),
             ("Time", 413000, 4, "Time (2023 Remaster)", 414000),
-            ("The Great Gig in the Sky", 284000, 5, "The Great Gig in the Sky", 284500),
+            (
+                "The Great Gig in the Sky",
+                284000,
+                5,
+                "The Great Gig in the Sky",
+                284500,
+            ),
             ("Money", 382000, 6, "Money (Official Audio)", 383000),
             ("Us and Them", 469000, 7, "Us and Them", 469000),
-            ("Any Colour You Like", 205000, 8, "Any Colour You Like", 205500),
+            (
+                "Any Colour You Like",
+                205000,
+                8,
+                "Any Colour You Like",
+                205500,
+            ),
             ("Brain Damage", 228000, 9, "Brain Damage", 228500),
             ("Eclipse", 123000, 10, "Eclipse", 123000),
-
             // Selected Ambient Works 85-92 (Aphex Twin) - 13 tracks
             ("Xtal", 294000, 1, "Aphex Twin - Xtal", 294500),
             ("Tha", 546000, 2, "Tha", 546000),
@@ -599,42 +684,128 @@ mod tests {
             ("i", 77000, 5, "i", 77000),
             ("Green Calx", 365000, 6, "Green Calx", 365500),
             ("Heliosphan", 291000, 7, "Heliosphan", 291000),
-            ("We Are the Music Makers", 463000, 8, "We Are the Music Makers", 463000),
-            ("Schottkey 7th Path", 266000, 9, "Schottkey 7th Path", 266000),
+            (
+                "We Are the Music Makers",
+                463000,
+                8,
+                "We Are the Music Makers",
+                463000,
+            ),
+            (
+                "Schottkey 7th Path",
+                266000,
+                9,
+                "Schottkey 7th Path",
+                266000,
+            ),
             ("Ptolemy", 250000, 10, "Ptolemy", 250500),
             ("Hedphelym", 360000, 11, "Hedphelym", 360000),
             ("Delphium", 326000, 12, "Delphium", 326000),
             ("Actium", 452000, 13, "Actium", 452500),
-
             // Niche Underground Bandcamp EP - 5 tracks
-            ("Night Walk 1984", 215000, 1, "VaporNight - Night Walk 1984 (Cassette Rip)", 216000),
+            (
+                "Night Walk 1984",
+                215000,
+                1,
+                "VaporNight - Night Walk 1984 (Cassette Rip)",
+                216000,
+            ),
             ("Neon Decay", 184000, 2, "Neon Decay", 184000),
             ("Tape Loop 03", 95000, 3, "Tape Loop 03", 95200),
             ("Broken VCR Head", 142000, 4, "Broken VCR Head", 142000),
-            ("Endless Highway", 305000, 5, "Endless Highway (Night Drive)", 306000),
-
+            (
+                "Endless Highway",
+                305000,
+                5,
+                "Endless Highway (Night Drive)",
+                306000,
+            ),
             // SoundCloud Underground Set & VIP Singles - 4 tracks
-            ("Unreleased VIP 140BPM", 210000, 1, "ProducerX - Unreleased VIP 140BPM [Dubplate]", 211000),
-            ("Acid Jam 303", 360000, 2, "Acid Jam 303 (Live Hardware)", 361000),
-            ("Sub Low Frequency Test", 120000, 3, "Sub Low Frequency Test 40Hz", 120000),
-            ("Ghost In The Shell Rework", 275000, 4, "Ghost In The Shell Rework (Free DL)", 276000),
-
+            (
+                "Unreleased VIP 140BPM",
+                210000,
+                1,
+                "ProducerX - Unreleased VIP 140BPM [Dubplate]",
+                211000,
+            ),
+            (
+                "Acid Jam 303",
+                360000,
+                2,
+                "Acid Jam 303 (Live Hardware)",
+                361000,
+            ),
+            (
+                "Sub Low Frequency Test",
+                120000,
+                3,
+                "Sub Low Frequency Test 40Hz",
+                120000,
+            ),
+            (
+                "Ghost In The Shell Rework",
+                275000,
+                4,
+                "Ghost In The Shell Rework (Free DL)",
+                276000,
+            ),
             // Hip Hop Classics & Collaborations - 10 tracks
-            ("Lose Yourself", 326000, 1, "Eminem - Lose Yourself (Explicit Audio)", 326500),
+            (
+                "Lose Yourself",
+                326000,
+                1,
+                "Eminem - Lose Yourself (Explicit Audio)",
+                326500,
+            ),
             ("In Da Club", 193000, 2, "50 Cent - In Da Club", 193500),
             ("Stan", 404000, 3, "Eminem feat. Dido - Stan", 404500),
-            ("The Real Slim Shady", 284000, 4, "The Real Slim Shady (Clean)", 284200),
+            (
+                "The Real Slim Shady",
+                284000,
+                4,
+                "The Real Slim Shady (Clean)",
+                284200,
+            ),
             ("Without Me", 290000, 5, "Without Me", 290500),
-            ("Sing For The Moment", 340000, 6, "Sing For The Moment", 340000),
-            ("Till I Collapse", 297000, 7, "Till I Collapse (feat. Nate Dogg)", 297500),
-            ("Cleanin' Out My Closet", 297000, 8, "Cleanin' Out My Closet", 297000),
+            (
+                "Sing For The Moment",
+                340000,
+                6,
+                "Sing For The Moment",
+                340000,
+            ),
+            (
+                "Till I Collapse",
+                297000,
+                7,
+                "Till I Collapse (feat. Nate Dogg)",
+                297500,
+            ),
+            (
+                "Cleanin' Out My Closet",
+                297000,
+                8,
+                "Cleanin' Out My Closet",
+                297000,
+            ),
             ("Mockingbird", 250000, 9, "Mockingbird", 251000),
             ("When I'm Gone", 281000, 10, "When I'm Gone", 281500),
-
             // Nirvana - Nevermind - 4 tracks (to make exactly 100)
-            ("Smells Like Teen Spirit", 301000, 1, "Nirvana - Smells Like Teen Spirit (Official Audio)", 301500),
+            (
+                "Smells Like Teen Spirit",
+                301000,
+                1,
+                "Nirvana - Smells Like Teen Spirit (Official Audio)",
+                301500,
+            ),
             ("In Bloom", 255000, 2, "Nirvana - In Bloom", 255400),
-            ("Come As You Are", 219000, 3, "Nirvana - Come As You Are", 219500),
+            (
+                "Come As You Are",
+                219000,
+                3,
+                "Nirvana - Come As You Are",
+                219500,
+            ),
             ("Lithium", 257000, 4, "Nirvana - Lithium", 257200),
         ];
 
@@ -643,7 +814,9 @@ mod tests {
         let mut matched_count = 0;
         let start = std::time::Instant::now();
 
-        for (target_title, target_duration, track_num, cand_title, cand_duration) in &popular_and_niche_tracks {
+        for (target_title, target_duration, track_num, cand_title, cand_duration) in
+            &popular_and_niche_tracks
+        {
             let platform_track = crate::download::TrackDownload {
                 url: format!("https://music.test/track/{}", track_num),
                 file_name: format!("{}.mp3", cand_title),
@@ -662,26 +835,50 @@ mod tests {
             };
 
             let candidate_slice = vec![platform_track];
-            let matched = find_matching_track(target_title, *target_duration, *track_num, &candidate_slice);
+            let matched =
+                find_matching_track(target_title, *target_duration, *track_num, &candidate_slice);
 
-            assert!(matched.is_some(), "Track '{}' failed to match candidate '{}'", target_title, cand_title);
-            let eval = evaluate_track_match(target_title, *target_duration, cand_title, *cand_duration);
-            assert!(eval.is_strict_match, "Track '{}' did not evaluate to strict match (confidence: {})", target_title, eval.confidence);
+            assert!(
+                matched.is_some(),
+                "Track '{}' failed to match candidate '{}'",
+                target_title,
+                cand_title
+            );
+            let eval =
+                evaluate_track_match(target_title, *target_duration, cand_title, *cand_duration);
+            assert!(
+                eval.is_strict_match,
+                "Track '{}' did not evaluate to strict match (confidence: {})",
+                target_title, eval.confidence
+            );
 
             matched_count += 1;
         }
 
         let elapsed = start.elapsed();
-        println!("Matched {}/{} popular and niche songs in {:?}", matched_count, popular_and_niche_tracks.len(), elapsed);
+        println!(
+            "Matched {}/{} popular and niche songs in {:?}",
+            matched_count,
+            popular_and_niche_tracks.len(),
+            elapsed
+        );
         assert_eq!(matched_count, 100);
-        assert!(elapsed.as_millis() < 50, "100 songs took too long: {:?}", elapsed);
+        assert!(
+            elapsed.as_millis() < 50,
+            "100 songs took too long: {:?}",
+            elapsed
+        );
     }
 
     #[test]
     fn unrelated_titles_with_zero_token_overlap_do_not_match() {
         // Regression for Cul-de-sac vs Coelacanth / Slip Under The Door
         let c1 = evaluate_track_match("Cul-de-sac", 225_000, "Coelacanth", 394_000);
-        assert!(c1.title_similarity < 0.40, "similarity={}", c1.title_similarity);
+        assert!(
+            c1.title_similarity < 0.40,
+            "similarity={}",
+            c1.title_similarity
+        );
         assert!(c1.confidence < 0.40, "confidence={}", c1.confidence);
         assert!(!c1.is_strict_match);
 
@@ -701,7 +898,11 @@ mod tests {
             ArtistMatch::Match
         );
         assert_eq!(
-            evaluate_artist_match("Glass Beach", "IndieArchive", "Glass Beach - Cul-de-sac (Official Audio)"),
+            evaluate_artist_match(
+                "Glass Beach",
+                "IndieArchive",
+                "Glass Beach - Cul-de-sac (Official Audio)"
+            ),
             ArtistMatch::Match
         );
         assert_eq!(
@@ -720,26 +921,61 @@ mod tests {
 
     #[test]
     fn matches_album_listing_verifies_both_artist_and_album_title() {
-        assert!(matches_album_listing("Glass Beach", "Plastic Death", "Plastic Death", "Glass Beach"));
-        assert!(!matches_album_listing("Glass Beach", "Plastic Death", "Plastic Death", "Rory Sweeney"));
-        assert!(!matches_album_listing("Glass Beach", "Plastic Death", "The First Glass Beach Album", "Glass Beach"));
-        assert!(!matches_album_listing("The Doors", "Morrison Hotel", "Morrison Hotel (Live)", "The Doors"));
+        assert!(matches_album_listing(
+            "Glass Beach",
+            "Plastic Death",
+            "Plastic Death",
+            "Glass Beach"
+        ));
+        assert!(!matches_album_listing(
+            "Glass Beach",
+            "Plastic Death",
+            "Plastic Death",
+            "Rory Sweeney"
+        ));
+        assert!(!matches_album_listing(
+            "Glass Beach",
+            "Plastic Death",
+            "The First Glass Beach Album",
+            "Glass Beach"
+        ));
+        assert!(!matches_album_listing(
+            "The Doors",
+            "Morrison Hotel",
+            "Morrison Hotel (Live)",
+            "The Doors"
+        ));
     }
 
     #[test]
     fn rejects_derivative_versions_duration_outliers_and_stopword_artists() {
         // Live / slowed / cover / instrumental must fail strict & cap confidence
-        let live = evaluate_track_match("Wild Child", 156_000, "Wild Child (Live at Aquarius)", 156_000);
+        let live = evaluate_track_match(
+            "Wild Child",
+            156_000,
+            "Wild Child (Live at Aquarius)",
+            156_000,
+        );
         assert!(live.has_version_mismatch);
         assert!(!live.is_strict_match);
         assert!(live.confidence < 0.50);
 
-        let slowed = evaluate_track_match("Wild Child", 156_000, "Wild Child (Slowed + Reverb)", 185_000);
+        let slowed = evaluate_track_match(
+            "Wild Child",
+            156_000,
+            "Wild Child (Slowed + Reverb)",
+            185_000,
+        );
         assert!(slowed.has_version_mismatch);
         assert!(!slowed.is_strict_match);
 
         // When canonical title itself is Live, allow Live candidate
-        let intentional_live = evaluate_track_match("Light My Fire (Live)", 420_000, "Light My Fire (Live)", 420_000);
+        let intentional_live = evaluate_track_match(
+            "Light My Fire (Live)",
+            420_000,
+            "Light My Fire (Live)",
+            420_000,
+        );
         assert!(!intentional_live.has_version_mismatch);
         assert!(intentional_live.is_strict_match);
 
@@ -751,7 +987,11 @@ mod tests {
 
         // Substring title containment with unrelated extra words shouldn't get boosted to 0.92
         let end_vs_night = evaluate_track_match("The End", 0, "The End of the Night", 0);
-        assert!(end_vs_night.title_similarity < 0.85, "sim={}", end_vs_night.title_similarity);
+        assert!(
+            end_vs_night.title_similarity < 0.85,
+            "sim={}",
+            end_vs_night.title_similarity
+        );
 
         // Stopword "the" must not cause "The Beatles" to match "The Doors"
         assert_eq!(
@@ -767,22 +1007,23 @@ mod tests {
 
     #[test]
     fn find_matching_track_for_disc_keeps_discs_separate() {
-        let track_proto = |disc: i32, num: i32, title: &str, url: &str| crate::download::TrackDownload {
-            url: url.into(),
-            file_name: format!("{title}.mp3"),
-            title: title.into(),
-            artists: vec!["Artist".into()],
-            album_artist: "Artist".into(),
-            album: "Album".into(),
-            track_number: Some(num),
-            disc_number: Some(disc),
-            genres: None,
-            release_year: Some(2020),
-            source_item_id: None,
-            duration_ms: Some(180_000),
-            fallback_urls: Vec::new(),
-            ..Default::default()
-        };
+        let track_proto =
+            |disc: i32, num: i32, title: &str, url: &str| crate::download::TrackDownload {
+                url: url.into(),
+                file_name: format!("{title}.mp3"),
+                title: title.into(),
+                artists: vec!["Artist".into()],
+                album_artist: "Artist".into(),
+                album: "Album".into(),
+                track_number: Some(num),
+                disc_number: Some(disc),
+                genres: None,
+                release_year: Some(2020),
+                source_item_id: None,
+                duration_ms: Some(180_000),
+                fallback_urls: Vec::new(),
+                ..Default::default()
+            };
         let tracks = vec![
             track_proto(1, 1, "Intro", "https://u/d1t1"),
             track_proto(2, 1, "Intro (Reprise)", "https://u/d2t1"),

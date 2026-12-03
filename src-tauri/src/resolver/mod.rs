@@ -3,7 +3,9 @@ pub mod matcher;
 pub mod provider;
 
 use crate::download::TrackDownload;
-use crate::metadata::types::{AudioCandidate, AudioQualityTier, AudioSource, CanonicalRelease, CanonicalTrack};
+use crate::metadata::types::{
+    AudioCandidate, AudioQualityTier, AudioSource, CanonicalRelease, CanonicalTrack,
+};
 use std::collections::HashSet;
 use tauri::Emitter;
 use tracing::info;
@@ -16,10 +18,7 @@ pub struct AlbumPlatformTracks {
     pub sc: Vec<TrackDownload>,
 }
 
-pub async fn resolve_album_platform_tracks(
-    artist: &str,
-    album_title: &str,
-) -> AlbumPlatformTracks {
+pub async fn resolve_album_platform_tracks(artist: &str, album_title: &str) -> AlbumPlatformTracks {
     let yt_fut = provider::resolve_youtube_album_tracks(artist, album_title);
     let bc_fut = provider::resolve_bandcamp_album_tracks(artist, album_title);
     let sc_fut = provider::resolve_soundcloud_album_tracks(artist, album_title);
@@ -191,7 +190,8 @@ pub async fn resolve_release_candidates(
             // If candidates are still empty (e.g. tracks not matched in album), fall back to single-track probes
             if candidates.is_empty() {
                 let t_artist = track.artists.first().map(|s| s.as_str()).unwrap_or(&artist);
-                let (probed, probes_complete) = resolve_track_outcome(t_artist, &track.title, track.duration_ms).await;
+                let (probed, probes_complete) =
+                    resolve_track_outcome(t_artist, &track.title, track.duration_ms).await;
                 complete &= probes_complete;
                 candidates.extend(probed);
             }
@@ -237,10 +237,18 @@ pub async fn resolve_release_candidates(
     complete
 }
 
-pub async fn persist_complete_release(client: &crate::metadata::MusicBrainzClient, release: &CanonicalRelease, complete: bool) {
-    if !complete { return; }
+pub async fn persist_complete_release(
+    client: &crate::metadata::MusicBrainzClient,
+    release: &CanonicalRelease,
+    complete: bool,
+) {
+    if !complete {
+        return;
+    }
     if let Ok(serialized) = serde_json::to_string(release) {
-        client.write_cache(&format!("release_v7:{}", release.id), &serialized).await;
+        client
+            .write_cache(&format!("release_v7:{}", release.id), &serialized)
+            .await;
     }
 }
 
@@ -257,7 +265,11 @@ pub async fn resolve_candidates_for_track(
     resolve_track_outcome(artist, title, duration_ms).await.0
 }
 
-async fn resolve_track_outcome(artist: &str, title: &str, duration_ms: u64) -> (Vec<AudioCandidate>, bool) {
+async fn resolve_track_outcome(
+    artist: &str,
+    title: &str,
+    duration_ms: u64,
+) -> (Vec<AudioCandidate>, bool) {
     info!(
         "Resolving multi-source candidates for '{} - {}' (duration: {}ms)",
         artist, title, duration_ms
@@ -314,27 +326,25 @@ mod tests {
         };
 
         // When populated manually or via resolver:
-        track.candidates = vec![
-            AudioCandidate {
-                source: AudioSource::HttpStream {
-                    platform: "youtube".into(),
-                    url: "https://music.youtube.com/watch?v=1".into(),
-                    format_id: None,
-                    direct_stream_url: None,
-                    expires_at: None,
-                },
-                quality_tier: AudioQualityTier::HighLossy,
-                codec: "Opus".into(),
-                bitrate_kbps: Some(160),
-                sample_rate_hz: Some(48000),
-                duration_ms: 180000,
-                match_confidence: 0.98,
-                is_strict_match: true,
-                display_label: "YouTube (Opus 160k)".into(),
-                matched_title: Some("Test Track".into()),
-                matched_artist: Some("Test Artist".into()),
+        track.candidates = vec![AudioCandidate {
+            source: AudioSource::HttpStream {
+                platform: "youtube".into(),
+                url: "https://music.youtube.com/watch?v=1".into(),
+                format_id: None,
+                direct_stream_url: None,
+                expires_at: None,
             },
-        ];
+            quality_tier: AudioQualityTier::HighLossy,
+            codec: "Opus".into(),
+            bitrate_kbps: Some(160),
+            sample_rate_hz: Some(48000),
+            duration_ms: 180000,
+            match_confidence: 0.98,
+            is_strict_match: true,
+            display_label: "YouTube (Opus 160k)".into(),
+            matched_title: Some("Test Track".into()),
+            matched_artist: Some("Test Artist".into()),
+        }];
 
         assert_eq!(track.selected_candidate_idx, 0);
         let selected = track.selected_candidate().unwrap();
@@ -358,8 +368,14 @@ mod tests {
         };
         let album_tracks = AlbumPlatformTracks {
             complete: true,
-            yt: vec![track_proto("https://youtube.com/watch?v=1", "In Absentia ΛΟΓΟΣ")],
-            bc: vec![track_proto("https://heavenpierceher.bandcamp.com/track/in-absentia", "In Absentia ΛΟΓΟΣ")],
+            yt: vec![track_proto(
+                "https://youtube.com/watch?v=1",
+                "In Absentia ΛΟΓΟΣ",
+            )],
+            bc: vec![track_proto(
+                "https://heavenpierceher.bandcamp.com/track/in-absentia",
+                "In Absentia ΛΟΓΟΣ",
+            )],
             bc_free: true,
             sc: vec![],
         };

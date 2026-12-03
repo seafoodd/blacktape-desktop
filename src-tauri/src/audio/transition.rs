@@ -26,7 +26,9 @@ pub enum SongKey {
 pub fn song_key(song: &Song) -> SongKey {
     match (song.id, song.source_url.as_deref()) {
         (Some(id), _) => SongKey::Library(id),
-        (None, Some(url)) if song.path.is_empty() && !url.is_empty() => SongKey::Stream(url.to_string()),
+        (None, Some(url)) if song.path.is_empty() && !url.is_empty() => {
+            SongKey::Stream(url.to_string())
+        }
         _ => SongKey::File(song.path.clone()),
     }
 }
@@ -126,24 +128,44 @@ mod tests {
 
     #[test]
     fn song_key_prefers_the_library_id() {
-        assert_eq!(song_key(&song(Some(4), "/a.mp3", Some("https://x"))), SongKey::Library(4));
+        assert_eq!(
+            song_key(&song(Some(4), "/a.mp3", Some("https://x"))),
+            SongKey::Library(4)
+        );
     }
 
     #[test]
     fn song_key_of_a_stream_is_its_url() {
-        assert_eq!(song_key(&song(None, "", Some("https://x"))), SongKey::Stream("https://x".into()));
+        assert_eq!(
+            song_key(&song(None, "", Some("https://x"))),
+            SongKey::Stream("https://x".into())
+        );
     }
 
     #[test]
     fn song_key_without_id_or_stream_url_is_the_path() {
-        assert_eq!(song_key(&song(None, "/a.mp3", None)), SongKey::File("/a.mp3".into()));
-        assert_eq!(song_key(&song(None, "/a.mp3", Some("https://x"))), SongKey::File("/a.mp3".into()));
-        assert_eq!(song_key(&song(None, "", Some(""))), SongKey::File(String::new()));
+        assert_eq!(
+            song_key(&song(None, "/a.mp3", None)),
+            SongKey::File("/a.mp3".into())
+        );
+        assert_eq!(
+            song_key(&song(None, "/a.mp3", Some("https://x"))),
+            SongKey::File("/a.mp3".into())
+        );
+        assert_eq!(
+            song_key(&song(None, "", Some(""))),
+            SongKey::File(String::new())
+        );
     }
 
     #[test]
     fn pending_next_starts_when_a_source_finished() {
-        let pending = PendingNext { cursor: 1, key: SongKey::Library(1), duration: None, sources_at_append: 2 };
+        let pending = PendingNext {
+            cursor: 1,
+            key: SongKey::Library(1),
+            duration: None,
+            sources_at_append: 2,
+        };
         assert!(!pending.started(2));
         assert!(pending.started(1));
         assert!(pending.started(0));
@@ -152,20 +174,29 @@ mod tests {
     #[test]
     fn transition_adopts_the_appended_song_when_the_queue_still_expects_it() {
         let key = SongKey::Library(7);
-        assert_eq!(resolve_transition(&key, Some((3, &SongKey::Library(7)))), Transition::Adopt(3));
+        assert_eq!(
+            resolve_transition(&key, Some((3, &SongKey::Library(7)))),
+            Transition::Adopt(3)
+        );
     }
 
     #[test]
     fn transition_follows_the_new_position_of_the_same_song() {
         // the song was moved: it is still next, at another position of the play order
         let key = SongKey::Library(7);
-        assert_eq!(resolve_transition(&key, Some((5, &SongKey::Library(7)))), Transition::Adopt(5));
+        assert_eq!(
+            resolve_transition(&key, Some((5, &SongKey::Library(7)))),
+            Transition::Adopt(5)
+        );
     }
 
     #[test]
     fn transition_restarts_when_another_song_is_next_now() {
         let key = SongKey::Library(7);
-        assert_eq!(resolve_transition(&key, Some((3, &SongKey::Library(8)))), Transition::Restart(3));
+        assert_eq!(
+            resolve_transition(&key, Some((3, &SongKey::Library(8)))),
+            Transition::Restart(3)
+        );
         let stream = SongKey::Stream("https://a".into());
         assert_eq!(
             resolve_transition(&stream, Some((0, &SongKey::Stream("https://b".into())))),
@@ -175,14 +206,20 @@ mod tests {
 
     #[test]
     fn transition_stops_when_nothing_is_next_any_more() {
-        assert_eq!(resolve_transition(&SongKey::Library(1), None), Transition::Stop);
+        assert_eq!(
+            resolve_transition(&SongKey::Library(1), None),
+            Transition::Stop
+        );
     }
 
     #[test]
     fn should_buffer_only_inside_the_lookahead_of_a_known_length() {
         let len = Duration::from_secs(200);
         assert!(!should_buffer(Some(len), Duration::from_secs(100)));
-        assert!(!should_buffer(Some(len), len - BUFFER_LOOKAHEAD - Duration::from_millis(1)));
+        assert!(!should_buffer(
+            Some(len),
+            len - BUFFER_LOOKAHEAD - Duration::from_millis(1)
+        ));
         assert!(should_buffer(Some(len), len - BUFFER_LOOKAHEAD));
         assert!(should_buffer(Some(len), len));
         assert!(should_buffer(Some(len), len + Duration::from_secs(3)));
@@ -203,8 +240,14 @@ mod tests {
     fn effective_duration_prefers_the_decoder() {
         let decoded = Some(Duration::from_millis(1500));
         assert_eq!(effective_duration(decoded, 9000), decoded);
-        assert_eq!(effective_duration(None, 9000), Some(Duration::from_millis(9000)));
-        assert_eq!(effective_duration(Some(Duration::ZERO), 9000), Some(Duration::from_millis(9000)));
+        assert_eq!(
+            effective_duration(None, 9000),
+            Some(Duration::from_millis(9000))
+        );
+        assert_eq!(
+            effective_duration(Some(Duration::ZERO), 9000),
+            Some(Duration::from_millis(9000))
+        );
         assert_eq!(effective_duration(None, 0), None);
         assert_eq!(effective_duration(Some(Duration::ZERO), 0), None);
     }
@@ -215,6 +258,9 @@ mod tests {
         assert_eq!(progress_fraction(Duration::from_secs(25), len), 0.25);
         assert_eq!(progress_fraction(Duration::from_secs(150), len), 1.0);
         assert_eq!(progress_fraction(Duration::from_secs(5), None), 0.0);
-        assert_eq!(progress_fraction(Duration::from_secs(5), Some(Duration::ZERO)), 0.0);
+        assert_eq!(
+            progress_fraction(Duration::from_secs(5), Some(Duration::ZERO)),
+            0.0
+        );
     }
 }

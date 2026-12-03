@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 
-const source = readFileSync(new URL("./telemetry-webview.js", import.meta.url), "utf8");
+const source = readFileSync(
+  new URL("./telemetry-webview.js", import.meta.url),
+  "utf8",
+);
 
 function initializeTelemetry(url: string, devOrigin: string | null = null) {
   const startSentry = vi.fn();
@@ -15,14 +18,21 @@ function initializeTelemetry(url: string, devOrigin: string | null = null) {
 }
 
 describe("Sentry webview initialization", () => {
-  it.each(["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"])(
-    "starts on the packaged app at %s",
-    (url) => expect(initializeTelemetry(url)).toHaveBeenCalledOnce(),
+  it.each([
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+  ])("starts on the packaged app at %s", (url) =>
+    expect(initializeTelemetry(url)).toHaveBeenCalledOnce(),
   );
 
   it("starts on the configured development origin", () => {
-    expect(initializeTelemetry("http://localhost:1420/settings", "http://localhost:1420"))
-      .toHaveBeenCalledOnce();
+    expect(
+      initializeTelemetry(
+        "http://localhost:1420/settings",
+        "http://localhost:1420",
+      ),
+    ).toHaveBeenCalledOnce();
   });
 
   it.each([

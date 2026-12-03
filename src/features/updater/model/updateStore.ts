@@ -101,12 +101,19 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
  * Whether finding `found` should draw attention: only a background check (the user did not ask), and only once
  * per version (the periodic check finds the same update again and again). Pure.
  */
-export function shouldFlash(silent: boolean, known: string | null, found: string): boolean {
+export function shouldFlash(
+  silent: boolean,
+  known: string | null,
+  found: string,
+): boolean {
   return silent && known !== found;
 }
 
 /** Download progress in whole percent, or null while the size is unknown. */
-export function downloadPercent(downloaded: number, total: number | null): number | null {
+export function downloadPercent(
+  downloaded: number,
+  total: number | null,
+): number | null {
   if (!total || total <= 0) return null;
   return Math.min(100, Math.max(0, Math.floor((downloaded / total) * 100)));
 }

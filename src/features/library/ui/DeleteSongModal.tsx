@@ -13,7 +13,11 @@ interface DeleteSongModalProps {
   beforeDelete?: () => Promise<Song[]>;
 }
 
-const DeleteSongModal = ({ songs, albumTitle, beforeDelete }: DeleteSongModalProps) => {
+const DeleteSongModal = ({
+  songs,
+  albumTitle,
+  beforeDelete,
+}: DeleteSongModalProps) => {
   const isMany = albumTitle !== undefined || songs.length > 1;
   const subject = isMany
     ? `${albumTitle ?? "these songs"} (${songs.length} tracks)`
@@ -64,14 +68,18 @@ const DeleteSongModal = ({ songs, albumTitle, beforeDelete }: DeleteSongModalPro
 
   return (
     <div className={styles.container}>
-      <h2 className={styles.title}>{isMany ? "Delete Album" : "Delete Song"}</h2>
+      <h2 className={styles.title}>
+        {isMany ? "Delete Album" : "Delete Song"}
+      </h2>
       <span className={styles.text}>
         What do you want to do with &quot;{subject}&quot;?
       </span>
       <ul className={styles.options}>
         <li>
-          <b>Remove from app</b> hides {isMany ? "them" : "it"} from the library; the
-          {isMany ? " files stay" : " file stays"} on disk (a rescan can bring it back).
+          <b>Remove from app</b> hides {isMany ? "them" : "it"} from the
+          library; the
+          {isMany ? " files stay" : " file stays"} on disk (a rescan can bring
+          it back).
         </li>
         <li>
           <b>Move to Trash</b> moves {isMany ? "the files" : "the file"} to the

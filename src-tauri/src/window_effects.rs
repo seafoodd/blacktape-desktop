@@ -160,7 +160,11 @@ mod platform {
         // SAFETY: Windows calls this with the live handle of the subclassed window.
         unsafe {
             let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
-            let lparam = if skip_frame_repaint(msg, style) { -1 } else { lparam };
+            let lparam = if skip_frame_repaint(msg, style) {
+                -1
+            } else {
+                lparam
+            };
             DefSubclassProc(hwnd, msg, wparam, lparam)
         }
     }
@@ -366,7 +370,10 @@ mod tests {
             WM_NCACTIVATE, WM_NCPAINT, WS_CAPTION, WS_SYSMENU,
         };
         assert!(platform::skip_frame_repaint(WM_NCACTIVATE, WS_CAPTION));
-        assert!(!platform::skip_frame_repaint(WM_NCACTIVATE, WS_CAPTION | WS_SYSMENU));
+        assert!(!platform::skip_frame_repaint(
+            WM_NCACTIVATE,
+            WS_CAPTION | WS_SYSMENU
+        ));
         assert!(!platform::skip_frame_repaint(WM_NCPAINT, WS_CAPTION));
     }
 
