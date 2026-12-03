@@ -9,7 +9,7 @@ use crate::platforms::soundcloud::download as soundcloud;
 use crate::platforms::soundcloud::download::SkippedTrack;
 use crate::types::Platform;
 use crate::utils::{remove_empty_parents_up_to, sanitize_fs};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, Manager};
@@ -131,14 +131,15 @@ pub fn without_owned(
             selected_candidate_idx: 0,
         })
         .collect();
-    let missing: Vec<String> =
+    let missing_indices: HashSet<usize> =
         crate::library_index::sources::compute_missing(platform, album_artist, &infos, index)
             .into_iter()
-            .map(|t| t.url)
+            .map(|t| t.index)
             .collect();
     tracks
         .into_iter()
-        .filter(|t| missing.contains(&t.url))
+        .enumerate()
+        .filter_map(|(index, track)| missing_indices.contains(&index).then_some(track))
         .collect()
 }
 
@@ -1782,6 +1783,25 @@ mod tests {
         let left = without_owned(Platform::Bandcamp, "Artist", tracks, &index);
         assert_eq!(left.len(), 1);
         assert_eq!(left[0].url, "https://u/2");
+    }
+
+    #[test]
+    fn without_owned_keeps_only_the_missing_sibling_of_a_shared_url() {
+        use crate::db::album_sources::SongSourceRef;
+        use crate::library_index::status::LibraryIndex;
+
+        let url = "https://www.youtube.com/watch?v=shared-album-audio";
+        let tracks = vec![track(url, 1), track(url, 2)];
+        let index = LibraryIndex::from_rows(&[SongSourceRef {
+            source: "youtube".into(),
+            source_url: Some(url.into()),
+            source_item_id: None,
+        }])
+        .with_numbered_titles([(1, "t1".into())]);
+
+        let remaining = without_owned(Platform::Youtube, "Artist", tracks, &index);
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].track_number, Some(2));
     }
 
     #[test]
