@@ -402,7 +402,8 @@ export const useMissingTracksStore = create<MissingTracksState>((set, get) => {
 
     downloadOne: async (album, track, format, overrides) => {
       const missing = await reloadMissing(album);
-      if (!missing || !missingTrackUrls(missing).includes(track.url) || get().unavailable.has(track.url)) return;
+      if (!missing || get().unavailable.has(track.url)) return;
+      if (!playableMissingTracks(missing).some((t) => t.index === track.index && t.url === track.url)) return;
       // Checked after the await: a second click during the read sees the first one's pending entry.
       if (get().pendingUrls.has(track.url)) return;
       await startTracked(missing, [track.url], format, overrides, [track.index]);
@@ -415,12 +416,13 @@ export const useMissingTracksStore = create<MissingTracksState>((set, get) => {
     downloadMany: async (album, tracks) => {
       const missing = await reloadMissing(album);
       if (!missing) return;
-      const wanted = new Set(tracks.map((t) => t.url));
       const pending = get().pendingUrls;
       const dead = get().unavailable;
-      const urls = missingTrackUrls(missing).filter((url) => wanted.has(url) && !pending.has(url) && !dead.has(url));
-      if (urls.length === 0) return;
-      await startTracked(missing, urls, undefined, undefined, tracks.filter((t) => urls.includes(t.url)).map((t) => t.index));
+      const selected = playableMissingTracks(missing).filter((track) =>
+        tracks.some((t) => t.index === track.index && t.url === track.url) &&
+        !pending.has(track.url) && !dead.has(track.url));
+      if (selected.length === 0) return;
+      await startTracked(missing, selected.map((t) => t.url), undefined, undefined, selected.map((t) => t.index));
     },
   };
 });

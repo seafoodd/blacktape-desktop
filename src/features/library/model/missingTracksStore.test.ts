@@ -442,6 +442,20 @@ describe("downloadOne", () => {
     expect(startDownloadMock).not.toHaveBeenCalled();
   });
 
+  it("ignores saved tracks that share a torrent URL with a still-missing track", async () => {
+    const saved = track(1, { url: "magnet:?xt=urn:btih:shared" });
+    const absent = track(2, { url: saved.url });
+    getMissingTracksMock.mockResolvedValue(missing({ tracks: [absent] }));
+    useMissingTracksStore.setState({ artist: "Artist" });
+    const store = useMissingTracksStore.getState();
+
+    await store.downloadOne("A", saved);
+    expect(startDownloadMock).not.toHaveBeenCalled();
+    await store.downloadMany("A", [saved, absent]);
+    expect(startDownloadMock).toHaveBeenCalledTimes(1);
+    expect(startDownloadMock.mock.calls[0][0].overrides.library_album.track_indices).toEqual([absent.index]);
+  });
+
   it("does not start a second download of a song that is already downloading", async () => {
     getMissingTracksMock.mockResolvedValue(missing());
     useMissingTracksStore.setState({ artist: "Artist" });
