@@ -112,12 +112,15 @@ impl TaskRegistry {
         {
             // prepare_command() sets process_group(0), so pid == pgid: kill the group,
             // or ffmpeg/deno grandchildren outlive the cancelled download.
-            let _ = std::process::Command::new("kill")
+            let group_killed = std::process::Command::new("kill")
                 .args(["-KILL", "--", &format!("-{pid}")])
-                .output();
-            let _ = std::process::Command::new("kill")
-                .args(["-9", &pid.to_string()])
-                .output();
+                .output()
+                .is_ok_and(|output| output.status.success());
+            if !group_killed {
+                let _ = std::process::Command::new("kill")
+                    .args(["-9", &pid.to_string()])
+                    .output();
+            }
         }
     }
 

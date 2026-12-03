@@ -9,6 +9,56 @@ use tokio::{process::Command as TokioCommand, time::sleep};
 const FIXTURE_ENV: &str = "BLACKTAPE_DESCENDANT_TEST_FIXTURE";
 const MARKER_ENV: &str = "BLACKTAPE_DESCENDANT_TEST_MARKER";
 
+#[cfg(unix)]
+#[test]
+fn cancelling_download_kills_the_child_and_grandchild() {
+    use crate::download::TaskRegistry;
+    use std::io::{BufRead, BufReader};
+    use std::os::unix::process::{CommandExt, ExitStatusExt};
+    use std::sync::mpsc::{self, RecvTimeoutError};
+
+    let mut child = Command::new("sh")
+        .args(["-c", "sh -c 'echo ready; exec sleep 15' & wait"])
+        .process_group(0)
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("download fixture should spawn");
+    let pid = child.id();
+    let output = BufReader::new(child.stdout.take().expect("fixture stdout should be piped"));
+    let (sender, receiver) = mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        for line in output.lines().map_while(Result::ok) {
+            if sender.send(line).is_err() {
+                break;
+            }
+        }
+    });
+
+    let ready = receiver.recv_timeout(Duration::from_secs(5));
+    TaskRegistry::kill_pid(pid);
+    let eof = receiver.recv_timeout(Duration::from_secs(5));
+    if matches!(eof, Err(RecvTimeoutError::Timeout)) {
+        // Clean up the fixture if the production cancellation failed to kill its group.
+        let _ = Command::new("kill")
+            .args(["-KILL", "--", &format!("-{pid}")])
+            .status();
+    }
+    let status = child.wait().expect("download fixture should be reaped");
+    reader.join().expect("fixture output reader should stop");
+
+    assert_eq!(ready.as_deref(), Ok("ready"));
+    assert_eq!(
+        status.signal(),
+        Some(9),
+        "download child survived cancellation"
+    );
+    assert_eq!(
+        eof,
+        Err(RecvTimeoutError::Disconnected),
+        "grandchild survived cancellation"
+    );
+}
+
 #[test]
 #[ignore = "subprocess fixture"]
 fn descendant_fixture_parent() {
