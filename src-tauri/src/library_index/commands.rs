@@ -82,11 +82,19 @@ fn source_status(row: &AlbumSourceRow, fallback: Platform, index: &LibraryIndex)
 /// "owned": url keys are exact, names are not. Pure.
 pub fn scoped_index(base: &LibraryIndex, meta: &[SongMeta], album_artist: &str, album: &str) -> LibraryIndex {
     let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
-    let own = || meta.iter().filter(|(artist, alb, ..)| same(artist, album_artist) && same(alb, album));
+    let exact_album = meta.iter().any(|(artist, alb, ..)| same(artist, album_artist) && alb == album);
+    let own = || meta.iter().filter(|(artist, alb, ..)| same(artist, album_artist)
+        && if exact_album { alb == album } else { same(alb, album) });
     base.clone()
         .with_slugs(own().map(|(_, _, _, slug, _)| slug.clone()))
         .with_titles(own().map(|(artist, _, title, ..)| (artist.clone(), title.clone())))
         .with_numbered_titles(own().filter_map(|(_, _, title, _, number)| number.map(|n| (n, title.clone()))))
+}
+
+fn sources_for_album(sources: &[AlbumSourceRow], meta: &[SongMeta], artist: &str, album: &str) -> Vec<AlbumSourceRow> {
+    let variants: HashSet<&str> = meta.iter().filter(|(a, b, ..)|
+        a.eq_ignore_ascii_case(artist) && b.eq_ignore_ascii_case(album)).map(|(_, b, ..)| b.as_str()).collect();
+    sources.iter().filter(|row| variants.len() <= 1 || row.album == album).cloned().collect()
 }
 
 /// Status of every requested album url from the stored sources (`sources` is keyed by `album_key`); albums
@@ -346,7 +354,7 @@ pub struct LibraryAlbumSource {
     pub missing: usize,
 }
 
-/// Groups the songs of an artist by library album (case-insensitive, sorted by title) and pairs every album
+/// Groups the songs of an artist by exact library album title and pairs every album
 /// with its source. Albums without a source (or with a source without tracks) are left out. Pure.
 pub fn artist_album_sources(
     album_artist: &str,
@@ -357,7 +365,7 @@ pub fn artist_album_sources(
     if sources.is_empty() {
         return Vec::new();
     }
-    // lowercase title -> (title as the library spells it, refs of its songs)
+    // Keep the same exact album identity used by get_artist_albums.
     let mut albums: BTreeMap<String, (String, Vec<SongSourceRef>)> = BTreeMap::new();
     for song in songs {
         let title = song.album.trim();
@@ -365,7 +373,7 @@ pub fn artist_album_sources(
             continue;
         }
         let entry = albums
-            .entry(title.to_lowercase())
+            .entry(title.to_string())
             .or_insert_with(|| (song.album.clone(), Vec::new()));
         entry.1.push(SongSourceRef {
             source: song.source.clone(),
@@ -414,14 +422,15 @@ pub async fn get_artist_album_sources(
     let base = LibraryIndex::from_rows(&refs);
     // one album at a time, each with the names of its own songs only
     let mut albums: Vec<String> = songs.iter().map(|s| s.album.clone()).collect();
-    albums.sort_by_key(|a| a.to_lowercase());
-    albums.dedup_by_key(|a| a.to_lowercase());
+    albums.sort();
+    albums.dedup();
     let mut out = Vec::new();
     for album in albums {
         let of_album: Vec<AlbumSongSourceRef> =
-            songs.iter().filter(|s| s.album.to_lowercase() == album.to_lowercase()).cloned().collect();
+            songs.iter().filter(|s| s.album == album).cloned().collect();
         let index = scoped_index(&base, &meta, &album_artist, &album);
-        out.extend(artist_album_sources(&album_artist, &sources, &of_album, &index));
+        let applicable = sources_for_album(&sources, &meta, &album_artist, &album);
+        out.extend(artist_album_sources(&album_artist, &applicable, &of_album, &index));
     }
     out.sort_by_key(|a| a.album.to_lowercase());
     Ok(out)
@@ -492,6 +501,9 @@ async fn cached_preview(
             .any(|d| d.tracks.iter().any(|t| t.candidates.is_empty()));
         if needs_resolution {
             let complete = crate::resolver::resolve_release_candidates(&mut canonical, None, url).await;
+            if !complete {
+                return Err("Some audio sources could not be searched. The previous album link was kept. Please retry.".into());
+            }
             if let (true, Ok(serialized)) = (complete, serde_json::to_string(&canonical)) {
                 client
                     .write_cache(&format!("release:{}", canonical.id), &serialized)
@@ -529,8 +541,7 @@ pub async fn link_album_source(
         .ok_or_else(|| "The platform returned no downloadable tracks for this album.".to_string())?;
     let guard = db.lock().await;
     // one platform album per library album: the previous link (if any) goes
-    guard.delete_album_sources_for(&album_artist, &album).await.map_err(db_error)?;
-    guard.upsert_album_source(&source).await.map_err(db_error)
+    guard.replace_album_source(&source).await.map_err(db_error)
 }
 
 /// Removes the link of the library album (`album_artist`, `album`) to its platform album.
@@ -572,7 +583,8 @@ pub async fn get_missing_tracks(
         let meta = guard.list_song_meta().await.map_err(db_error)?;
         (sources, album_songs, library_refs, meta)
     };
-    let Some(row) = match_source(&sources, &album_artist, &album, &album_songs).cloned() else {
+    let applicable = sources_for_album(&sources, &meta, &album_artist, &album);
+    let Some(row) = match_source(&applicable, &album_artist, &album, &album_songs).cloned() else {
         return Ok(None);
     };
     let index = scoped_index(&LibraryIndex::from_rows(&library_refs), &meta, &album_artist, &album);
@@ -616,6 +628,20 @@ mod tests {
         assert!(!index.contains_by_meta("Artist", "Big Jacket"));
         assert!(!index.contains_by_fuzzy_title("Artist", "Big Jacket"));
         assert!(index.contains_by_fuzzy_title("Artist", "Good Sunday"));
+    }
+
+    #[test]
+    fn case_distinct_library_albums_keep_separate_ownership_and_links() {
+        let meta: Vec<SongMeta> = vec![
+            ("Elysium".into(), "Album".into(), "First".into(), make_canonical_slug("Elysium", "First"), Some(1)),
+            ("Elysium".into(), "album".into(), "Second".into(), make_canonical_slug("Elysium", "Second"), Some(2)),
+        ];
+        let index = scoped_index(&LibraryIndex::default(), &meta, "Elysium", "Album");
+        assert!(index.contains_by_meta("Elysium", "First"));
+        assert!(!index.contains_by_meta("Elysium", "Second"));
+        let rows = vec![row(1, "Elysium", "Album", Platform::Bandcamp, &[T1])];
+        assert_eq!(sources_for_album(&rows, &meta, "Elysium", "Album").len(), 1);
+        assert!(sources_for_album(&rows, &meta, "Elysium", "album").is_empty());
     }
 
     #[test]
@@ -914,14 +940,14 @@ mod tests {
     }
 
     #[test]
-    fn artist_album_sources_sort_by_title_and_merge_case_variants() {
+    fn artist_album_sources_preserve_exact_case_distinct_titles() {
         let sources = vec![
             row(1, "Artist", "b side", Platform::Bandcamp, &[T1]),
             row(2, "Artist", "A Side", Platform::Bandcamp, &[T2]),
         ];
         let songs = vec![album_song("B Side", "bandcamp", T1), album_song("b side", "bandcamp", T1), album_song("A Side", "bandcamp", T2)];
         let out = artist_album_sources("Artist", &sources, &songs, &LibraryIndex::default());
-        assert_eq!(out.iter().map(|a| a.album.as_str()).collect::<Vec<_>>(), vec!["A Side", "B Side"]);
+        assert_eq!(out.iter().map(|a| a.album.as_str()).collect::<Vec<_>>(), vec!["A Side", "B Side", "b side"]);
     }
 
     #[test]

@@ -333,6 +333,13 @@ pub(crate) async fn open_rutracker_login(window: WebviewWindow) -> Result<(), St
     super::rutracker::open_login(window.app_handle()).await
 }
 
+#[tauri::command]
+pub(crate) async fn cancel_rutracker_login(window: WebviewWindow) -> Result<(), String> {
+    require_settings_window(window.label())?;
+    super::rutracker::cancel_login(window.app_handle());
+    Ok(())
+}
+
 #[derive(Default)]
 pub(crate) struct Inspections(Mutex<InspectionJobs>);
 

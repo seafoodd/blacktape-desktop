@@ -33,6 +33,7 @@ describe("torrent capability", () => {
       "torrent:allow-set-torrent-indexer-enabled",
       "torrent:allow-test-torrent-indexer",
       "torrent:allow-open-rutracker-login",
+      "torrent:allow-cancel-rutracker-login",
       "torrent:allow-get-rutracker-status",
       "torrent:allow-sign-in-rutracker",
       "torrent:allow-sign-out-rutracker",

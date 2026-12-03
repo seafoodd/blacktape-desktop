@@ -6,6 +6,11 @@ import type { AlbumTrackInfo } from "@/shared/lib/remote/albumPreview.ts";
 
 const ACTIVE_STATUSES = new Set(["downloading", "idle", "processing"]);
 
+/** Rendering uses exact database identity, never a case-folded/fuzzy matching key. */
+export function libraryAlbumRenderKey(album: Pick<Album, "album_artist" | "title">): string {
+  return JSON.stringify([album.album_artist, album.title]);
+}
+
 export function groupMissingSelection<T extends { album: string; track: { url: string } }>(
   tracks: readonly T[],
   canDownload: (url: string) => boolean,
@@ -101,14 +106,19 @@ export function matchDownloadToLibraryAlbum(
   missingReady: boolean,
 ): string | undefined {
   if (missingReady) {
-    const byUrl = Object.entries(missingSources).find(([, source]) =>
+    const byUrl = Object.entries(missingSources).filter(([, source]) =>
       sameUrl(source.source_url, d.url),
-    )?.[0];
-    if (byUrl !== undefined) return byUrl;
+    );
+    const exact = byUrl.find(([title]) => title === d.albumTitle)?.[0];
+    if (exact !== undefined) return exact;
+    if (byUrl.length === 1) return byUrl[0][0];
   }
+  const exact = albums.find((a) => a.title === d.albumTitle);
+  if (exact) return exact.title;
   const norm = normalizeAlbumTitle(d.albumTitle);
   if (!norm) return undefined;
-  return albums.find((a) => normalizeAlbumTitle(a.title) === norm)?.title;
+  const matches = albums.filter((a) => normalizeAlbumTitle(a.title) === norm);
+  return matches.length === 1 ? matches[0].title : undefined;
 }
 
 export interface IntegratedDownloadingTrack {

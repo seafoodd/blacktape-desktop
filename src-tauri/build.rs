@@ -25,6 +25,7 @@ fn main() {
             "set_torrent_indexer_enabled",
             "test_torrent_indexer",
             "open_rutracker_login",
+            "cancel_rutracker_login",
             "get_rutracker_status",
             "sign_in_rutracker",
             "sign_out_rutracker",

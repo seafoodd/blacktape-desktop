@@ -101,10 +101,31 @@ pub struct TrackOverride {
 /// User-edited album metadata & per-track candidate choices passed to `download`.
 #[derive(Debug, Clone, Default, PartialEq, serde::Deserialize)]
 pub struct DownloadOverrides {
+    pub library_album: Option<LibraryAlbumTarget>,
     pub title: Option<String>,
     pub artist: Option<String>,
     pub year: Option<i32>,
     pub tracks: Option<Vec<TrackOverride>>,
+}
+
+/// An existing library album that a missing-track download must preserve.
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+pub struct LibraryAlbumTarget {
+    pub album: String,
+    pub album_artist: String,
+    pub track_indices: Vec<usize>,
+}
+
+impl LibraryAlbumTarget {
+    pub fn selected_positions(&self, source_url: &str, track_count: usize) -> Result<std::collections::HashSet<usize>, String> {
+        if source_url.starts_with("canonical:rg:") {
+            return Err("This album is linked to an automatic edition. Use Change linked album to choose a specific edition before downloading missing songs.".into());
+        }
+        if self.track_indices.is_empty() || self.track_indices.iter().any(|i| *i >= track_count) {
+            return Err("The linked edition's selected tracks are no longer valid. Relink the album.".into());
+        }
+        Ok(self.track_indices.iter().copied().collect())
+    }
 }
 
 /// Where a downloaded single track belongs: the library album and song it stands for (the user picked this

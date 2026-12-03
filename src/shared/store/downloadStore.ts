@@ -75,6 +75,8 @@ interface TrackOverride {
 }
 
 export interface DownloadOverrides {
+  /** Existing library destination, independent of remote release metadata. */
+  library_album?: { album: string; album_artist: string; track_indices: number[] };
   title?: string;
   artist?: string;
   year?: number | null;
@@ -206,8 +208,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
             const { selectedTab } = useLibraryStore.getState();
             if (selectedTab) {
               try {
-                const albums = await getArtistAlbums(selectedTab);
-                useLibraryStore.setState({ albums });
+                await useLibraryStore.getState().refreshAlbums();
               } catch (e) {
                 console.error("Auto-fetch albums on track saved failed", e);
               }
@@ -237,8 +238,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => {
             const { selectedTab } = useLibraryStore.getState();
             if (selectedTab) {
               try {
-                const albums = await getArtistAlbums(selectedTab);
-                useLibraryStore.setState({ albums });
+                await useLibraryStore.getState().refreshAlbums();
               } catch (e) {
                 console.error("Auto-fetch albums failed", taskId, e);
               }

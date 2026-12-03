@@ -77,6 +77,7 @@ import {
   normalizeAlbumTitle,
   groupMissingSelection,
   isActiveLibraryDownload,
+  libraryAlbumRenderKey,
   matchDownloadToLibraryAlbum,
   prepareAlbumDeletion,
   unifiedAlbumKey,
@@ -84,7 +85,7 @@ import {
 
 const ArtistAlbums = () => {
   const { activeDownloads, cancelDownload, dismissDownload } = useDownloadStore();
-  const { selectedTab, tabs, albums, scrollToAlbum, setScrollToAlbum } =
+  const { selectedTab, tabs, albums, artistAlbumsStatus, refreshAlbums, scrollToAlbum, setScrollToAlbum } =
     useLibraryStore();
   const containerRef = useRef<HTMLDivElement>(null);
   const { startPlayback } = useAudioStore();
@@ -477,7 +478,7 @@ const ArtistAlbums = () => {
           scopeTracks: tracks,
           displayTitle: groups.length > 1 ? `${album} · Album ${position + 1} of ${groups.length}` : undefined,
           start: (format, overrides) => {
-            void downloadMissing(album, format, overrides, urls);
+            void downloadMissing(album, format, overrides, urls, tracks.map((track) => track.index));
             chooseAlbumQuality(position + 1);
           },
         });
@@ -676,7 +677,7 @@ const ArtistAlbums = () => {
           if (urls.length === 0) return;
           openQualityMenu(
             missingDownloadParams(missing, urls),
-            { scopeTracks: tracks, start: (format, overrides) => void downloadMissing(album.title, format, overrides, urls) },
+            { scopeTracks: tracks, start: (format, overrides) => void downloadMissing(album.title, format, overrides, urls, tracks.map((track) => track.index)) },
           );
         },
         find: () =>
@@ -905,16 +906,8 @@ const ArtistAlbums = () => {
     );
   }
 
-  if (albums.length === 0 && activeArtistDownloads.length === 0 && failedArtistDownloads.length === 0) {
-    return (
-      <div className={styles.container}>
-        <div className={styles.selectArtistPrompt}>
-          <h2>No albums found</h2>
-          <p>This artist has no albums in your library, or their music is still being scanned.</p>
-        </div>
-      </div>
-    );
-  }
+  const hasArtistContent = albums.length > 0 ||
+    activeArtistDownloads.length > 0 || failedArtistDownloads.length > 0;
 
   return (
     <div
@@ -928,6 +921,25 @@ const ArtistAlbums = () => {
       }}
     >
       <h1 className={clsx(styles.artistName, "truncate")}>{selectedTab}</h1>
+      {artistAlbumsStatus === "loading" && albums.length === 0 && (
+        <div className={styles.selectArtistPrompt} role="status">
+          <p>Loading albums…</p>
+        </div>
+      )}
+      {artistAlbumsStatus === "error" && (
+        <div className={styles.downloadErrorBanner}>
+          <span role="alert">Couldn’t load albums.</span>
+          <button type="button" className={styles.errorBannerAction} onClick={() => void refreshAlbums()}>
+            Retry
+          </button>
+        </div>
+      )}
+      {artistAlbumsStatus === "ready" && !hasArtistContent && (
+        <div className={styles.selectArtistPrompt}>
+          <h2>No albums found</h2>
+          <p>This artist has no albums in your library, or their music is still being scanned.</p>
+        </div>
+      )}
       {unmatchedFailedDownloads.map((failed) => (
         <div key={failed.id} className={styles.downloadErrorBanner} role="alert">
           <span>
@@ -936,7 +948,7 @@ const ArtistAlbums = () => {
           </span>
           <button
             type="button"
-            className={styles.downloadErrorDismiss}
+            className={styles.errorBannerAction}
             onClick={() => dismissDownload(failed.id)}
             aria-label="Dismiss error"
           >
@@ -1076,7 +1088,7 @@ const ArtistAlbums = () => {
             className={styles.albumBlock}
             data-album-title={album.title}
             // Stable unified key matches downloading album blocks so track 1 saving does not remount the card.
-            key={unifiedAlbumKey(selectedTab, album.title)}
+            key={libraryAlbumRenderKey(album)}
             onContextMenu={(e) => openMenu(e, albumMenuItems(album))}
           >
             <div

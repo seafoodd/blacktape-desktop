@@ -17,6 +17,11 @@ For larger changes, have a separate reviewer (a subagent or `superpowers:request
 
 ## Bugs
 
+- RuTracker automatic operations must have bounded, cancellable waits. Manual browser login owns navigation until it ends; background requests must not replace its form or CAPTCHA. Count page-loading time separately from human interaction, and distinguish explicit server errors from connectivity failures and timeouts.
+
+- Keep library album identity separate from remote release metadata. Filling missing tracks must preserve the exact destination artist/title. Use pinned-edition indices for canonical releases; platform previews may contain skipped rows, so their indices need mapping. Shared torrent URLs identify swarms, not individual selected or owned tracks.
+- All artist album refreshes must use the same guarded store action as navigation. Show the artist album empty state only after a successful load. React keys must distinguish exact library album identities; case-folded search/matching keys can collide for separately stored albums.
+
 - Torrent integration fixtures must use private metadata and loopback-only discovery. Never announce a test swarm to public trackers or DHT: other test clients can be mistaken for seeders and prevent retry coverage.
 
 - When replacing progress text with a hover action, keep their centers aligned and prevent the hidden text from intercepting pointer events. Verify the actual hover target and click in a browser, not only opacity or rendered markup.

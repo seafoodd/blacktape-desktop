@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import {
   downloadingAlbumMetaLine,
   isActiveLibraryDownload,
+  libraryAlbumRenderKey,
   normalizeAlbumTitle,
   matchDownloadToLibraryAlbum,
   prepareAlbumDeletion,
@@ -58,6 +59,14 @@ function missingTrack(overrides: Partial<AlbumTrackInfo> = {}): AlbumTrackInfo {
 }
 
 describe("artistAlbumsDownloads", () => {
+  it("distinguishes exact library titles and refuses ambiguous normalized download matches", () => {
+    const albums = [{ title: "Dance For The Celestial Beings" }, { title: "Dance for the Celestial Beings" }];
+    const renderKeys = albums.map((album) => libraryAlbumRenderKey({ ...album, album_artist: "Elysium" }));
+    expect(new Set(renderKeys).size).toBe(2);
+    expect(libraryAlbumRenderKey({ ...albums[0], album_artist: "C418" })).not.toBe(renderKeys[0]);
+    expect(matchDownloadToLibraryAlbum(dl({ albumTitle: albums[1].title }), albums, {}, true)).toBe(albums[1].title);
+    expect(matchDownloadToLibraryAlbum(dl({ albumTitle: "DANCE FOR THE CELESTIAL BEINGS" }), albums, {}, true)).toBeUndefined();
+  });
   it("drains matching downloads before reading the songs to delete", async () => {
     const album = { title: "Morrison Hotel", songs: [{ id: 1 }] };
     let finish!: () => void;

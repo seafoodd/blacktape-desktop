@@ -1,8 +1,8 @@
 import { addSongsToPlaylist } from "@/features/library/lib/addToPlaylist.tsx";
 import { SONG_DRAG_MIME, decodeSongDrag } from "@/shared/lib/ui/dragSongs.ts";
 import styles from "./playlists.module.css";
-import { AiOutlineSearch } from "react-icons/ai";
-import { useEffect, useState } from "react";
+import { AiOutlineClose, AiOutlineSearch } from "react-icons/ai";
+import { useEffect, useRef, useState } from "react";
 import { BiPlus } from "react-icons/bi";
 import { MdFavorite } from "react-icons/md";
 import clsx from "clsx";
@@ -20,6 +20,7 @@ interface PlaylistsProps {
 export const Playlists = ({ className }: PlaylistsProps) => {
   const { openModal } = useModalStore();
   const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
   const {
     playlists,
     fetchPlaylists,
@@ -132,6 +133,7 @@ export const Playlists = ({ className }: PlaylistsProps) => {
     <div className={clsx(styles.container, className)}>
       <div className={styles.searchWrapper}>
         <input
+          ref={inputRef}
           className={styles.searchInput}
           type="text"
           placeholder="Search playlists..."
@@ -148,7 +150,22 @@ export const Playlists = ({ className }: PlaylistsProps) => {
           }}
           onFocus={(e) => e.currentTarget.select()}
         />
-        <AiOutlineSearch size={18} className={styles.searchIcon} />
+        {query.length > 0 ? (
+          <button
+            type="button"
+            className={clsx(styles.searchIcon, styles.clearSearchButton)}
+            aria-label="Clear playlist search"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setQuery("");
+              inputRef.current?.focus();
+            }}
+          >
+            <AiOutlineClose size={18} />
+          </button>
+        ) : (
+          <AiOutlineSearch size={18} className={styles.searchIcon} />
+        )}
       </div>
       <div className={styles.playlistContainer}>
         <button
