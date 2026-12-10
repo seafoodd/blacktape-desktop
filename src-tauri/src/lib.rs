@@ -6,6 +6,7 @@ pub mod db;
 mod discord_presence;
 pub mod download;
 pub mod favorites;
+mod infra;
 pub mod library_index;
 mod lyrics;
 pub mod metadata;

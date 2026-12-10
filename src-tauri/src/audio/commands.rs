@@ -1,5 +1,6 @@
-use crate::audio::player::{clamp_volume, lock_player, AudioPlayer, RepeatMode};
+use crate::audio::player::{clamp_volume, lock_player, AudioPlayer};
 use crate::audio::queue_ops;
+use crate::audio::types::RepeatMode;
 use crate::db::db::Database;
 use crate::Song;
 use std::sync::Mutex;

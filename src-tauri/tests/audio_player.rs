@@ -1,4 +1,4 @@
-use blacktape_desktop_lib::audio::player::RepeatMode;
+use blacktape_desktop_lib::audio::types::RepeatMode;
 use blacktape_desktop_lib::types::{Platform, QualityTier, Song};
 
 fn create_mock_song(id: i64, title: &str, duration_ms: u64) -> Song {

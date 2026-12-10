@@ -9,8 +9,6 @@ use crate::library_index::status::{platform_from_str, platform_to_str, LibraryIn
 use crate::platforms::soundcloud::download::SkippedTrack;
 use crate::types::Platform;
 use html_escape::decode_html_entities;
-use std::collections::HashMap;
-use std::time::{Duration, Instant};
 
 /// Downloadable rows of a preview, with the html entities decoded the same way the post-processor decodes the
 /// tags (so titles shown for missing tracks look like the ones of the downloaded songs).
@@ -326,34 +324,6 @@ pub fn match_source<'a>(
         }
     }
     best.map(|(row, _)| row)
-}
-
-/// A small time-limited map (the refreshed previews are cached for an hour, D8). `now` is a parameter so the
-/// expiry is testable without sleeping.
-pub struct TtlCache<V: Clone> {
-    ttl: Duration,
-    entries: HashMap<String, (Instant, V)>,
-}
-
-impl<V: Clone> TtlCache<V> {
-    pub fn new(ttl: Duration) -> Self {
-        Self {
-            ttl,
-            entries: HashMap::new(),
-        }
-    }
-
-    pub fn get(&self, key: &str, now: Instant) -> Option<V> {
-        let (stored_at, value) = self.entries.get(key)?;
-        (now.saturating_duration_since(*stored_at) < self.ttl).then(|| value.clone())
-    }
-
-    pub fn put(&mut self, key: String, value: V, now: Instant) {
-        let ttl = self.ttl;
-        self.entries
-            .retain(|_, (at, _)| now.saturating_duration_since(*at) < ttl);
-        self.entries.insert(key, (now, value));
-    }
 }
 
 #[cfg(test)]
@@ -1114,34 +1084,6 @@ mod tests {
         assert_eq!(
             match_source(&rows, "A", "Mine", &refs).map(|r| r.id),
             Some(2)
-        );
-    }
-
-    // ---- TtlCache
-
-    #[test]
-    fn ttl_cache_returns_fresh_and_drops_expired_entries() {
-        let start = Instant::now();
-        let mut cache = TtlCache::new(Duration::from_secs(3600));
-        cache.put("k".to_string(), 5, start);
-        assert_eq!(cache.get("k", start + Duration::from_secs(10)), Some(5));
-        assert_eq!(cache.get("k", start + Duration::from_secs(3599)), Some(5));
-        assert_eq!(cache.get("k", start + Duration::from_secs(3600)), None);
-        assert_eq!(cache.get("other", start), None);
-    }
-
-    #[test]
-    fn ttl_cache_put_replaces_and_prunes() {
-        let start = Instant::now();
-        let mut cache = TtlCache::new(Duration::from_secs(60));
-        cache.put("old".to_string(), 1, start);
-        cache.put("k".to_string(), 2, start + Duration::from_secs(100));
-        cache.put("k".to_string(), 3, start + Duration::from_secs(110));
-        assert_eq!(cache.get("k", start + Duration::from_secs(111)), Some(3));
-        assert_eq!(
-            cache.get("old", start + Duration::from_secs(1)),
-            None,
-            "pruned on the later put"
         );
     }
 }

@@ -6,10 +6,10 @@
 use crate::db::album_sources::{AlbumSongSourceRef, AlbumSourceRow, SongMeta, SongSourceRef};
 use crate::db::db::Database;
 use crate::download::album_preview::{album_preview, AlbumPreview, AlbumTrackInfo};
+use crate::infra::cache::TtlCache;
 use crate::library_index::normalize::normalize_url_key;
 use crate::library_index::sources::{
     compute_missing, count_owned, match_source, refreshed_source, row_tracks, row_tracks_of_new,
-    TtlCache,
 };
 use crate::library_index::status::{
     album_state, platform_from_str, slugs_contain, AlbumStatus, DownloadState, LibraryIndex,

@@ -57,6 +57,9 @@ artist sections with independent cursors. Its [bridge helper](../src/shared/lib/
 `searchPageStore.paginationRetry.test.ts`](../src/features/search/model/searchPageStore.paginationRetry.test.ts) when
 changing those paths.
 
+Rust search suggestions and refreshed library previews share the [TTL cache](../src-tauri/src/infra/cache.rs).
+The cache uses only the Rust standard library, and each consumer sets its own expiration policy.
+
 Canonical release metadata, platform previews, and local album identity serve different parts of the flow. The
 [Choose version modal](../src/features/library/ui/ChooseVersionModal.tsx) browses source candidates and previews editions by
 disc before saving the selected link. Keep the exact destination artist and title when filling gaps in the library.
