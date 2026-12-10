@@ -1,6 +1,6 @@
 # Releasing Blacktape
 
-Use the existing bump script and GitHub Release workflow. Start with a version-only PR from current master, merge it with passing CI, then tag the merged commit. Building creates a draft; publishing is a separate action that requires the user's explicit request.
+Use the existing bump script and GitHub Release workflow. Include the changes being released and the version bump in one PR against current master. Merge with passing CI, then tag the merged commit. The workflow creates a draft. Publishing requires the user's explicit request.
 
 ## Check the starting state
 
@@ -18,14 +18,13 @@ gh release list
 gh run list --workflow release.yml --limit 10
 ```
 
-Verify that the intended feature commits are in `origin/master` using ancestry and diffs. For example, `git merge-base --is-ancestor <feature-commit> origin/master` must exit with code 0. A branch name or version label does not prove that its changes are included.
+Review the branch against `origin/master`. Confirm that the intended changes are on the PR branch or already on master. If they are all already on master, use a version-only PR.
 
-## Prepare the version-only PR
+## Prepare the release PR
 
-The following commands use `0.8.1` as an example. Substitute the intended version and choose an unused branch name. Do not reuse this version if it has already been released.
+Use the branch that contains the changes being released and bring it up to date with freshly fetched `origin/master`. If you are starting from scratch, create a branch from `origin/master` and apply the intended changes there. The commands below use `0.8.1` as an example. Choose a version that has yet to be released.
 
 ```powershell
-git switch -c chore/release-0.8.1 origin/master
 npm run bump -- 0.8.1
 git diff --check
 git diff
@@ -52,13 +51,13 @@ cargo test
 Pop-Location
 ```
 
-Check each exit code; stop on failure. Review and commit only the version changes, push the release branch, and open a PR against `master`. Keep CI optimizations, formatting and application fixes in separate PRs. If a prerequisite fix is needed, merge it with passing CI first and update the release branch.
+Check each exit code and stop on failure. Review the complete PR diff for the intended changes and the version bump. Commit the five version files, push the branch, and open or update its PR against `master`. Keep unrelated CI optimizations and formatting out of the release PR.
 
 ```powershell
 git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
 git commit -m "chore(release): bump version to 0.8.1"
-git push -u origin chore/release-0.8.1
-gh pr create --base master --head chore/release-0.8.1 --title "chore(release): bump version to 0.8.1" --body "Prepare the version-only 0.8.1 release from current master."
+git push -u origin HEAD
+gh pr create --base master
 gh pr checks <pr-number> --watch
 ```
 
@@ -66,7 +65,7 @@ Before merging, review `git diff origin/master...HEAD` and require all PR checks
 
 ## Merge, tag and build
 
-Merge through the PR. Fetch master again, obtain the PR's merged commit SHA, and verify it is the intended `origin/master` commit. If master advanced meanwhile, inspect the intervening changes before choosing the release commit.
+Merge through the PR. Fetch master again, obtain the PR's merged commit SHA, and verify it is the intended `origin/master` commit and contains both the changes being released and the bumped version. If master advanced meanwhile, inspect the intervening changes before choosing the release commit.
 
 Create the tag on that verified merged SHA, never on the pre-merge release branch. These commands assume the tag does not already exist locally or remotely:
 
@@ -118,4 +117,4 @@ Treat these as separate facts:
 
 Before deleting or replacing anything, inspect active workflows and the local/remote tag and release state. Cancel conflicting runs and wait for cancellation before cleanup; otherwise an older run can recreate the release or upload stale files. Deleting a GitHub release does not cancel its workflows or necessarily delete its Git tag. Deleting a remote tag does not remove the local tag.
 
-Do not silently move a published version to different code. Obtain explicit authorization before removing or replacing an existing tag/release. After authorized cleanup, return to the normal version-only PR and merged-commit tag process. Retry only after identifying and addressing the failure or establishing a concrete transient cause.
+Do not silently move a published version to different code. Obtain explicit authorization before removing or replacing an existing tag/release. After authorized cleanup, return to the normal release PR and merged-commit tag process. Retry only after identifying and addressing the failure or establishing a concrete transient cause.
