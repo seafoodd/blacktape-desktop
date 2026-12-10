@@ -4,15 +4,13 @@ use crate::audio::transition::{
     effective_duration, progress_fraction, resolve_transition, should_buffer, song_key,
     PendingNext, SongKey, Transition,
 };
+use crate::audio::types::{PlayerState, RepeatMode};
 use crate::discord_presence::{
     discord_rpc::current_timestamp_ms, DesiredPresence, DiscordRpcClient, PresenceWatcher,
     PushedPresence, SyncAction, DISCORD_SYNC_INTERVAL,
 };
 use crate::download::opus_source::OpusSource;
-use crate::{
-    audio::media_controls::MediaControls,
-    types::{PlayerState, Song},
-};
+use crate::{audio::media_controls::MediaControls, types::Song};
 use rodio::cpal::{
     self,
     traits::{DeviceTrait, HostTrait},
@@ -233,13 +231,6 @@ fn order_insert_next(order: &mut Option<Vec<usize>>, cursor: &mut Option<usize>,
 /// Index in the original queue of the song at `cursor` in the play order.
 pub fn source_index_at(play_order: Option<&[usize]>, cursor: Option<usize>) -> Option<usize> {
     play_order?.get(cursor?).copied()
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RepeatMode {
-    Off,
-    Track,
-    Queue,
 }
 
 pub type BoxedSource = Box<dyn Source<Item = f32> + Send>;
