@@ -719,8 +719,8 @@ async fn delete_songs(
     }
 }
 
-#[command]
-async fn download(
+#[command(rename = "download")]
+async fn start_download(
     app_handle: AppHandle,
     queue_state: State<'_, DownloadQueue>,
     task_registry: State<'_, TaskRegistry>,
@@ -1475,7 +1475,7 @@ pub fn run() {
             search_full,
             get_artist_profile,
             // Download
-            download,
+            start_download,
             download::quality::get_expected_quality,
             download::quality::probe_audio_formats,
             cancel_download,

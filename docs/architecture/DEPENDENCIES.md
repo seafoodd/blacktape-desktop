@@ -1,105 +1,60 @@
 # Dependency policy
 
-This file defines dependency restrictions and the verification procedure. It is not a complete allowlist of existing
-dependencies. [DECISIONS.md](DECISIONS.md) records ownership decisions; [RULES.md](RULES.md) explains how to make new
-ones. The target is an acyclic graph of independently meaningful subsystems, not an acyclic graph of every Rust symbol.
+[DECISIONS.md](DECISIONS.md) records ownership decisions. [RULES.md](RULES.md) explains how to make new ones. The target is
+an acyclic graph of independently meaningful subsystems. `A -> B` means A uses B.
 
-## Established boundaries
+## Boundaries
 
-The notation `A -> B` means A uses B, not that A owns or invokes B at runtime.
+| Boundary                    | Policy                                                                                                                                         |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root `types`                | Remain independent of other internal subsystems and crate-root composition.                                                                    |
+| `infra`                     | Depend only on generic infrastructure within its own subsystem, the standard library and appropriate external libraries.                       |
+| `search -> library_index`   | Keep this dependency removed. Use `infra::cache` for generic caching. A future requirement for library-aware search requires ownership review. |
+| `library_index -> search`   | Existing use is permitted subject to the general dependency rules.                                                                             |
+| `platforms -> search`       | Move provider-facing contracts out of search orchestration and retire the legacy edge.                                                         |
+| `audio -> discord_presence` | Move optional integration wiring out of core playback and retire the legacy edge.                                                              |
 
-| Boundary                    | Policy                                                                                                                                                    | Status                                                                               |
-|-----------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| Root `types`                | No dependency on feature modules; keep foundational music types independent.                                                                              | Established; no outgoing internal module edge reported after the playback type move. |
-| `infra`                     | Depend only on generic infrastructure, the standard library and appropriate external libraries; no feature or domain dependencies.                        | Established; the cache extraction is implemented in the supplied diff.               |
-| `search -> library_index`   | Do not restore this dependency. Use `infra::cache` for generic caching. A future requirement for library-aware search needs an explicit ownership review. | Established; absence of this direction verified by the user.                         |
-| `library_index -> search`   | Existing use is permitted for now, subject to the general dependency rules.                                                                               | Not a permanent unrestricted allowlist.                                              |
-| `platforms -> search`       | Remove the reverse dependency on search orchestration. Keep provider-facing contracts with their appropriate owner.                                       | Accepted direction for the target architecture; migration proposed, not verified.    |
-| `audio -> discord_presence` | Move optional integration coupling outside core playback.                                                                                                 | Target boundary; legacy coupling still needs investigation.                          |
+An ordinary new acyclic edge can be allowed when the ownership and direction are appropriate. For architectural changes,
+review source ownership, any internal boundary below a top-level module, crate-root composition, and runtime dependencies
+such as events and global state. Review renames and splits with an explicit old-to-new mapping.
 
-For established restrictions, a violation blocks new work unless the user explicitly authorizes an architectural policy
-change. For target boundaries with existing violations, remove them incrementally and do not expand the existing
-coupling. Do not assume that a direction absent from this table is automatically allowed.
+## Automated check
 
-## Legacy debt (historical, not a machine baseline)
-
-The supplied original `dependencies.dot` and `dependencies-full.dot` snapshots agree on 27 top-level Rust modules, 65
-distinct directed relationships between them, ten bidirectional pairs and one strongly connected group containing 13
-top-level modules. These are historical measurements; the graphs predate the two user-verified fixes. The following
-original pairs are a migration inventory, not a current list of all cycles:
-
-| Original pair                | Status                                                                          |
-|------------------------------|---------------------------------------------------------------------------------|
-| `types` / `audio`            | Reverse edge removed; user verified root `types` has no detected outgoing edge. |
-| `search` / `library_index`   | Reverse edge removed; user verified no `search -> library_index` edge.          |
-| `search` / `platforms`       | Provider contract migration proposed; verify current source.                    |
-| `download` / `resolver`      | Investigate.                                                                    |
-| `download` / `torrent`       | Investigate.                                                                    |
-| `metadata` / `platforms`     | Investigate.                                                                    |
-| `download` / `metadata`      | Investigate.                                                                    |
-| `download` / `platforms`     | Investigate.                                                                    |
-| `download` / `library_index` | Investigate.                                                                    |
-| `audio` / `discord_presence` | Investigate.                                                                    |
-
-Removing a bidirectional pair does not prove that all indirect cycles involving those modules are gone. Regenerate the
-graph from the current checkout before making another structural change. Do not use the historical counts or pairs as an
-accepted baseline.
-
-## Required verification until a checker exists
-
-Run from `src-tauri`, before and after an architectural change, with the same toolchain, target, features and
-cargo-modules version. Save generated graphs in a scratch directory or outside tracked source files. For example, in
-PowerShell:
+Run these commands from the repository root with Node.js 20 or later. CI installs the same versions.
 
 ```powershell
-cargo modules dependencies --lib --no-externs --no-sysroot | Set-Content -Encoding utf8 dependencies-before.dot
-# Perform the focused structural change.
-cargo modules dependencies --lib --no-externs --no-sysroot | Set-Content -Encoding utf8 dependencies-after.dot
+rustup toolchain install 1.100.1 --profile minimal --component rust-src
+cargo +1.100.1 install cargo-modules --version 0.28.0 --locked
+$env:RUSTUP_TOOLCHAIN = '1.100.1'
+$env:CMAKE_POLICY_VERSION_MINIMUM = '3.5'
+npm run test:rust-architecture
+npm run check:rust-architecture
 ```
 
-Check that cargo-modules succeeded and that each DOT file is complete before analyzing it. The full graph is preferred
-because filtering out symbols can conceal details. A reduced graph is useful for navigation, not a substitute for
-verification.
+The checker extracts the full dependency graph of `blacktape_desktop_lib` for `x86_64-pc-windows-msvc`, with Cargo's
+default features. It checks production and the library with `cfg(test)` independently. Cross-module `uses` edges are
+deduplicated at the top-level module boundary. The cycle check excludes crate-root composition, and the `types` and
+`infra` restrictions include dependencies on crate-root symbols. Each edge within a strongly connected group is a
+violation. If two groups merge or a group gains members, the edges that complete the enlarged group become violations.
 
-Analyze the DOT graphs with a parser or a script that handles their actual syntax. Use `uses` edges, not `owns` edges;
-deduplicate identical relationships. Identify top-level module declarations from the graph and map each symbol to its
-owning top-level module. Exclude same-subsystem edges from the top-level cycle check. Handle crate-root composition
-symbols separately; review root-to-feature and feature-to-root coupling explicitly rather than silently discarding it or
-treating containment as a cycle. When symbol IDs are ambiguous or unsupported, report the limitation and inspect the
-relevant source. For a separately documented internal boundary, perform the equivalent check at that boundary.
+The checker fails when `cargo-modules` gives a crate-root symbol and a top-level module the same graph ID. The private
+`start_download` handler uses Tauri's explicit IPC name `download` to keep those graph IDs distinct.
 
-Calculate strongly connected components (SCCs). A top-level component of two or more vertices is a cyclic group. An edge
-is cyclic when its endpoints belong to the same cyclic group. Record the cyclic edges and group membership before and
-after. The change passes the cycle check only if:
+This scope covers the Windows backend library and its unit-test configuration. Review platform-specific source outside
+Windows, other feature configurations, `main.rs`, build scripts, integration tests, macros, re-exports, and runtime
+coupling when affected. For other library targets, run `cargo modules dependencies --lib --no-externs --no-sysroot
+--target <triple>` from `src-tauri` on a configured host, with `--cfg-test` for the unit-test configuration. Review the
+actual graph and source using the same boundaries. Run the repository's required build, compilation, and test checks.
 
-- No previously noncyclic edge becomes cyclic and no new cyclic edge appears.
-- No existing cyclic group gains members or merges with another group.
-- No established forbidden direction is introduced or restored.
-- The edges the task intended to eliminate are absent, and relevant runtime coupling has also been addressed.
+## Legacy baseline
 
-An ordinary new acyclic edge can be allowed when ownership and direction are appropriate. A planned module rename or
-split requires an explicit old-to-new mapping for comparison; ambiguous comparisons must be resolved from source or
-escalated. Do not manipulate grouping or rename modules solely to make a check pass.
+[rust-dependency-baseline.json](rust-dependency-baseline.json) records each legacy violation by configuration, rule and
+directed edge. A change that resolves a violation must delete the corresponding entry. To inspect the current entries,
+run `npm run check:rust-architecture -- --print-violations`. Review the difference before editing the baseline.
 
-Analyze production and test dependencies separately. Cover relevant platform-specific and feature-gated code; a graph
-for the default target is evidence only for that configuration. Inspect source for unrepresented configurations, macros,
-re-exports and runtime/event dependencies. Run the repository's required compilation, formatting and test checks. Report
-configuration coverage, missing tools, incomplete output, and any manual checks. A static graph is not proof of complete
-architectural independence.
-
-## Planned automated enforcement (not implemented here)
-
-Build a reproducible architecture check using the full dependency graph and the above boundary definitions. Start with a
-fresh, reviewed baseline from the actual repository. Record toolchain, cargo-modules version, target and features.
-Represent each existing cyclic directed edge and forbidden-direction exception explicitly. Keep the baseline versioned,
-not regenerated as an unconditional part of CI.
-
-The checker must fail for newly cyclic edges, expanded/merged SCCs, newly forbidden edges, restored violations, graph
-extraction/parsing failures, and invalid or unapproved baseline changes. A clean result must not depend on a partial
-graph. Removing an existing violation is allowed; remove its exception so it cannot return. A baseline change that adds
-an exception or relaxes a boundary requires explicit user approval and review. Legitimate renames require a reviewed
-mapping; do not blindly whitelist a renamed module. Compare against the protected base policy in CI so a PR cannot
-silently approve its own new exceptions. The exact tooling and CI integration remain to be designed and tested.
-
-Until the checker exists, use the manual procedure above. Do not claim an architecture check was run by citing a
-hypothetical command or tool.
+Pull-request CI uses the base branch checker and baseline against the proposed source and baseline. It rejects new or
+restored violations, stale exceptions, and exceptions added by the PR. The initial rollout checks the proposed baseline
+against the graph while the base branch has no checker or baseline. Configure branch protection to require
+**Rust Architecture Dependencies** and require the pull request branch to be up to date before merging. Review changes
+to the workflow, checker, or baseline as architecture policy changes. An exception addition or policy relaxation
+requires explicit user approval and a reviewed policy change.
