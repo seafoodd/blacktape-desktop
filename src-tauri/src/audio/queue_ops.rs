@@ -4,7 +4,7 @@
 //! order they play) plus a `cursor` (position in `play_order` of the current song).
 //! The UI addresses songs by position in the play order.
 
-use crate::audio::player::RepeatMode;
+use crate::audio::types::RepeatMode;
 use crate::playlists::ordering::move_block_order;
 
 /// Result of removing songs from the play order.
@@ -144,7 +144,7 @@ mod tests {
         clamp_start, index_after_filter, move_positions, next_on_end, next_on_skip,
         remove_positions, shuffle_keeping_current, unshuffle,
     };
-    use crate::audio::player::RepeatMode;
+    use crate::audio::types::RepeatMode;
 
     /// Deterministic permutation of 0..len that is not the identity for len >= 2.
     fn shuffled(len: usize) -> Vec<usize> {

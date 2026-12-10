@@ -17,7 +17,7 @@ use rodio::cpal::{
     DeviceId, DeviceIdError,
 };
 use rodio::{Decoder, Player, Source};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use souvlaki::MediaMetadata;
 use std::path::Path;
 use std::sync::mpsc;

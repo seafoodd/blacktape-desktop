@@ -1,5 +1,5 @@
 use super::{cache::cached_source, progress::Source, SearchSuggestion, SourceResults};
-use crate::{library_index::sources::TtlCache, search::ItemType, types::Platform};
+use crate::{infra::cache::TtlCache, search::ItemType, types::Platform};
 use std::{
     sync::Mutex,
     time::{Duration, Instant},

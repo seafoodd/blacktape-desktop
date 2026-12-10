@@ -1,5 +1,5 @@
 use super::{progress::Source, SearchSuggestion, SourceResults};
-use crate::library_index::sources::TtlCache;
+use crate::infra::cache::TtlCache;
 use std::future::Future;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
