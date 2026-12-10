@@ -1,0 +1,8 @@
+{
+  "cargo": {
+    "target": "x86_64-pc-windows-msvc",
+    "allTargets": false,
+    "features": ["unresolved_probe"]
+  },
+  "cfg": { "setTest": false }
+}

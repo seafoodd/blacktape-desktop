@@ -1,6 +1,7 @@
 use super::{collect_page_sources, Fetched, FullSearchPage};
 use crate::{
-    search::{progress::Source, ItemType, SearchSuggestion},
+    platforms::search_types::{ItemType, SearchSuggestion},
+    search::progress::Source,
     types::Platform,
 };
 use std::time::Duration;

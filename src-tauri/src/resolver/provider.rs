@@ -1,9 +1,9 @@
 use crate::metadata::types::{AudioCandidate, AudioQualityTier, AudioSource};
+use crate::platforms::search_types::ItemType;
 use crate::resolver::matcher::{
     evaluate_artist_match, evaluate_track_match, matches_album_listing,
     strip_leading_artist_from_title, ArtistMatch,
 };
-use crate::search::ItemType;
 use tracing::{debug, warn};
 
 const MAX_FALLBACK_CANDIDATES_PER_PLATFORM: usize = 2;
@@ -71,7 +71,7 @@ pub async fn resolve_youtube_candidates(
     duration_ms: u64,
 ) -> Result<Vec<AudioCandidate>, String> {
     let query = format!("{} {}", artist, title);
-    let search_res = crate::search::search_youtube_with_fallback(&query).await;
+    let search_res = crate::platforms::youtube::search_with_fallback(&query).await;
 
     let suggestions = match search_res {
         Ok(s) => s,

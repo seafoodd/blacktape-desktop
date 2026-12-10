@@ -69,6 +69,11 @@ changing those paths.
 Rust search suggestions and refreshed library previews share the [TTL cache](../src-tauri/src/infra/cache.rs).
 The cache uses only the Rust standard library, and each consumer sets its own expiration policy.
 
+Rust search owns dropdown and page dispatch, page cursors, ranking, and the treatment of partial results. Platform
+adapters own individual request and result contracts, provider paging, artist profiles, and YouTube's transport
+fallback. Search, MusicBrainz, resolver, and torrent matching share the [text normalizer](../src-tauri/src/infra/text.rs).
+See [A004](architecture/DECISIONS.md#a004--provider-search-contracts-belong-outside-orchestration).
+
 Canonical release metadata, platform previews, and local album identity serve different parts of the flow. The
 [Choose version modal](../src/features/library/ui/ChooseVersionModal.tsx) browses source candidates and previews
 editions by

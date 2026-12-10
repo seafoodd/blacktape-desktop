@@ -1,4 +1,4 @@
-use crate::search::ranking::normalize;
+use crate::infra::text::normalize;
 use reqwest::Client;
 use serde::Serialize;
 use std::collections::BTreeMap;

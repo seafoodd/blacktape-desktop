@@ -1,5 +1,5 @@
-use crate::search::ItemType;
-use crate::search::SearchSuggestion;
+use crate::platforms::search_types::ItemType;
+use crate::platforms::search_types::SearchSuggestion;
 use crate::types::Platform;
 use rustypipe::client::RustyPipe;
 use rustypipe::model::MusicItem;

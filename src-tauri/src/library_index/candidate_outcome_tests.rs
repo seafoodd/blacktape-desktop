@@ -1,5 +1,7 @@
 use super::collect_candidate_results;
-use crate::{search::ItemType, search::SearchSuggestion, types::Platform};
+use crate::{
+    platforms::search_types::ItemType, platforms::search_types::SearchSuggestion, types::Platform,
+};
 use tokio::task::JoinSet;
 
 fn suggestion(name: &str) -> SearchSuggestion {

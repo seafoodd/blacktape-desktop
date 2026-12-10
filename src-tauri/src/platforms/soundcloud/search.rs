@@ -3,13 +3,13 @@
 //! Self-contained so it can feed both the dropdown (`search`) and a paged full-search
 //! page (`search_kind`).
 
+use crate::platforms::search_types::ArtistProfile;
+use crate::platforms::search_types::ItemType;
+use crate::platforms::search_types::SearchSuggestion;
 use crate::platforms::soundcloud::{
     self, availability, next_offset_from_href, playlist_artwork, track_artwork, year_from_dates,
     Availability, ScCollection, ScPlaylist, ScTrack, ScUser,
 };
-use crate::search::full::ArtistProfile;
-use crate::search::ItemType;
-use crate::search::SearchSuggestion;
 use crate::types::Platform;
 use std::collections::HashSet;
 use std::error::Error;
@@ -48,12 +48,13 @@ pub struct SearchPage {
 
 /// Dropdown search: tracks, sets and users in parallel. Fails only if all three fail.
 pub async fn search(query: &str) -> Result<Vec<SearchSuggestion>, Box<dyn Error + Send + Sync>> {
-    search_outcome(query).await.map(|result| result.items)
+    search_outcome(query).await.map(|(items, _)| items)
 }
 
-pub async fn search_outcome(
+/// Returns the collected items and whether all three endpoint requests succeeded.
+pub(crate) async fn search_outcome(
     query: &str,
-) -> Result<crate::search::SourceResults, Box<dyn Error + Send + Sync>> {
+) -> Result<(Vec<SearchSuggestion>, bool), Box<dyn Error + Send + Sync>> {
     let (tracks, sets, users) = tokio::join!(
         search_kind(query, SearchKind::Tracks, DROPDOWN_TRACKS, 0),
         search_kind(query, SearchKind::Sets, DROPDOWN_SETS, 0),
@@ -75,7 +76,7 @@ pub async fn search_outcome(
     for e in errors {
         tracing::warn!("SoundCloud search partial failure: {e}");
     }
-    Ok(crate::search::SourceResults { items, complete })
+    Ok((items, complete))
 }
 
 /// One page of one result kind. `offset` comes from a previous page's `next_offset`.

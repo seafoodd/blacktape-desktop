@@ -1,14 +1,21 @@
-use super::{search_dropdown, search_page};
-use crate::{
-    search::{full::SearchKind, search_youtube_with_fallback},
-    types::Platform,
-};
+use super::{full::search_page, search_dropdown};
+use crate::{platforms::search_types::SearchKind, types::Platform};
 use std::mem::size_of_val;
+
+#[tokio::test]
+async fn search_dispatch_rejects_local_without_dispatching_network_work() {
+    assert!(search_dropdown(Platform::Local, "query").await.is_err());
+    assert!(
+        search_page(Platform::Local, "query", SearchKind::Track, None)
+            .await
+            .is_err()
+    );
+}
 
 const MAX_FUTURE_BYTES: usize = 4 * 1024;
 
 #[test]
-fn platform_dispatch_futures_stay_within_tokio_stack_budget() {
+fn search_dispatch_futures_stay_within_tokio_stack_budget() {
     for platform in [Platform::Youtube, Platform::Bandcamp, Platform::Soundcloud] {
         let dropdown = search_dropdown(platform, "future size fixture");
         let dropdown_size = size_of_val(&dropdown);
@@ -26,12 +33,4 @@ fn platform_dispatch_futures_stay_within_tokio_stack_budget() {
             "{platform:?} page future is {page_size} bytes; limit is {MAX_FUTURE_BYTES}"
         );
     }
-
-    let youtube_fallback = search_youtube_with_fallback("future size fixture");
-    let youtube_fallback_size = size_of_val(&youtube_fallback);
-    eprintln!("YouTube fast/legacy fallback future: {youtube_fallback_size} bytes");
-    assert!(
-        youtube_fallback_size <= MAX_FUTURE_BYTES,
-        "YouTube fast/legacy fallback future is {youtube_fallback_size} bytes; limit is {MAX_FUTURE_BYTES}"
-    );
 }

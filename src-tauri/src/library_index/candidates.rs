@@ -2,8 +2,10 @@
 //! feature): search the platforms, rank the album results by how well they match, let the user pick one.
 //! The ranking is pure; the command only gathers the search results.
 
-use crate::search::ItemType;
-use crate::search::SearchSuggestion;
+use crate::platforms::search_types::ItemType;
+use crate::platforms::search_types::SearchSuggestion;
+use crate::search::fetch_canonical_album_suggestions_result;
+use crate::search::progress::{dropdown_deadline, with_deadline, Source};
 use crate::types::Platform;
 use serde::Serialize;
 use std::collections::HashSet;
@@ -132,7 +134,7 @@ pub async fn find_album_candidates(
         let q = query.clone();
         tasks.spawn(async move {
             let client = crate::metadata::MusicBrainzClient::new(cache_dir);
-            crate::search::fetch_canonical_album_suggestions_result(
+            fetch_canonical_album_suggestions_result(
                 &client,
                 &q,
                 Platform::Youtube,
@@ -147,7 +149,6 @@ pub async fn find_album_candidates(
     for platform in [Platform::Bandcamp, Platform::Youtube, Platform::Soundcloud] {
         let q = query.clone();
         tasks.spawn(async move {
-            use crate::search::progress::{dropdown_deadline, with_deadline, Source};
             let (source, result) = match platform {
                 Platform::Bandcamp => (
                     Source::Bandcamp,
@@ -161,7 +162,7 @@ pub async fn find_album_candidates(
                     Source::Youtube,
                     with_deadline(
                         dropdown_deadline(Source::Youtube),
-                        crate::search::search_youtube_with_fallback(&q),
+                        crate::platforms::youtube::search_with_fallback(&q),
                     )
                     .await,
                 ),

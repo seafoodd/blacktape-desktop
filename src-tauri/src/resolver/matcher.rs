@@ -111,8 +111,8 @@ const TRIBUTE_ARTIST_KEYWORDS: &[&str] = &["tribute", "karaoke", "cover", "cover
 /// Returns true when `cand_title` introduces derivative version markers (e.g. live, cover, remix, slowed)
 /// that do not appear in `target_title`.
 pub fn has_unwanted_derivative(target_title: &str, cand_title: &str) -> bool {
-    let target_norm = crate::search::ranking::normalize(target_title);
-    let cand_norm = crate::search::ranking::normalize(cand_title);
+    let target_norm = crate::infra::text::normalize(target_title);
+    let cand_norm = crate::infra::text::normalize(cand_title);
     let t_words: Vec<&str> = target_norm.split_whitespace().collect();
     let c_words: Vec<&str> = cand_norm.split_whitespace().collect();
     if c_words.is_empty() {
@@ -151,7 +151,7 @@ pub fn strip_leading_artist_from_title(target_artist: &str, cand_title: &str) ->
 }
 
 fn strip_channel_suffix(raw: &str) -> String {
-    let norm = crate::search::ranking::normalize(raw);
+    let norm = crate::infra::text::normalize(raw);
     let words: Vec<&str> = norm.split_whitespace().collect();
     let trimmed = if words.len() >= 2
         && matches!(*words.last().unwrap_or(&""), "topic" | "vevo" | "official")
@@ -225,7 +225,7 @@ pub fn evaluate_artist_match(
     }
 
     // Fallback: uploader might be a label/archive channel while the video title says "Artist - Song".
-    let title_norm = crate::search::ranking::normalize(cand_title);
+    let title_norm = crate::infra::text::normalize(cand_title);
     let title_words: Vec<&str> = title_norm.split_whitespace().collect();
     if contains_token_sequence(&title_words, &target_words) {
         return ArtistMatch::Match;

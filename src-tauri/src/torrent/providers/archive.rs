@@ -107,7 +107,7 @@ pub(in crate::torrent::search) fn parse_search(
             }
         }
         let (mut title, rank) = best?;
-        let normalized_title = crate::search::ranking::normalize(&title);
+        let normalized_title = crate::infra::text::normalize(&title);
         let title_words = normalized_title.split_whitespace().collect::<Vec<_>>();
         if query.artist_prefix(&title_words).is_none() {
             if let Some(creator) = creators

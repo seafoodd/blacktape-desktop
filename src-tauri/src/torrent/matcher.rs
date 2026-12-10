@@ -379,7 +379,7 @@ fn tagged_album_file(
     normalized_artist: &str,
     normalized_release: &str,
 ) -> Option<InspectedTrack> {
-    use crate::search::ranking::normalize;
+    use crate::infra::text::normalize;
     if normalized_artist.is_empty() {
         return None;
     }
@@ -455,8 +455,7 @@ fn score_file_match(
         (target_clean.as_str(), file_clean.as_str()),
         ("not just what i needed", "not what i needed")
             | ("not what i needed", "not just what i needed")
-    ) && crate::search::ranking::normalize(artist)
-        == "car seat headrest";
+    ) && crate::infra::text::normalize(artist) == "car seat headrest";
     let title_sim = if target_clean == file_clean || released_title_alias {
         1.0
     } else {
@@ -539,8 +538,8 @@ pub fn match_release_to_expected(
         };
     }
 
-    let artist = crate::search::ranking::normalize(default_artist.unwrap_or_default());
-    let release_title = crate::search::ranking::normalize(&hit.title);
+    let artist = crate::infra::text::normalize(default_artist.unwrap_or_default());
+    let release_title = crate::infra::text::normalize(&hit.title);
     let normalized_files: Vec<_> = release
         .tracks
         .iter()

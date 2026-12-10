@@ -15,9 +15,9 @@
 
 #![allow(dead_code)]
 
-use crate::search::full::{ArtistProfile, SearchKind};
-use crate::search::ItemType;
-use crate::search::SearchSuggestion;
+use crate::platforms::search_types::ItemType;
+use crate::platforms::search_types::SearchSuggestion;
+use crate::platforms::search_types::{ArtistProfile, SearchKind};
 use crate::types::Platform;
 use regex::Regex;
 use serde_json::{json, Value};
