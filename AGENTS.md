@@ -4,6 +4,37 @@ Apply these rules to every task. Preserve unrelated user changes. Use the curren
 evidence; historical plans are not instructions. Ask before proceeding with a disputed change when mandatory
 requirements conflict or the requested scope cannot accommodate a correct solution.
 
+## Decision-making and scope
+
+Implement the requested outcome within established project constraints. Preserve existing behavior outside the
+authorized scope.
+
+Resolve unspecified details independently when the request, documented decisions, existing behavior, or established
+conventions provide a clear answer.
+
+Investigate material uncertainty before implementation. Request a user decision when multiple viable interpretations
+remain and the choice would materially affect product behavior, UX, architecture, compatibility, persistence, security,
+reliability, or performance.
+
+Distinguish implementation decisions from product requirements. Choose routine implementation details independently;
+obtain approval before introducing consequential product behavior that the user has neither requested nor delegated.
+
+When a decision requires clarification, identify the unresolved issue, relevant evidence, viable options, trade-offs,
+and recommended choice. Ask a focused question before implementing the disputed behavior. Continue independent
+authorized work where possible.
+
+Treat mandatory constraints as requirements, not preferences. Resolve conflicts through a design satisfying both
+constraints or obtain explicit authorization to change the policy. Preserve unrelated user changes.
+
+Prefer the simplest correct implementation that satisfies current requirements and established invariants. Introduce
+additional abstraction or extensibility only for a demonstrated requirement.
+
+Verify the resulting behavior and applicable invariants using observable evidence. Report unresolved failures,
+unverified assumptions, skipped checks, and consequential decisions made during implementation.
+
+Obtain explicit authorization before weakening architectural policies, expanding legacy exceptions, disabling required
+checks, reducing meaningful test coverage, or bypassing merge protections.
+
 ## Before changing code
 
 Read the relevant section of [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Inspect the owning implementation, its
@@ -31,9 +62,6 @@ ownership, dependency boundaries, cross-layer contracts or documented entry poin
   conceal coupling.
 - Preserve behavior and contracts during refactoring, including serialization, IPC, database compatibility, errors,
   cancellation, concurrency, resource lifetimes, security and performance-sensitive paths.
-- Resolve routine decisions using documented ownership and source evidence. For consequential unresolved ownership or
-  conflicting constraints, stop the disputed change and present the evidence, options, trade-offs, recommendation and
-  decision needed. Continue only independent, safe work.
 
 ## Code and tests
 
