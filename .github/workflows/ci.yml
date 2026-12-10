@@ -20,6 +20,66 @@ env:
   CMAKE_POLICY_VERSION_MINIMUM: "3.5"
 
 jobs:
+  rust-architecture:
+    name: Rust Architecture Dependencies
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout pull request base policy
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .architecture-base
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup architecture toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.100.1'
+          components: rust-src
+
+      - name: Cache graph extractor
+        id: graph-extractor-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-modules.exe
+          key: cargo-modules-0.28.0-rust-1.100.1-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Install graph extractor
+        if: steps.graph-extractor-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-modules --version 0.28.0 --locked
+
+      - name: Test architecture checker
+        run: npm run test:rust-architecture
+
+      - name: Check backend architecture
+        env:
+          IS_PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
+        run: |
+          $checker = 'scripts/check-rust-architecture.mjs'
+          $baseChecker = Join-Path '.architecture-base' $checker
+          $baseBaseline = '.architecture-base/docs/architecture/rust-dependency-baseline.json'
+          $hasBaseChecker = Test-Path -LiteralPath $baseChecker -PathType Leaf
+          $hasBaseBaseline = Test-Path -LiteralPath $baseBaseline -PathType Leaf
+          if ($env:IS_PULL_REQUEST -eq 'true' -and $hasBaseChecker -and $hasBaseBaseline) {
+            node $baseChecker --base-baseline $baseBaseline
+          } elseif ($env:IS_PULL_REQUEST -eq 'true' -and ($hasBaseChecker -or $hasBaseBaseline)) {
+            throw 'The base branch architecture policy is incomplete.'
+          } else {
+            # Branch builds and the initial rollout before the base branch has a policy.
+            npm run check:rust-architecture
+          }
+          exit $LASTEXITCODE
+
   frontend:
     name: Frontend (Build & Vitest)
     runs-on: ubuntu-latest

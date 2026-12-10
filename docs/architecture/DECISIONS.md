@@ -55,7 +55,7 @@ After the change, the user regenerated the reduced module graph and reported an 
 
 ## A004 — Provider search contracts belong outside orchestration
 
-**Status:** Proposed migration, not verified as implemented.
+**Status:** Proposed migration. The Windows dependency graph still contains `platforms -> search`.
 
 Proposed home: `platforms/search_types.rs` for `ItemType`, `SearchSuggestion`, `SearchKind` and `ArtistProfile`.
 Providers and search orchestration share these types without providers importing `crate::search`. Keep `SearchCursor`,
@@ -74,11 +74,10 @@ moving unrelated types mechanically.
 
 ## A005 — Enforce architectural invariants mechanically
 
-**Status:** Planned; checker and current baseline do not exist in this documentation package.
+**Status:** Implemented for the Windows backend library and its unit-test configuration.
 
-Implement automated graph verification before further broad refactoring. Capture the current graph, register legacy
-violations, reject new or restored violations and reduce exceptions as migrations land. Keep semantic ownership,
-appropriate abstractions, runtime coupling and escalation subject to source review even after static checks exist.
+CI checks dependency cycles and forbidden directions against the recorded legacy baseline. Remove exception entries as
+migrations land. Semantic ownership, runtime coupling and uncovered configurations still require source review.
 
 **Rationale:** Instructions guide decisions but cannot guarantee compliance. Compile-time visibility, tests and a CI
 gate provide stronger enforcement for mechanically detectable requirements. See [DEPENDENCIES.md](DEPENDENCIES.md) for
