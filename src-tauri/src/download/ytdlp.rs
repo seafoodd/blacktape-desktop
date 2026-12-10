@@ -391,6 +391,7 @@ fn download_args(
     .collect();
 
     match download_site(url) {
+        // Let yt-dlp select compatible YouTube clients and player scripts.
         DownloadSite::Youtube => args.extend(
             [
                 "-f",
@@ -400,8 +401,6 @@ fn download_args(
                 "best",
                 "--audio-quality",
                 "0", // Ensures maximum VBR quality if ffmpeg runs
-                "--extractor-args",
-                "youtube:player_js_variant=tv;player-client=tv_samsung,web", // tv_samsung provides direct HTTPS formats and player_js_variant=tv bypasses broken addOnDisposeCallback in YouTube base.js
             ]
             .map(String::from)
             .into_iter()
@@ -1528,17 +1527,19 @@ mod hardening_tests {
             .unwrap();
         assert_eq!(args[cookies + 1], COOKIES);
 
-        let clients = args.iter().position(|a| a == "--extractor-args").unwrap();
-        assert_eq!(
-            args[clients + 1],
-            "youtube:player_js_variant=tv;player-client=tv_samsung,web"
-        );
-
         let frags = args
             .iter()
             .position(|a| a == "--concurrent-fragments")
             .unwrap();
         assert_eq!(args[frags + 1], "4");
+    }
+
+    #[test]
+    fn youtube_downloads_use_ytdlp_default_extractor_settings() {
+        for cookies in [vec![], cookie_args()] {
+            let args = download_args(YT, TEMPLATE, &cookies, None).unwrap();
+            assert!(!args.iter().any(|arg| arg.starts_with("--extractor-args")));
+        }
     }
 
     #[test]
