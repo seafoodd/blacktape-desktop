@@ -117,7 +117,7 @@ rules to new work; do not rename unrelated files opportunistically.
 Review size as a signal rather than a target:
 
 | Size                            | Action                                                                          |
-|---------------------------------|---------------------------------------------------------------------------------|
+| ------------------------------- | ------------------------------------------------------------------------------- |
 | 1–4 immediate directory entries | Normally keep flat                                                              |
 | 5–8 entries                     | Comfortable default                                                             |
 | 9–12 entries                    | Review grouping opportunities                                                   |
@@ -177,3 +177,33 @@ A structural change is complete when responsibility and dependency direction are
 preserved, no new cycles or unnecessary abstractions exist, behavior remains intact unless authorized otherwise,
 required verification is performed and documentation reflects the actual implementation. Report any unverified or
 incomplete work explicitly.
+
+## 10. Invariants and state representation
+
+Encode important invariants in types and interfaces wherever doing so provides a simpler, more reliable implementation.
+
+Represent mutually exclusive states with enums rather than independent flags when the flags would permit contradictory
+combinations.
+
+Encapsulate values requiring validation behind controlled construction when unrestricted construction would permit
+invalid values.
+
+Centralize state transitions and invariant enforcement with the owning subsystem. Expose operations that preserve
+invariants rather than unrestricted mutation of internal state.
+
+Validate untrusted data at the appropriate boundary. Preserve validated representations internally where practical.
+Ensure deserialization, persistence and other construction paths cannot bypass required validation.
+
+Distinguish valid state representation from valid state transitions. Verify both when implementing lifecycle-dependent
+behavior.
+
+Use exhaustive handling of finite state variants where appropriate so newly introduced variants require their consumers
+to be reconsidered.
+
+Prefer existing language mechanisms and straightforward implementations. Introduce additional types, wrappers or state
+machines only when they prevent meaningful errors or clarify actual domain behavior.
+
+Test invariants, permitted transitions, rejected transitions and relevant concurrency and failure scenarios.
+
+Preserve existing behavioral contracts during structural improvements. Request approval before changing established
+state or transition semantics.
