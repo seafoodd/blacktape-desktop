@@ -113,8 +113,9 @@ No new `cargo check` warnings, no unused exports (`npx knip`), no commented-out 
 
 - Follow [docs/RELEASING.md](docs/RELEASING.md). Read `scripts/bump.js` and `.github/workflows/release.yml` before
   acting.
-- Start from freshly fetched `origin/master`, run `npm run bump -- <version>`, and open a version-only PR. Keep
-  unrelated CI changes separate.
+- Base the release branch on freshly fetched `origin/master`. Run `npm run bump -- <version>` on the branch with
+  the changes being released and include the bump in the same PR. Use a version-only PR when those changes are
+  already on master. Keep unrelated CI changes separate.
 - Require passing CI, merge the PR, then create and push `v<version>` on the merged master commit. Verify the remote tag
   and workflow commit match.
 - Let the workflow create the draft and upload artifacts. Do not manually create an empty release to bypass a failure.
