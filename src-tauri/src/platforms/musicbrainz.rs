@@ -438,8 +438,8 @@ impl MusicBrainzClient {
         artist: &str,
         album_title: &str,
     ) -> Option<CanonicalRelease> {
-        let norm_artist = crate::search::ranking::normalize(artist);
-        let norm_title = crate::search::ranking::normalize(album_title);
+        let norm_artist = crate::infra::text::normalize(artist);
+        let norm_title = crate::infra::text::normalize(album_title);
         if norm_artist.is_empty() || norm_title.is_empty() {
             return None;
         }
@@ -490,8 +490,8 @@ impl MusicBrainzClient {
         artist: &str,
         album_title: &str,
     ) -> Option<String> {
-        let norm_artist = crate::search::ranking::normalize(artist);
-        let norm_title = crate::search::ranking::normalize(album_title);
+        let norm_artist = crate::infra::text::normalize(artist);
+        let norm_title = crate::infra::text::normalize(album_title);
         if norm_artist.is_empty() || norm_title.is_empty() {
             return None;
         }
@@ -801,7 +801,7 @@ fn strip_trailing_bracketed_edition_noise(title: &str) -> String {
             break;
         };
         let inner = &trimmed[open_idx + 1..trimmed.len() - 1];
-        let norm_inner = crate::search::ranking::normalize(inner);
+        let norm_inner = crate::infra::text::normalize(inner);
         let words: Vec<&str> = norm_inner.split_whitespace().collect();
         let is_edition_bracket = !words.is_empty()
             && words.iter().all(|w| {
@@ -818,15 +818,15 @@ fn strip_trailing_bracketed_edition_noise(title: &str) -> String {
             break;
         }
     }
-    crate::search::ranking::normalize(&current)
+    crate::infra::text::normalize(&current)
 }
 
 fn extract_variant_flags(title: &str, disambiguation: &str, rg_title: &str) -> Vec<&'static str> {
-    let rg_norm = crate::search::ranking::normalize(rg_title);
+    let rg_norm = crate::infra::text::normalize(rg_title);
     let rg_words: Vec<&str> = rg_norm.split_whitespace().collect();
 
     let combined = format!("{} {}", title, disambiguation);
-    let norm = crate::search::ranking::normalize(&combined);
+    let norm = crate::infra::text::normalize(&combined);
     let words: Vec<&str> = norm.split_whitespace().collect();
 
     let mut flags = BTreeSet::new();
@@ -878,7 +878,7 @@ fn extract_variant_flags(title: &str, disambiguation: &str, rg_title: &str) -> V
             _ => {}
         }
     }
-    let disambig_norm = crate::search::ranking::normalize(disambiguation);
+    let disambig_norm = crate::infra::text::normalize(disambiguation);
     if disambig_norm.split_whitespace().any(|w| w == "mix") && !rg_words.contains(&"mix") {
         flags.insert("Alt Mix");
     }
@@ -959,7 +959,7 @@ fn is_pressing_or_reissue_noise_phrase(raw: &str) -> bool {
         "tracks",
         "remasters",
     ];
-    let norm = crate::search::ranking::normalize(raw);
+    let norm = crate::infra::text::normalize(raw);
     let words: Vec<&str> = norm.split_whitespace().collect();
     !words.is_empty()
         && words.iter().all(|w| {
@@ -1307,9 +1307,9 @@ pub fn pick_matching_release_group(
     album_title: &str,
     groups: &[MbReleaseGroupSummary],
 ) -> Option<String> {
-    let target_artist = crate::search::ranking::normalize(artist);
+    let target_artist = crate::infra::text::normalize(artist);
     let target_title = strip_trailing_bracketed_edition_noise(album_title);
-    let raw_target_title = crate::search::ranking::normalize(album_title);
+    let raw_target_title = crate::infra::text::normalize(album_title);
     if target_artist.is_empty() || raw_target_title.is_empty() {
         return None;
     }
@@ -1320,12 +1320,12 @@ pub fn pick_matching_release_group(
             continue;
         }
         let (rg_artist_str, _) = format_artist_credit(&rg.artist_credit);
-        let rg_artist = crate::search::ranking::normalize(&rg_artist_str);
+        let rg_artist = crate::infra::text::normalize(&rg_artist_str);
         if rg_artist.is_empty() || rg_artist != target_artist {
             continue;
         }
 
-        let rg_raw_title = crate::search::ranking::normalize(&rg.title);
+        let rg_raw_title = crate::infra::text::normalize(&rg.title);
         let rg_core_title = strip_trailing_bracketed_edition_noise(&rg.title);
         let title_rank = if rg_raw_title == raw_target_title {
             30

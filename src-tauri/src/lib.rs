@@ -42,13 +42,13 @@ use crate::favorites::commands::{
     add_favorites, get_favorite_ids, get_favorite_songs, remove_favorites, toggle_favorite,
 };
 use crate::lyrics::{fetch_lyrics, fetch_lyrics_from_provider, LyricsSource};
+use crate::platforms::search_types::{ArtistProfile, SearchKind, SearchSuggestion};
 use crate::playlists::commands::{
     add_songs_to_playlist, create_playlist, delete_playlist, get_all_playlists, get_playlist_by_id,
     get_playlist_songs, move_playlist_songs, remove_songs_from_playlist, reorder_playlist_song,
     update_playlist_details,
 };
-use crate::search::full::{ArtistProfile, FullSearchPage, SearchCursor, SearchKind};
-use crate::search::SearchSuggestion;
+use crate::search::full::{FullSearchPage, SearchCursor};
 use crate::types::{Album, ArtistSummary, DownloadType, Platform};
 use crate::utils::resolve_library_dir;
 use audio::player::{lock_player, AudioPlayer, MAX_IN_MEMORY_BYTES};
@@ -199,7 +199,7 @@ async fn get_search_suggestions(
             use search::progress::{dropdown_deadline, with_deadline};
             let request = with_deadline(
                 dropdown_deadline(source),
-                crate::platforms::search_dropdown(platform, &q),
+                crate::search::search_dropdown(platform, &q),
             );
             search::cache::source_results(source, &q, &report, request)
                 .await

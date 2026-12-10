@@ -3,9 +3,10 @@
 //! Exercises both `rank_with_options` (search bar dropdown) and `rank_flat_with_options` (full search page).
 
 use super::full::{assemble_with_canonical, Fetched};
-use super::ranking::{normalize, rank_flat_with_options, rank_with_options, RankOptions};
+use super::ranking::{rank_flat_with_options, rank_with_options, RankOptions};
 use super::ItemType;
 use super::SearchSuggestion;
+use crate::infra::text::normalize;
 use crate::platforms::youtube::search_fast::merge_album_results;
 use crate::types::Platform;
 
@@ -1255,7 +1256,7 @@ async fn live_search_smoke_test_against_real_providers() {
 
     for (q, expected_top, exp_substr) in queries {
         let (yt, bc, sc, mb) = tokio::join!(
-            super::search_youtube_with_fallback(q),
+            crate::platforms::youtube::search_with_fallback(q),
             crate::platforms::bandcamp::search::search(q),
             crate::platforms::soundcloud::search::search(q),
             super::fetch_canonical_album_suggestions(

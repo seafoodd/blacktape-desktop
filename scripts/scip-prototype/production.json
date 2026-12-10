@@ -1,0 +1,7 @@
+{
+  "cargo": {
+    "target": "x86_64-pc-windows-msvc",
+    "allTargets": false
+  },
+  "cfg": { "setTest": false }
+}

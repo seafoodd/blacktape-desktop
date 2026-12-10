@@ -13,8 +13,8 @@
 
 #![allow(dead_code)]
 
-use crate::search::ItemType;
-use crate::search::SearchSuggestion;
+use crate::platforms::search_types::ItemType;
+use crate::platforms::search_types::SearchSuggestion;
 use crate::types::Platform;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -48,7 +48,7 @@ const KNOWN_LABELS: [&str; 10] = [
 
 static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
 
-/// Public entry point used by `search::search_youtube_with_fallback`.
+/// Public entry point used by `youtube::search_with_fallback`.
 ///
 /// Contract:
 /// * Sends TWO requests concurrently over one shared static `reqwest::Client` (OnceLock; keep-alive,

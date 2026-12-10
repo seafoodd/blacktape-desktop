@@ -16,6 +16,7 @@
     "format:check": "prettier --check \"**/*.{ts,tsx}\" \"*.md\" \"docs/**/*.md\"",
     "check:rust-architecture": "node scripts/check-rust-architecture.mjs",
     "test:rust-architecture": "node --test scripts/check-rust-architecture.tests.mjs",
+    "report:rust-scip": "node scripts/scip-prototype/report.mjs",
     "test": "vitest run",
     "bump": "node scripts/bump.js"
   },

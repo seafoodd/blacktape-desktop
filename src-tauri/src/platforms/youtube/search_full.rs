@@ -12,12 +12,12 @@
 
 #![allow(dead_code)]
 
+use crate::platforms::search_types::ItemType;
+use crate::platforms::search_types::SearchSuggestion;
+use crate::platforms::search_types::{ArtistProfile, SearchKind};
 use crate::platforms::youtube::search_fast::{
     audience_from_segments, parse_count, parse_duration, CLIENT_VERSION,
 };
-use crate::search::full::{ArtistProfile, SearchKind};
-use crate::search::ItemType;
-use crate::search::SearchSuggestion;
 use crate::types::Platform;
 use serde_json::{json, Value};
 use std::collections::HashSet;

@@ -3,8 +3,8 @@
 //! envelopes wrap those objects in api-v2's `collection` page shape. Client ids are fake.
 
 use super::*;
+use crate::platforms::search_types::ItemType;
 use crate::platforms::soundcloud::search::{map_page, SearchKind};
-use crate::search::ItemType;
 use crate::types::Platform;
 
 macro_rules! fixture {

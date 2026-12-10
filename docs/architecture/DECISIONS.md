@@ -55,22 +55,19 @@ After the change, the user regenerated the reduced module graph and reported an 
 
 ## A004 — Provider search contracts belong outside orchestration
 
-**Status:** Proposed migration. The Windows dependency graph still contains `platforms -> search`.
+**Status:** Implemented. The production and unit-test Windows dependency graphs have no `platforms -> search` edge.
+The remaining indirect cycle through `library_index -> search -> platforms` is recorded in both configurations.
 
-Proposed home: `platforms/search_types.rs` for `ItemType`, `SearchSuggestion`, `SearchKind` and `ArtistProfile`.
-Providers and search orchestration share these types without providers importing `crate::search`. Keep `SearchCursor`,
-`PlatformWarning`, `PlatformCopy`, `FullSearchPage` and `SourceResults` with search orchestration unless source evidence
-establishes a separate ownership issue. Keep ranking, aggregation, caching and progress with their existing owners for
-this migration.
+`platforms/search_types.rs` owns `ItemType`, `SearchSuggestion`, `SearchKind` and `ArtistProfile`. Platform adapters
+implement provider requests, parsing and artist-profile dispatch. YouTube owns the fallback between its fast and legacy
+search transports. SoundCloud reports whether its dropdown requests all succeeded.
 
-**Rationale:** Individual provider results, artist profiles and query kinds are part of the provider-facing contract.
-Aggregate responses describe ranked, deduplicated, paginated multi-provider search. The original graph contains reverse
-dependencies on provider-facing search types, not a demonstrated need for providers to consume orchestration.
+`search` owns dropdown and page dispatch, source completeness and cache eligibility, request budgets, ranking,
+aggregation and progress. `SearchCursor`, `Fetched`, `PlatformWarning`, `PlatformCopy`, `FullSearchPage` and
+`SourceResults` are search contracts. The serialized IPC shapes are preserved.
 
-**Verification required:** Inspect current source and all consumers, preserve frontend serialization and Rust contracts,
-run required checks, and regenerate the graph. Confirm no `platforms -> search` edges remain before marking the
-migration complete. If a different required symbol is discovered, resolve its ownership on the evidence rather than
-moving unrelated types mechanically.
+`infra::text` owns the text normalization used for comparisons in search, MusicBrainz, resolver and torrent code. Each
+consumer owns its matching and ranking rules.
 
 ## A005 — Enforce architectural invariants mechanically
 

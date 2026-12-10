@@ -24,24 +24,16 @@
 #![allow(dead_code)]
 
 use crate::platforms::bandcamp::search_full as bandcamp_full;
+use crate::platforms::search_types::{ArtistProfile, SearchKind, SearchSuggestion};
 use crate::platforms::soundcloud::search as soundcloud;
 use crate::platforms::youtube::search_full as youtube_full;
 use crate::search::progress::{self, track, Report, Source};
-use crate::search::{ranking, SearchSuggestion};
+use crate::search::ranking;
 use crate::types::Platform;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
 use std::time::Duration;
 use tokio::time::error::Elapsed;
-
-/// Which kind of item a `search_full` request is for. Serialized as "Track" | "Album" | "Artist"
-/// (same strings as `ItemType`, so the frontend can reuse its `ItemType` enum).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SearchKind {
-    Track,
-    Album,
-    Artist,
-}
 
 /// Opaque paging state, round-tripped by the frontend: take `FullSearchPage::next_cursor` of the previous
 /// page and send it back unchanged. Bandcamp has no paging so it has no field here.
@@ -85,39 +77,6 @@ pub struct FullSearchPage {
     pub has_more: bool,
     /// Platforms that failed while the others succeeded.
     pub warnings: Vec<PlatformWarning>,
-}
-
-/// Profile card data for an artist (best matching artist of the query). Fields a platform cannot provide
-/// are `None` / empty. Serialized with snake_case field names.
-#[derive(Debug, Clone, Default, Serialize)]
-pub struct ArtistProfile {
-    pub platform: Option<Platform>,
-    pub name: String,
-    /// Canonical artist url: YouTube `https://youtube.com/browse/{UC..}`, Bandcamp `https://x.bandcamp.com`.
-    pub url: String,
-    /// Square avatar when the platform gives one. YouTube Music: `None` (the header image is a wide banner;
-    /// the frontend falls back to the `img` of the search item). Bandcamp: `og:image`.
-    pub avatar: Option<String>,
-    /// Wide header image (YouTube Music immersive header). Optional decoration.
-    pub banner: Option<String>,
-    /// YouTube: header "7.21M" subscribers parsed to a number; Bandcamp/SoundCloud: `None`.
-    pub subscribers: Option<u64>,
-    /// SoundCloud follower count; other platforms `None`.
-    pub followers: Option<u64>,
-    /// YouTube: "67.4M monthly audience" parsed; Bandcamp: `None`.
-    pub monthly_audience: Option<u64>,
-    /// Bio text (YouTube description / Bandcamp bio when present), trimmed, may be long.
-    pub description: Option<String>,
-    /// Bandcamp "Minneapolis, Minnesota"; YouTube `None`.
-    pub location: Option<String>,
-    /// YouTube "Top songs" shelf (<= 5), `item_type = Track`, `band_name` = artist names, `album_name` set,
-    /// `view_count` from "1.2B plays". No duration. Bandcamp: empty.
-    pub top_songs: Vec<SearchSuggestion>,
-    /// YouTube "Albums" carousel (<= 10) / Bandcamp grid entries `album-*`; `item_type = Album`, year if known.
-    pub albums: Vec<SearchSuggestion>,
-    /// YouTube "Singles & EPs" carousel (<= 10), `item_type = Album`. Bandcamp grid entries `track-*` as
-    /// `item_type = Track`. Page renders them as a second row.
-    pub singles: Vec<SearchSuggestion>,
 }
 
 /// Number of raw YouTube items the first page tries to collect per kind (D5).
@@ -241,12 +200,7 @@ pub async fn search_full_scoped(
                         youtube: Some(token.clone()),
                         soundcloud: None,
                     };
-                    let request = crate::platforms::search_page(
-                        Platform::Youtube,
-                        query,
-                        kind,
-                        Some(&page_cursor),
-                    );
+                    let request = search_page(Platform::Youtube, query, kind, Some(&page_cursor));
                     Some(track(report, Source::Youtube, request, Fetched::len).await)
                 }
                 None => None,
@@ -259,12 +213,8 @@ pub async fn search_full_scoped(
                         youtube: None,
                         soundcloud: Some(offset),
                     };
-                    let request = crate::platforms::search_page(
-                        Platform::Soundcloud,
-                        query,
-                        kind,
-                        Some(&page_cursor),
-                    );
+                    let request =
+                        search_page(Platform::Soundcloud, query, kind, Some(&page_cursor));
                     Some(track(report, Source::Soundcloud, request, Fetched::len).await)
                 }
                 None => None,
@@ -313,7 +263,7 @@ pub async fn search_full_scoped(
                         return Err("MusicBrainz is not a streaming platform".into())
                     }
                 };
-                crate::platforms::search_page(platform, &query, kind, None).await
+                search_page(platform, &query, kind, None).await
             };
             let outcome = progress::track_checked(&report, source, request, Fetched::len, |page| {
                 page.warning.is_none()
@@ -420,6 +370,30 @@ fn retain_failed_cursors(page: &mut FullSearchPage, previous: &SearchCursor) {
 #[cfg(test)]
 #[path = "full_cursor_tests.rs"]
 mod cursor_tests;
+
+pub(super) async fn search_page(
+    platform: Platform,
+    query: &str,
+    kind: SearchKind,
+    cursor: Option<&SearchCursor>,
+) -> Result<Fetched, String> {
+    match platform {
+        Platform::Youtube => match cursor.and_then(|cursor| cursor.youtube.as_deref()) {
+            Some(token) => Box::pin(youtube_more(query, kind, token)).await,
+            None => Box::pin(youtube_first_page(query, kind)).await,
+        },
+        Platform::Bandcamp => Box::pin(bandcamp_page(query, kind)).await,
+        Platform::Soundcloud => {
+            Box::pin(soundcloud_page(
+                query,
+                kind,
+                cursor.and_then(|cursor| cursor.soundcloud).unwrap_or(0),
+            ))
+            .await
+        }
+        Platform::Local => Err("Local files have no remote search pages".into()),
+    }
+}
 
 /// First YouTube page of `kind` (D5 chain). Err only when its very first request failed.
 pub(crate) async fn youtube_first_page(query: &str, kind: SearchKind) -> Result<Fetched, String> {
@@ -633,7 +607,7 @@ fn flatten_profile(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::search::ItemType;
+    use crate::platforms::search_types::ItemType;
 
     #[test]
     fn first_page_targets() {

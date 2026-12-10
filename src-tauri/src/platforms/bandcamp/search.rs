@@ -1,4 +1,4 @@
-use crate::search::{ItemType, SearchSuggestion};
+use crate::platforms::search_types::{ItemType, SearchSuggestion};
 use crate::types::Platform;
 use serde::{Deserialize, Serialize};
 use std::error::Error;

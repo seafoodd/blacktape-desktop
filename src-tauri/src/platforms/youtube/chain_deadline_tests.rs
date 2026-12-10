@@ -1,6 +1,6 @@
 use super::{first_page_with_deadline, ParsedPage};
 use crate::{
-    search::{ItemType, SearchSuggestion},
+    platforms::search_types::{ItemType, SearchSuggestion},
     types::Platform,
 };
 use std::time::{Duration, Instant};
