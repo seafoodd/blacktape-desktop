@@ -9,10 +9,19 @@ wired in [`src-tauri/src/lib.rs`](../src-tauri/src/lib.rs), which initializes th
 download worker. The webview sends commands via Tauri `invoke` and subscribes to events for state changes that happen in
 Rust.
 
+## Architecture policy
+
+This guide describes implementation and navigation. Use [AGENTS.md](../AGENTS.md) for mandatory repository
+instructions, [architecture rules](architecture/RULES.md) for structural
+decisions, [dependency policy](architecture/DEPENDENCIES.md) for boundaries and verification,
+and [decisions](architecture/DECISIONS.md) for accepted ownership and migration status. Read the
+relevant [regression rules](agents/REGRESSION_RULES.md) before changing an affected subsystem. Historical plans and
+implementation logs are not active instructions.
+
 ## Where to start
 
 | Area                                  | Frontend entry points                                                                                                                                                            | Rust ownership                                                                                                                                                                               |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|---------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Playback and queue                    | [Player feature](../src/features/player), [audio store](../src/shared/store/audioStore.ts), [bridge wrappers](../src/shared/lib/audio.ts)                                        | [Audio commands](../src-tauri/src/audio/commands.rs), [player](../src-tauri/src/audio/player.rs), [queue operations](../src-tauri/src/audio/queue_ops.rs)                                    |
 | Remote track playback                 | [Stream store](../src/features/preview/model/streamStore.ts), [player feature](../src/features/player)                                                                           | [Preview commands](../src-tauri/src/preview/commands.rs), [stream resolution](../src-tauri/src/preview/resolve.rs), [HTTP and segmented sources](../src-tauri/src/preview)                   |
 | Local library                         | [Library feature](../src/features/library), [library store](../src/shared/store/libraryStore.ts), [artist albums page](../src/pages/artist-albums/ArtistAlbums.tsx)              | [Scanner](../src-tauri/src/scan.rs), [database](../src-tauri/src/db/db.rs), [schema and migrations](../src-tauri/src/db/schema.rs)                                                           |
@@ -61,7 +70,8 @@ Rust search suggestions and refreshed library previews share the [TTL cache](../
 The cache uses only the Rust standard library, and each consumer sets its own expiration policy.
 
 Canonical release metadata, platform previews, and local album identity serve different parts of the flow. The
-[Choose version modal](../src/features/library/ui/ChooseVersionModal.tsx) browses source candidates and previews editions by
+[Choose version modal](../src/features/library/ui/ChooseVersionModal.tsx) browses source candidates and previews
+editions by
 disc before saving the selected link. Keep the exact destination artist and title when filling gaps in the library.
 For a MusicBrainz release-group download, save the
 resolved edition UUID in the album link when one is available. Map preview rows to the pinned edition's track indices
